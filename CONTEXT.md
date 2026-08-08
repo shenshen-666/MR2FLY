@@ -348,3 +348,31 @@
 - 新筆電 Clone 後必須自行在 Cesium 面板登入／選擇受限權杖；不得把權杖 Commit 回 GitHub。
 - GitHub Free 目前包含 10 GiB Git LFS 儲存與每月 10 GiB 頻寬；本次初始大型紋理低於額度，但每次修改 LFS 檔案都會新增完整物件，後續仍須監看使用量。
 - 此檢查點只記錄上傳前準備；實際 Commit、Push 與遠端資料夾驗證結果待下一個同步完成檢查點補記。
+
+## GitHub 雙機同步完成檢查點（2026-08-09）
+
+### 上傳結果
+
+- 完整 Unity 專案 Commit：`21bf3ae40fa631df8c6efbd1177e604d36f1e80f`（`同步完整 MR2FLY Unity 專案`），共 1,693 個檔案。
+- Git LFS 成功上傳 135 個唯一物件、662 MB；遠端 `main` 已由 `3f27f04` 前進到 `21bf3ae`。
+- GitHub 遠端根目錄已確認包含 `Assets`、`Packages`、`ProjectSettings`、專案文件與版本控制設定。
+
+### 獨立 Clone 驗證
+
+- 在獨立工作資料夾使用 `--depth 1` Clone 私人 Repository；HEAD 與遠端 `main` 完全一致，三個 Unity 核心資料夾均存在。
+- Clone 內辨識 173 個 LFS 路徑；實際下載 `Assets/Survivalist/Texture/Top/T_Military_Caps1_nmap.png`（8,589,486 bytes），其 SHA-256 與原專案完全一致。
+- Clone 中 Cesium JWT、Google API key 與 GitHub token 命中皆為 0，驗證工作樹保持乾淨。
+
+### 本機狀態與可還原性
+
+- 原電腦的 Cesium ion 權杖已復原到工作檔，並以 Git `skip-worktree` 保持僅限本機；提交與遠端版本仍為空權杖。
+- 誤建 Repository 與原權杖備份保存在 `D:\UNITY\MR2FLY-misplaced-repo-backup-20260809-025051`，確認新筆電 Clone 與 Unity 開啟正常前不刪除。
+- 本次沒有修改任何場景行為、控制器、Quest 頭部追蹤、Gameplay 或 Inspector 數值。
+
+### 新筆電第一次使用
+
+- 使用 GitHub Desktop Clone `shenshen-666/MR2FLY`；Git LFS 會由 GitHub Desktop 一起處理，不要下載 ZIP 取代 Clone。
+- Unity Hub 安裝並使用 `6000.0.60f1`，再選擇 Clone 根目錄；第一次開啟會重新產生未同步的 `Library`。
+- 在新筆電的 Cesium 面板自行登入並選擇受限權杖；不得把權杖貼入對話、文件或 Commit。
+- 設定權杖後，在新筆電 Repository 執行 `git update-index --skip-worktree Assets/CesiumSettings/Resources/CesiumIonServers/ion.cesium.com.asset`，避免 GitHub Desktop 顯示或誤提交本機權杖。
+- 以上動作只完成同步基線，不代表 Quest 3 實機驗收或先前待確認功能已完成；後續仍維持既有暫停／使用者確認規則。
