@@ -1,0 +1,1901 @@
+{
+  "schemaVersion": 1,
+  "locationName": "南臺科技大學",
+  "osmRelationId": 6322938,
+  "source": "OpenStreetMap contributors",
+  "sourceUrl": "https://www.openstreetmap.org/relation/6322938",
+  "license": "ODbL 1.0",
+  "retrievedUtc": "2026-07-11T12:58:13Z",
+  "originLatitude": 23.0232396,
+  "originLongitude": 120.2244536,
+  "southLatitude": 23.0206923,
+  "westLongitude": 120.222052,
+  "northLatitude": 23.0257868,
+  "eastLongitude": 120.2268551,
+  "boundary": [
+    {
+      "latitude": 23.0240489,
+      "longitude": 120.2221864
+    },
+    {
+      "latitude": 23.024029,
+      "longitude": 120.2224205
+    },
+    {
+      "latitude": 23.023965,
+      "longitude": 120.2225687
+    },
+    {
+      "latitude": 23.0239479,
+      "longitude": 120.2226058
+    },
+    {
+      "latitude": 23.0238201,
+      "longitude": 120.2227495
+    },
+    {
+      "latitude": 23.0238769,
+      "longitude": 120.222975
+    },
+    {
+      "latitude": 23.0239823,
+      "longitude": 120.2229636
+    },
+    {
+      "latitude": 23.0240968,
+      "longitude": 120.223161
+    },
+    {
+      "latitude": 23.0239417,
+      "longitude": 120.2233645
+    },
+    {
+      "latitude": 23.0238151,
+      "longitude": 120.223516
+    },
+    {
+      "latitude": 23.0237079,
+      "longitude": 120.2236325
+    },
+    {
+      "latitude": 23.0235857,
+      "longitude": 120.223669
+    },
+    {
+      "latitude": 23.0234589,
+      "longitude": 120.2236756
+    },
+    {
+      "latitude": 23.0233682,
+      "longitude": 120.2236721
+    },
+    {
+      "latitude": 23.0232942,
+      "longitude": 120.223654
+    },
+    {
+      "latitude": 23.0230187,
+      "longitude": 120.2235391
+    },
+    {
+      "latitude": 23.0226039,
+      "longitude": 120.2242993
+    },
+    {
+      "latitude": 23.0226083,
+      "longitude": 120.2243155
+    },
+    {
+      "latitude": 23.0226232,
+      "longitude": 120.2243704
+    },
+    {
+      "latitude": 23.0225894,
+      "longitude": 120.2244251
+    },
+    {
+      "latitude": 23.022571,
+      "longitude": 120.2245262
+    },
+    {
+      "latitude": 23.022459,
+      "longitude": 120.224651
+    },
+    {
+      "latitude": 23.0223198,
+      "longitude": 120.2246776
+    },
+    {
+      "latitude": 23.0222668,
+      "longitude": 120.2245474
+    },
+    {
+      "latitude": 23.0222545,
+      "longitude": 120.2242496
+    },
+    {
+      "latitude": 23.0222371,
+      "longitude": 120.224256
+    },
+    {
+      "latitude": 23.0207684,
+      "longitude": 120.2246216
+    },
+    {
+      "latitude": 23.0207817,
+      "longitude": 120.2248072
+    },
+    {
+      "latitude": 23.0207554,
+      "longitude": 120.2249906
+    },
+    {
+      "latitude": 23.0206923,
+      "longitude": 120.22516
+    },
+    {
+      "latitude": 23.0208035,
+      "longitude": 120.2252694
+    },
+    {
+      "latitude": 23.0215883,
+      "longitude": 120.2263785
+    },
+    {
+      "latitude": 23.0217418,
+      "longitude": 120.2265942
+    },
+    {
+      "latitude": 23.0228064,
+      "longitude": 120.2261565
+    },
+    {
+      "latitude": 23.0230136,
+      "longitude": 120.2264222
+    },
+    {
+      "latitude": 23.023149,
+      "longitude": 120.2267472
+    },
+    {
+      "latitude": 23.0234385,
+      "longitude": 120.2266345
+    },
+    {
+      "latitude": 23.0234432,
+      "longitude": 120.2262474
+    },
+    {
+      "latitude": 23.0244427,
+      "longitude": 120.2258764
+    },
+    {
+      "latitude": 23.0245523,
+      "longitude": 120.226217
+    },
+    {
+      "latitude": 23.0250656,
+      "longitude": 120.2268551
+    },
+    {
+      "latitude": 23.0252445,
+      "longitude": 120.2267283
+    },
+    {
+      "latitude": 23.0253196,
+      "longitude": 120.2267302
+    },
+    {
+      "latitude": 23.0254622,
+      "longitude": 120.2266069
+    },
+    {
+      "latitude": 23.0255732,
+      "longitude": 120.2264978
+    },
+    {
+      "latitude": 23.0255636,
+      "longitude": 120.2261156
+    },
+    {
+      "latitude": 23.0256546,
+      "longitude": 120.2258776
+    },
+    {
+      "latitude": 23.0256599,
+      "longitude": 120.2255264
+    },
+    {
+      "latitude": 23.0256974,
+      "longitude": 120.2254567
+    },
+    {
+      "latitude": 23.0257046,
+      "longitude": 120.2249751
+    },
+    {
+      "latitude": 23.025476,
+      "longitude": 120.2247779
+    },
+    {
+      "latitude": 23.0255598,
+      "longitude": 120.2245662
+    },
+    {
+      "latitude": 23.0257868,
+      "longitude": 120.2245652
+    },
+    {
+      "latitude": 23.025776,
+      "longitude": 120.2238802
+    },
+    {
+      "latitude": 23.0256917,
+      "longitude": 120.2236921
+    },
+    {
+      "latitude": 23.0256972,
+      "longitude": 120.223079
+    },
+    {
+      "latitude": 23.025698,
+      "longitude": 120.2229861
+    },
+    {
+      "latitude": 23.0256898,
+      "longitude": 120.2222413
+    },
+    {
+      "latitude": 23.0254874,
+      "longitude": 120.2222521
+    },
+    {
+      "latitude": 23.0250605,
+      "longitude": 120.222257
+    },
+    {
+      "latitude": 23.0250451,
+      "longitude": 120.222052
+    }
+  ],
+  "buildings": [
+    {
+      "osmType": "way",
+      "osmId": 425582671,
+      "name": "校際聯盟產業技術暨實習大樓",
+      "heightMeters": 33,
+      "heightSource": "levels",
+      "levels": 11,
+      "footprint": [
+        {
+          "latitude": 23.0250651,
+          "longitude": 120.2223661
+        },
+        {
+          "latitude": 23.0254775,
+          "longitude": 120.222355
+        },
+        {
+          "latitude": 23.0254867,
+          "longitude": 120.2227559
+        },
+        {
+          "latitude": 23.0250743,
+          "longitude": 120.2227671
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 425582670,
+      "name": "創思設計坊",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.0248016,
+          "longitude": 120.2222936
+        },
+        {
+          "latitude": 23.0249803,
+          "longitude": 120.2222849
+        },
+        {
+          "latitude": 23.0249792,
+          "longitude": 120.2222577
+        },
+        {
+          "latitude": 23.0249786,
+          "longitude": 120.2222421
+        },
+        {
+          "latitude": 23.0249682,
+          "longitude": 120.2222426
+        },
+        {
+          "latitude": 23.0249617,
+          "longitude": 120.2220825
+        },
+        {
+          "latitude": 23.0249001,
+          "longitude": 120.2220854
+        },
+        {
+          "latitude": 23.0249014,
+          "longitude": 120.2221179
+        },
+        {
+          "latitude": 23.0248827,
+          "longitude": 120.2221188
+        },
+        {
+          "latitude": 23.024823,
+          "longitude": 120.2221217
+        },
+        {
+          "latitude": 23.0247946,
+          "longitude": 120.2221231
+        },
+        {
+          "latitude": 23.0248004,
+          "longitude": 120.2222646
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 632252787,
+      "name": "圖書館書香輕食區",
+      "heightMeters": 9,
+      "heightSource": "default",
+      "levels": 0,
+      "footprint": [
+        {
+          "latitude": 23.0237808,
+          "longitude": 120.2242582
+        },
+        {
+          "latitude": 23.0236653,
+          "longitude": 120.2242661
+        },
+        {
+          "latitude": 23.0236587,
+          "longitude": 120.2241516
+        },
+        {
+          "latitude": 23.0237742,
+          "longitude": 120.2241437
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 549922519,
+      "name": "高齡服務教育大樓",
+      "heightMeters": 9,
+      "heightSource": "default",
+      "levels": 0,
+      "footprint": [
+        {
+          "latitude": 23.0209897,
+          "longitude": 120.225184
+        },
+        {
+          "latitude": 23.0209182,
+          "longitude": 120.2252484
+        },
+        {
+          "latitude": 23.0210266,
+          "longitude": 120.2253872
+        },
+        {
+          "latitude": 23.0212278,
+          "longitude": 120.2252933
+        },
+        {
+          "latitude": 23.0211204,
+          "longitude": 120.2250332
+        },
+        {
+          "latitude": 23.0209835,
+          "longitude": 120.2250858
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133584,
+      "name": "第六學生宿舍",
+      "heightMeters": 39,
+      "heightSource": "levels",
+      "levels": 13,
+      "footprint": [
+        {
+          "latitude": 23.0220251,
+          "longitude": 120.2243865
+        },
+        {
+          "latitude": 23.0220642,
+          "longitude": 120.2245457
+        },
+        {
+          "latitude": 23.0218931,
+          "longitude": 120.2245954
+        },
+        {
+          "latitude": 23.021528,
+          "longitude": 120.2247014
+        },
+        {
+          "latitude": 23.0209896,
+          "longitude": 120.2248578
+        },
+        {
+          "latitude": 23.0209505,
+          "longitude": 120.2246986
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133579,
+      "name": "西淮館",
+      "heightMeters": 6,
+      "heightSource": "levels",
+      "levels": 2,
+      "footprint": [
+        {
+          "latitude": 23.0240771,
+          "longitude": 120.2233864
+        },
+        {
+          "latitude": 23.024083,
+          "longitude": 120.2235013
+        },
+        {
+          "latitude": 23.0240851,
+          "longitude": 120.2235411
+        },
+        {
+          "latitude": 23.0240151,
+          "longitude": 120.2235453
+        },
+        {
+          "latitude": 23.0239451,
+          "longitude": 120.2235495
+        },
+        {
+          "latitude": 23.0239397,
+          "longitude": 120.2234433
+        },
+        {
+          "latitude": 23.0240281,
+          "longitude": 120.223438
+        },
+        {
+          "latitude": 23.0240256,
+          "longitude": 120.2233896
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 339903831,
+      "name": "文化走廊",
+      "heightMeters": 6,
+      "heightSource": "levels",
+      "levels": 2,
+      "footprint": [
+        {
+          "latitude": 23.0236222,
+          "longitude": 120.2245877
+        },
+        {
+          "latitude": 23.0237934,
+          "longitude": 120.2250342
+        },
+        {
+          "latitude": 23.0237668,
+          "longitude": 120.2250463
+        },
+        {
+          "latitude": 23.0237355,
+          "longitude": 120.2250604
+        },
+        {
+          "latitude": 23.0235643,
+          "longitude": 120.2246139
+        },
+        {
+          "latitude": 23.0235976,
+          "longitude": 120.2245989
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133585,
+      "name": "汽車工程館",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.0253481,
+          "longitude": 120.2245727
+        },
+        {
+          "latitude": 23.0254341,
+          "longitude": 120.2245715
+        },
+        {
+          "latitude": 23.0254339,
+          "longitude": 120.2245573
+        },
+        {
+          "latitude": 23.0255225,
+          "longitude": 120.2245561
+        },
+        {
+          "latitude": 23.0255231,
+          "longitude": 120.2246106
+        },
+        {
+          "latitude": 23.0254932,
+          "longitude": 120.2246479
+        },
+        {
+          "latitude": 23.0254963,
+          "longitude": 120.2246873
+        },
+        {
+          "latitude": 23.0254433,
+          "longitude": 120.2246923
+        },
+        {
+          "latitude": 23.0254473,
+          "longitude": 120.2247421
+        },
+        {
+          "latitude": 23.0254183,
+          "longitude": 120.2247448
+        },
+        {
+          "latitude": 23.0253973,
+          "longitude": 120.2247648
+        },
+        {
+          "latitude": 23.0253467,
+          "longitude": 120.2247655
+        },
+        {
+          "latitude": 23.0253456,
+          "longitude": 120.2246769
+        },
+        {
+          "latitude": 23.0253573,
+          "longitude": 120.2246767
+        },
+        {
+          "latitude": 23.0253572,
+          "longitude": 120.2246671
+        },
+        {
+          "latitude": 23.0253571,
+          "longitude": 120.2246598
+        },
+        {
+          "latitude": 23.0253491,
+          "longitude": 120.2246599
+        }
+      ]
+    },
+    {
+      "osmType": "relation",
+      "osmId": 7821012,
+      "name": "機械館",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.0253181,
+          "longitude": 120.224093
+        },
+        {
+          "latitude": 23.0252945,
+          "longitude": 120.2235891
+        },
+        {
+          "latitude": 23.025057,
+          "longitude": 120.2236014
+        },
+        {
+          "latitude": 23.0248196,
+          "longitude": 120.2236136
+        },
+        {
+          "latitude": 23.0248432,
+          "longitude": 120.2241176
+        },
+        {
+          "latitude": 23.0250876,
+          "longitude": 120.2241047
+        }
+      ]
+    },
+    {
+      "osmType": "relation",
+      "osmId": 7821011,
+      "name": "管科大樓",
+      "heightMeters": 9,
+      "heightSource": "default",
+      "levels": 0,
+      "footprint": [
+        {
+          "latitude": 23.0246771,
+          "longitude": 120.2228616
+        },
+        {
+          "latitude": 23.0246683,
+          "longitude": 120.2227467
+        },
+        {
+          "latitude": 23.0246183,
+          "longitude": 120.2227513
+        },
+        {
+          "latitude": 23.0245606,
+          "longitude": 120.2227565
+        },
+        {
+          "latitude": 23.024525,
+          "longitude": 120.2227597
+        },
+        {
+          "latitude": 23.0245183,
+          "longitude": 120.2226722
+        },
+        {
+          "latitude": 23.0245114,
+          "longitude": 120.2225824
+        },
+        {
+          "latitude": 23.0245465,
+          "longitude": 120.2225792
+        },
+        {
+          "latitude": 23.0246042,
+          "longitude": 120.222574
+        },
+        {
+          "latitude": 23.0246562,
+          "longitude": 120.2225693
+        },
+        {
+          "latitude": 23.0246459,
+          "longitude": 120.2224353
+        },
+        {
+          "latitude": 23.0246305,
+          "longitude": 120.2224367
+        },
+        {
+          "latitude": 23.0246327,
+          "longitude": 120.2224659
+        },
+        {
+          "latitude": 23.0245381,
+          "longitude": 120.2224744
+        },
+        {
+          "latitude": 23.024027,
+          "longitude": 120.2225207
+        },
+        {
+          "latitude": 23.0240321,
+          "longitude": 120.2225873
+        },
+        {
+          "latitude": 23.0240351,
+          "longitude": 120.2226259
+        },
+        {
+          "latitude": 23.0240836,
+          "longitude": 120.2226215
+        },
+        {
+          "latitude": 23.0240976,
+          "longitude": 120.2228036
+        },
+        {
+          "latitude": 23.0239993,
+          "longitude": 120.2228125
+        },
+        {
+          "latitude": 23.0238855,
+          "longitude": 120.2228228
+        },
+        {
+          "latitude": 23.0238841,
+          "longitude": 120.2228056
+        },
+        {
+          "latitude": 23.0238675,
+          "longitude": 120.2228071
+        },
+        {
+          "latitude": 23.0238791,
+          "longitude": 120.2229576
+        },
+        {
+          "latitude": 23.0238958,
+          "longitude": 120.2229561
+        },
+        {
+          "latitude": 23.023894,
+          "longitude": 120.2229326
+        },
+        {
+          "latitude": 23.0244763,
+          "longitude": 120.2228798
+        }
+      ]
+    },
+    {
+      "osmType": "relation",
+      "osmId": 7868820,
+      "name": "警衛室",
+      "heightMeters": 42.2,
+      "heightSource": "height",
+      "levels": 0,
+      "footprint": [
+        {
+          "latitude": 23.0254901,
+          "longitude": 120.2264505
+        },
+        {
+          "latitude": 23.0255369,
+          "longitude": 120.22642
+        },
+        {
+          "latitude": 23.0255212,
+          "longitude": 120.2263679
+        },
+        {
+          "latitude": 23.0254734,
+          "longitude": 120.2264005
+        }
+      ]
+    },
+    {
+      "osmType": "relation",
+      "osmId": 7821013,
+      "name": "綜合大樓",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.0247227,
+          "longitude": 120.2241469
+        },
+        {
+          "latitude": 23.0246976,
+          "longitude": 120.223637
+        },
+        {
+          "latitude": 23.0244703,
+          "longitude": 120.2236502
+        },
+        {
+          "latitude": 23.024243,
+          "longitude": 120.2236634
+        },
+        {
+          "latitude": 23.0242556,
+          "longitude": 120.2239184
+        },
+        {
+          "latitude": 23.0242681,
+          "longitude": 120.2241733
+        },
+        {
+          "latitude": 23.0244981,
+          "longitude": 120.2241596
+        }
+      ]
+    },
+    {
+      "osmType": "relation",
+      "osmId": 6322944,
+      "name": "磅礡館",
+      "heightMeters": 42.2,
+      "heightSource": "height",
+      "levels": 11,
+      "footprint": [
+        {
+          "latitude": 23.0253503,
+          "longitude": 120.2265506
+        },
+        {
+          "latitude": 23.0253595,
+          "longitude": 120.2265436
+        },
+        {
+          "latitude": 23.0252814,
+          "longitude": 120.2263295
+        },
+        {
+          "latitude": 23.0252,
+          "longitude": 120.2261062
+        },
+        {
+          "latitude": 23.0251879,
+          "longitude": 120.2261111
+        },
+        {
+          "latitude": 23.0247694,
+          "longitude": 120.2262801
+        },
+        {
+          "latitude": 23.0250893,
+          "longitude": 120.2267508
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 903029052,
+      "name": "水力加工坊",
+      "heightMeters": 9,
+      "heightSource": "default",
+      "levels": 0,
+      "footprint": [
+        {
+          "latitude": 23.0256528,
+          "longitude": 120.2254461
+        },
+        {
+          "latitude": 23.0256133,
+          "longitude": 120.2255107
+        },
+        {
+          "latitude": 23.0254876,
+          "longitude": 120.2254201
+        },
+        {
+          "latitude": 23.0255271,
+          "longitude": 120.2253554
+        }
+      ]
+    },
+    {
+      "osmType": "relation",
+      "osmId": 7821010,
+      "name": "文炳館",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.024773,
+          "longitude": 120.224974
+        },
+        {
+          "latitude": 23.0249034,
+          "longitude": 120.2253602
+        },
+        {
+          "latitude": 23.0248657,
+          "longitude": 120.2253753
+        },
+        {
+          "latitude": 23.0245781,
+          "longitude": 120.2254898
+        },
+        {
+          "latitude": 23.0245392,
+          "longitude": 120.2255054
+        },
+        {
+          "latitude": 23.0244088,
+          "longitude": 120.2251191
+        },
+        {
+          "latitude": 23.024591,
+          "longitude": 120.2250465
+        }
+      ]
+    },
+    {
+      "osmType": "relation",
+      "osmId": 7821009,
+      "name": "教學研究大樓",
+      "heightMeters": 39,
+      "heightSource": "levels",
+      "levels": 13,
+      "footprint": [
+        {
+          "latitude": 23.0249706,
+          "longitude": 120.2255698
+        },
+        {
+          "latitude": 23.0249867,
+          "longitude": 120.2256152
+        },
+        {
+          "latitude": 23.0251095,
+          "longitude": 120.2259629
+        },
+        {
+          "latitude": 23.025119,
+          "longitude": 120.2259897
+        },
+        {
+          "latitude": 23.0250566,
+          "longitude": 120.2260148
+        },
+        {
+          "latitude": 23.0250713,
+          "longitude": 120.2260566
+        },
+        {
+          "latitude": 23.0247641,
+          "longitude": 120.2261848
+        },
+        {
+          "latitude": 23.0247496,
+          "longitude": 120.2261438
+        },
+        {
+          "latitude": 23.0246888,
+          "longitude": 120.2261706
+        },
+        {
+          "latitude": 23.0247217,
+          "longitude": 120.2261982
+        },
+        {
+          "latitude": 23.0246647,
+          "longitude": 120.2262219
+        },
+        {
+          "latitude": 23.024642,
+          "longitude": 120.2261577
+        },
+        {
+          "latitude": 23.0246653,
+          "longitude": 120.226148
+        },
+        {
+          "latitude": 23.024527,
+          "longitude": 120.2257567
+        },
+        {
+          "latitude": 23.0245766,
+          "longitude": 120.2257361
+        },
+        {
+          "latitude": 23.0245615,
+          "longitude": 120.2256934
+        },
+        {
+          "latitude": 23.0248741,
+          "longitude": 120.225563
+        },
+        {
+          "latitude": 23.0248886,
+          "longitude": 120.225604
+        },
+        {
+          "latitude": 23.0249067,
+          "longitude": 120.2255964
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133577,
+      "name": "修齊大樓 (圖書資訊館)",
+      "heightMeters": 39,
+      "heightSource": "levels",
+      "levels": 13,
+      "footprint": [
+        {
+          "latitude": 23.0237525,
+          "longitude": 120.2237676
+        },
+        {
+          "latitude": 23.0237721,
+          "longitude": 120.2241075
+        },
+        {
+          "latitude": 23.0237742,
+          "longitude": 120.2241437
+        },
+        {
+          "latitude": 23.0237808,
+          "longitude": 120.2242582
+        },
+        {
+          "latitude": 23.0236086,
+          "longitude": 120.2242699
+        },
+        {
+          "latitude": 23.0234364,
+          "longitude": 120.2242816
+        },
+        {
+          "latitude": 23.0234339,
+          "longitude": 120.2242377
+        },
+        {
+          "latitude": 23.0234081,
+          "longitude": 120.223791
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133553,
+      "name": "電機一館",
+      "heightMeters": 9,
+      "heightSource": "levels",
+      "levels": 3,
+      "footprint": [
+        {
+          "latitude": 23.0252151,
+          "longitude": 120.2229178
+        },
+        {
+          "latitude": 23.0252202,
+          "longitude": 120.2231126
+        },
+        {
+          "latitude": 23.0252442,
+          "longitude": 120.2231118
+        },
+        {
+          "latitude": 23.0252468,
+          "longitude": 120.2232123
+        },
+        {
+          "latitude": 23.0252218,
+          "longitude": 120.2232131
+        },
+        {
+          "latitude": 23.0252269,
+          "longitude": 120.2234082
+        },
+        {
+          "latitude": 23.0250749,
+          "longitude": 120.2234129
+        },
+        {
+          "latitude": 23.0250718,
+          "longitude": 120.2232942
+        },
+        {
+          "latitude": 23.0251032,
+          "longitude": 120.2232933
+        },
+        {
+          "latitude": 23.025096,
+          "longitude": 120.2230209
+        },
+        {
+          "latitude": 23.0250631,
+          "longitude": 120.2230219
+        },
+        {
+          "latitude": 23.0250605,
+          "longitude": 120.2229226
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133552,
+      "name": "能源工程館",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.0256741,
+          "longitude": 120.2253441
+        },
+        {
+          "latitude": 23.0256902,
+          "longitude": 120.2249589
+        },
+        {
+          "latitude": 23.0254773,
+          "longitude": 120.2247796
+        },
+        {
+          "latitude": 23.0254407,
+          "longitude": 120.2248266
+        },
+        {
+          "latitude": 23.0253947,
+          "longitude": 120.2247843
+        },
+        {
+          "latitude": 23.0253597,
+          "longitude": 120.2248292
+        },
+        {
+          "latitude": 23.0254073,
+          "longitude": 120.2248731
+        },
+        {
+          "latitude": 23.0253797,
+          "longitude": 120.2249086
+        },
+        {
+          "latitude": 23.0254357,
+          "longitude": 120.2249601
+        },
+        {
+          "latitude": 23.0254456,
+          "longitude": 120.2249475
+        },
+        {
+          "latitude": 23.0255345,
+          "longitude": 120.2250313
+        },
+        {
+          "latitude": 23.0255541,
+          "longitude": 120.2250473
+        },
+        {
+          "latitude": 23.0255663,
+          "longitude": 120.2250673
+        },
+        {
+          "latitude": 23.0255703,
+          "longitude": 120.2250918
+        },
+        {
+          "latitude": 23.0255629,
+          "longitude": 120.225288
+        },
+        {
+          "latitude": 23.0255599,
+          "longitude": 120.2253679
+        },
+        {
+          "latitude": 23.025584,
+          "longitude": 120.2253716
+        },
+        {
+          "latitude": 23.0255815,
+          "longitude": 120.2254217
+        },
+        {
+          "latitude": 23.0256231,
+          "longitude": 120.2254267
+        },
+        {
+          "latitude": 23.0256275,
+          "longitude": 120.2253382
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133558,
+      "name": "電機二館",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.0249719,
+          "longitude": 120.2229087
+        },
+        {
+          "latitude": 23.024986,
+          "longitude": 120.2234147
+        },
+        {
+          "latitude": 23.0248801,
+          "longitude": 120.2234183
+        },
+        {
+          "latitude": 23.0248795,
+          "longitude": 120.2233965
+        },
+        {
+          "latitude": 23.0248514,
+          "longitude": 120.2233975
+        },
+        {
+          "latitude": 23.0248503,
+          "longitude": 120.2233567
+        },
+        {
+          "latitude": 23.0248819,
+          "longitude": 120.2233556
+        },
+        {
+          "latitude": 23.0248723,
+          "longitude": 120.2230132
+        },
+        {
+          "latitude": 23.0248237,
+          "longitude": 120.2230148
+        },
+        {
+          "latitude": 23.0248228,
+          "longitude": 120.2229818
+        },
+        {
+          "latitude": 23.0248775,
+          "longitude": 120.22298
+        },
+        {
+          "latitude": 23.0248765,
+          "longitude": 120.2229488
+        },
+        {
+          "latitude": 23.0248541,
+          "longitude": 120.2229496
+        },
+        {
+          "latitude": 23.0248538,
+          "longitude": 120.222937
+        },
+        {
+          "latitude": 23.0248781,
+          "longitude": 120.2229362
+        },
+        {
+          "latitude": 23.0248774,
+          "longitude": 120.2229118
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133557,
+      "name": "第一學生宿舍",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.022533,
+          "longitude": 120.2260356
+        },
+        {
+          "latitude": 23.0226026,
+          "longitude": 120.2262319
+        },
+        {
+          "latitude": 23.0219612,
+          "longitude": 120.2265002
+        },
+        {
+          "latitude": 23.0218917,
+          "longitude": 120.2263039
+        },
+        {
+          "latitude": 23.0222124,
+          "longitude": 120.2261698
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133545,
+      "name": "三連堂 (體育館)",
+      "heightMeters": 6,
+      "heightSource": "levels",
+      "levels": 2,
+      "footprint": [
+        {
+          "latitude": 23.0243773,
+          "longitude": 120.2251334
+        },
+        {
+          "latitude": 23.0245364,
+          "longitude": 120.2255887
+        },
+        {
+          "latitude": 23.02455,
+          "longitude": 120.2256277
+        },
+        {
+          "latitude": 23.0242453,
+          "longitude": 120.2257534
+        },
+        {
+          "latitude": 23.024231,
+          "longitude": 120.2257125
+        },
+        {
+          "latitude": 23.0240726,
+          "longitude": 120.2252592
+        },
+        {
+          "latitude": 23.0242249,
+          "longitude": 120.2251963
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133544,
+      "name": "管理與資訊館",
+      "heightMeters": 9,
+      "heightSource": "levels",
+      "levels": 3,
+      "footprint": [
+        {
+          "latitude": 23.0243505,
+          "longitude": 120.2229954
+        },
+        {
+          "latitude": 23.0243653,
+          "longitude": 120.223489
+        },
+        {
+          "latitude": 23.0242723,
+          "longitude": 120.2234924
+        },
+        {
+          "latitude": 23.0242663,
+          "longitude": 120.2232934
+        },
+        {
+          "latitude": 23.0241979,
+          "longitude": 120.2232959
+        },
+        {
+          "latitude": 23.024195,
+          "longitude": 120.2231996
+        },
+        {
+          "latitude": 23.0242636,
+          "longitude": 120.2231971
+        },
+        {
+          "latitude": 23.0242576,
+          "longitude": 120.2229988
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133548,
+      "name": "化工暨生物科技館",
+      "heightMeters": 12,
+      "heightSource": "levels",
+      "levels": 4,
+      "footprint": [
+        {
+          "latitude": 23.0227816,
+          "longitude": 120.2248661
+        },
+        {
+          "latitude": 23.0227652,
+          "longitude": 120.2248232
+        },
+        {
+          "latitude": 23.022738,
+          "longitude": 120.2247518
+        },
+        {
+          "latitude": 23.0225186,
+          "longitude": 120.2248507
+        },
+        {
+          "latitude": 23.0224329,
+          "longitude": 120.2248894
+        },
+        {
+          "latitude": 23.022749,
+          "longitude": 120.2257168
+        },
+        {
+          "latitude": 23.0228408,
+          "longitude": 120.2256754
+        },
+        {
+          "latitude": 23.0230646,
+          "longitude": 120.2255744
+        },
+        {
+          "latitude": 23.0230492,
+          "longitude": 120.2255342
+        },
+        {
+          "latitude": 23.0230255,
+          "longitude": 120.225472
+        },
+        {
+          "latitude": 23.0228186,
+          "longitude": 120.2255653
+        },
+        {
+          "latitude": 23.0225853,
+          "longitude": 120.2249546
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133547,
+      "name": "Building 198133547",
+      "heightMeters": 9,
+      "heightSource": "default",
+      "levels": 0,
+      "footprint": [
+        {
+          "latitude": 23.0229997,
+          "longitude": 120.2263827
+        },
+        {
+          "latitude": 23.0228714,
+          "longitude": 120.2262101
+        },
+        {
+          "latitude": 23.022931,
+          "longitude": 120.2261578
+        },
+        {
+          "latitude": 23.0230593,
+          "longitude": 120.2263305
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133570,
+      "name": "人文藝術中心",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.0233282,
+          "longitude": 120.2242333
+        },
+        {
+          "latitude": 23.0232782,
+          "longitude": 120.2241208
+        },
+        {
+          "latitude": 23.0232474,
+          "longitude": 120.224137
+        },
+        {
+          "latitude": 23.0231607,
+          "longitude": 120.2239417
+        },
+        {
+          "latitude": 23.0231887,
+          "longitude": 120.223927
+        },
+        {
+          "latitude": 23.0231575,
+          "longitude": 120.2238567
+        },
+        {
+          "latitude": 23.0228953,
+          "longitude": 120.2239941
+        },
+        {
+          "latitude": 23.0229273,
+          "longitude": 120.2240662
+        },
+        {
+          "latitude": 23.0229559,
+          "longitude": 120.2240512
+        },
+        {
+          "latitude": 23.0230486,
+          "longitude": 120.2242601
+        },
+        {
+          "latitude": 23.0230065,
+          "longitude": 120.2242822
+        },
+        {
+          "latitude": 23.0230492,
+          "longitude": 120.2243784
+        },
+        {
+          "latitude": 23.0231371,
+          "longitude": 120.2243324
+        },
+        {
+          "latitude": 23.0231584,
+          "longitude": 120.2243803
+        },
+        {
+          "latitude": 23.0232255,
+          "longitude": 120.2243451
+        },
+        {
+          "latitude": 23.0232926,
+          "longitude": 120.2243099
+        },
+        {
+          "latitude": 23.0232718,
+          "longitude": 120.2242629
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133569,
+      "name": "資訊傳播館",
+      "heightMeters": 9,
+      "heightSource": "levels",
+      "levels": 3,
+      "footprint": [
+        {
+          "latitude": 23.0237678,
+          "longitude": 120.2253745
+        },
+        {
+          "latitude": 23.0238003,
+          "longitude": 120.2254587
+        },
+        {
+          "latitude": 23.0238259,
+          "longitude": 120.225447
+        },
+        {
+          "latitude": 23.0238487,
+          "longitude": 120.2254366
+        },
+        {
+          "latitude": 23.0238843,
+          "longitude": 120.2255287
+        },
+        {
+          "latitude": 23.0232667,
+          "longitude": 120.2258101
+        },
+        {
+          "latitude": 23.0232311,
+          "longitude": 120.2257179
+        },
+        {
+          "latitude": 23.0232554,
+          "longitude": 120.2257069
+        },
+        {
+          "latitude": 23.0232925,
+          "longitude": 120.2256899
+        },
+        {
+          "latitude": 23.02326,
+          "longitude": 120.2256059
+        },
+        {
+          "latitude": 23.0235077,
+          "longitude": 120.225493
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133574,
+      "name": "電子暨物流實習館",
+      "heightMeters": 12,
+      "heightSource": "levels",
+      "levels": 4,
+      "footprint": [
+        {
+          "latitude": 23.0247556,
+          "longitude": 120.2221499
+        },
+        {
+          "latitude": 23.0247656,
+          "longitude": 120.2222631
+        },
+        {
+          "latitude": 23.0242028,
+          "longitude": 120.2223217
+        },
+        {
+          "latitude": 23.0241929,
+          "longitude": 120.2222085
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133571,
+      "name": "電子二館",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.0249343,
+          "longitude": 120.2228197
+        },
+        {
+          "latitude": 23.0249336,
+          "longitude": 120.2227941
+        },
+        {
+          "latitude": 23.0249005,
+          "longitude": 120.2227952
+        },
+        {
+          "latitude": 23.0248996,
+          "longitude": 120.2227617
+        },
+        {
+          "latitude": 23.0248887,
+          "longitude": 120.2223688
+        },
+        {
+          "latitude": 23.024791,
+          "longitude": 120.222372
+        },
+        {
+          "latitude": 23.0247749,
+          "longitude": 120.2223725
+        },
+        {
+          "latitude": 23.0247757,
+          "longitude": 120.2224027
+        },
+        {
+          "latitude": 23.024705,
+          "longitude": 120.222405
+        },
+        {
+          "latitude": 23.0247075,
+          "longitude": 120.222496
+        },
+        {
+          "latitude": 23.0247818,
+          "longitude": 120.2224936
+        },
+        {
+          "latitude": 23.0247823,
+          "longitude": 120.2225096
+        },
+        {
+          "latitude": 23.0247878,
+          "longitude": 120.2227138
+        },
+        {
+          "latitude": 23.0247189,
+          "longitude": 120.2227161
+        },
+        {
+          "latitude": 23.0247203,
+          "longitude": 120.2227683
+        },
+        {
+          "latitude": 23.0247215,
+          "longitude": 120.2228126
+        },
+        {
+          "latitude": 23.0248802,
+          "longitude": 120.2228075
+        },
+        {
+          "latitude": 23.0248806,
+          "longitude": 120.2228214
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133560,
+      "name": "聯合創新育成中心",
+      "heightMeters": 12,
+      "heightSource": "levels",
+      "levels": 4,
+      "footprint": [
+        {
+          "latitude": 23.0232219,
+          "longitude": 120.2258077
+        },
+        {
+          "latitude": 23.0231655,
+          "longitude": 120.2256552
+        },
+        {
+          "latitude": 23.023129,
+          "longitude": 120.2256711
+        },
+        {
+          "latitude": 23.0228068,
+          "longitude": 120.2258118
+        },
+        {
+          "latitude": 23.0228362,
+          "longitude": 120.2258914
+        },
+        {
+          "latitude": 23.022855,
+          "longitude": 120.2258832
+        },
+        {
+          "latitude": 23.0228705,
+          "longitude": 120.2259251
+        },
+        {
+          "latitude": 23.0228819,
+          "longitude": 120.2259561
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133559,
+      "name": "進修部/研究發展大樓",
+      "heightMeters": 9,
+      "heightSource": "levels",
+      "levels": 3,
+      "footprint": [
+        {
+          "latitude": 23.0246576,
+          "longitude": 120.2234587
+        },
+        {
+          "latitude": 23.0246452,
+          "longitude": 120.2229674
+        },
+        {
+          "latitude": 23.0245491,
+          "longitude": 120.2229702
+        },
+        {
+          "latitude": 23.0245509,
+          "longitude": 120.2230409
+        },
+        {
+          "latitude": 23.0245539,
+          "longitude": 120.22316
+        },
+        {
+          "latitude": 23.0244872,
+          "longitude": 120.223162
+        },
+        {
+          "latitude": 23.0244885,
+          "longitude": 120.2232127
+        },
+        {
+          "latitude": 23.0244898,
+          "longitude": 120.2232657
+        },
+        {
+          "latitude": 23.0245526,
+          "longitude": 120.2232638
+        },
+        {
+          "latitude": 23.0245559,
+          "longitude": 120.2233945
+        },
+        {
+          "latitude": 23.0245576,
+          "longitude": 120.2234617
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133568,
+      "name": "光電工程館",
+      "heightMeters": 15,
+      "heightSource": "levels",
+      "levels": 5,
+      "footprint": [
+        {
+          "latitude": 23.0257324,
+          "longitude": 120.2240038
+        },
+        {
+          "latitude": 23.0257397,
+          "longitude": 120.2241949
+        },
+        {
+          "latitude": 23.02577,
+          "longitude": 120.2241936
+        },
+        {
+          "latitude": 23.0257732,
+          "longitude": 120.2242763
+        },
+        {
+          "latitude": 23.0257377,
+          "longitude": 120.2242779
+        },
+        {
+          "latitude": 23.0257458,
+          "longitude": 120.2244879
+        },
+        {
+          "latitude": 23.0256513,
+          "longitude": 120.2244922
+        },
+        {
+          "latitude": 23.0256407,
+          "longitude": 120.2242142
+        },
+        {
+          "latitude": 23.0256797,
+          "longitude": 120.2242124
+        },
+        {
+          "latitude": 23.0256787,
+          "longitude": 120.2241861
+        },
+        {
+          "latitude": 23.0256479,
+          "longitude": 120.2241875
+        },
+        {
+          "latitude": 23.025641,
+          "longitude": 120.2240079
+        }
+      ]
+    },
+    {
+      "osmType": "way",
+      "osmId": 198133566,
+      "name": "優活館",
+      "heightMeters": 12,
+      "heightSource": "levels",
+      "levels": 4,
+      "footprint": [
+        {
+          "latitude": 23.0230464,
+          "longitude": 120.2244566
+        },
+        {
+          "latitude": 23.0229101,
+          "longitude": 120.2241395
+        },
+        {
+          "latitude": 23.0226085,
+          "longitude": 120.2242925
+        },
+        {
+          "latitude": 23.0226631,
+          "longitude": 120.2244197
+        },
+        {
+          "latitude": 23.02258,
+          "longitude": 120.2244618
+        },
+        {
+          "latitude": 23.0226443,
+          "longitude": 120.2246114
+        },
+        {
+          "latitude": 23.022712,
+          "longitude": 120.2245771
+        },
+        {
+          "latitude": 23.0227415,
+          "longitude": 120.2245621
+        },
+        {
+          "latitude": 23.0227588,
+          "longitude": 120.2246024
+        },
+        {
+          "latitude": 23.0230204,
+          "longitude": 120.2244697
+        }
+      ]
+    }
+  ]
+}

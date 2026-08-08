@@ -1,0 +1,487 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.XR;
+using XRCommonUsages = UnityEngine.XR.CommonUsages;
+
+namespace MR2FLY
+{
+    [RequireComponent(typeof(Rigidbody))]
+    public sealed class MR2FLYDroneController : MonoBehaviour
+    {
+        private const RigidbodyConstraints FlightConstraints = RigidbodyConstraints.FreezeRotation;
+        private const RigidbodyConstraints GroundedConstraints = FlightConstraints | RigidbodyConstraints.FreezePositionX | RigidbodyConstraints.FreezePositionZ;
+
+        [Header("飛行控制")]
+        [Tooltip("水平移動速度。WASD、手把左搖桿、Quest 左手拇指搖桿都會使用。")]
+        [SerializeField] private float horizontalSpeed = 4.5f;
+        [Tooltip("上升與下降速度。")]
+        [SerializeField] private float verticalSpeed = 2.5f;
+        [Tooltip("速度變化的平滑程度。數值越大越靈敏。")]
+        [SerializeField] private float acceleration = 8f;
+        [Tooltip("降落時的下降速度。")]
+        [SerializeField] private float landingSpeed = 1.2f;
+        [Header("視線導向")]
+        [Tooltip("電腦版滑鼠控制視線的靈敏度。Quest 3 使用頭部方向，不使用此數值。")]
+        [SerializeField] private float mouseSensitivity = 0.08f;
+        [Tooltip("電腦版滑鼠可抬頭或低頭的最大角度。")]
+        [Range(30f, 85f)] [SerializeField] private float maximumLookPitch = 75f;
+        [Header("穩定與外觀")]
+        [Tooltip("只用於視覺傾斜的模型根節點，不要指定真正的 Rigidbody 根物件。")]
+        [SerializeField] private Transform bodyVisual;
+        [Tooltip("移動時模型最多視覺傾斜幾度，不會影響真正物理旋轉。")]
+        [SerializeField] private float maxTiltDegrees = 10f;
+        [Tooltip("重心垂直偏移。負值較穩。")]
+        [SerializeField] private float centerOfMassYOffset = -0.15f;
+
+        [Header("槳葉")]
+        [Tooltip("要旋轉的槳葉 Transform。")]
+        [SerializeField] private Transform[] rotors;
+        [Tooltip("槳葉最高轉速，單位是每秒角度。")]
+        [SerializeField] private float rotorDegreesPerSecond = 2200f;
+        [Tooltip("降落後槳葉減速速度，數值越低越有慣性。")]
+        [SerializeField] private float rotorSlowdown = 1600f;
+
+        [Header("音效")]
+        [Tooltip("循環播放飛行聲的 AudioSource。")]
+        [SerializeField] private AudioSource flightSource;
+        [Tooltip("飛行時播放的槳葉或馬達循環音效。")]
+        [SerializeField] private AudioClip flightClip;
+        [Tooltip("碰撞時播放的音效。")]
+        [SerializeField] private AudioClip impactClip;
+        [Tooltip("飛行聲最大音量。")]
+        [SerializeField] private float maxFlightVolume = 0.65f;
+        [Tooltip("碰撞音效最低觸發速度，避免落地時一直卡卡作響。")]
+        [SerializeField] private float impactVelocityThreshold = 2.5f;
+
+        private Rigidbody body;
+        private bool flying;
+        private bool landing;
+        private float throttle;
+        private float rotorSpeed;
+        private float rotorAngle;
+        private float nextImpactTime;
+        private bool lastTakeoff;
+        private bool lastLand;
+        private Quaternion[] rotorStartRotations;
+        private bool strikeMode;
+        private float strikeSpeed;
+        private float strikeAcceleration;
+        private float strikeTurnResponsiveness;
+        private float strikeSteeringLimitDegrees;
+        private float strikeAimMouseSensitivity;
+        private float strikeAimReturnSpeed;
+        private Vector2 strikeAimOffset;
+        private Vector3 strikeDirection;
+        private Transform viewPivot;
+        private Camera movementCamera;
+        private Quaternion viewPivotStartRotation;
+        private float mouseYaw;
+        private float mousePitch;
+
+        public bool IsFlying => flying;
+        public bool IsStrikeMode => strikeMode;
+        public Vector2 StrikeAimOffset => strikeAimOffset;
+        public event System.Action<Vector3> StrikeImpact;
+
+        private void Awake()
+        {
+            body = GetComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            body.linearDamping = 1.5f;
+            body.angularDamping = 6f;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            body.constraints = GroundedConstraints;
+            body.centerOfMass = new Vector3(0f, centerOfMassYOffset, 0f);
+
+            if (flightSource == null)
+                flightSource = GetComponent<AudioSource>() ?? gameObject.AddComponent<AudioSource>();
+
+            if (flightClip != null)
+                flightSource.clip = flightClip;
+            else
+                flightClip = flightSource.clip;
+            flightSource.loop = true;
+            flightSource.playOnAwake = false;
+            flightSource.volume = 0f;
+            flightSource.spatialBlend = 0f;
+
+            rotors ??= System.Array.Empty<Transform>();
+            CacheRotorStartRotations();
+            ResolveViewReferences();
+        }
+
+        private void Start()
+        {
+            ReadButtons(out lastTakeoff, out lastLand);
+        }
+
+        private void Update()
+        {
+            UpdateMouseLook();
+            ReadButtons(out bool takeoff, out bool land);
+            if (takeoff && !lastTakeoff)
+                StartFlight();
+            if (land && !lastLand)
+                landing = flying;
+            lastTakeoff = takeoff;
+            lastLand = land;
+
+            UpdateRotorsAndAudio();
+        }
+
+        private void FixedUpdate()
+        {
+            if (strikeMode)
+            {
+                UpdateStrike();
+                return;
+            }
+
+            Vector2 move = ReadMove();
+            float vertical = ReadVertical();
+
+            if (landing)
+            {
+                move *= 0.2f;
+                vertical = -1f;
+            }
+
+            if (!flying)
+            {
+                throttle = 0f;
+                if (bodyVisual != null)
+                    bodyVisual.localRotation = Quaternion.Slerp(bodyVisual.localRotation, Quaternion.identity, 10f * Time.fixedDeltaTime);
+                return;
+            }
+
+            body.useGravity = false;
+            Vector3 viewForward = GetViewForward();
+            Vector3 viewRight = GetViewRight(viewForward);
+            Vector3 flightDirection = Vector3.ClampMagnitude(viewForward * move.y + viewRight * move.x, 1f);
+            if (landing)
+                flightDirection = Vector3.ProjectOnPlane(flightDirection, Vector3.up) * 0.2f;
+            Vector3 targetVelocity = flightDirection * horizontalSpeed
+                + Vector3.up * vertical * (landing ? landingSpeed : verticalSpeed);
+            body.linearVelocity = Vector3.Lerp(body.linearVelocity, targetVelocity, acceleration * Time.fixedDeltaTime);
+            body.angularVelocity = Vector3.zero;
+            UpdateBodyVisual(move, viewForward);
+
+            throttle = Mathf.Clamp01(0.35f + Mathf.Max(0f, vertical) * 0.45f + move.magnitude * 0.2f);
+        }
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (strikeMode)
+            {
+                strikeMode = false;
+                strikeAimOffset = Vector2.zero;
+                Vector3 point = collision.contactCount > 0 ? collision.GetContact(0).point : transform.position;
+                StrikeImpact?.Invoke(point);
+                return;
+            }
+
+            if (impactClip == null || flightSource == null || Time.time < nextImpactTime)
+                return;
+
+            if (collision.relativeVelocity.magnitude < impactVelocityThreshold)
+                return;
+
+            nextImpactTime = Time.time + 0.3f;
+            flightSource.PlayOneShot(impactClip, 0.75f);
+        }
+
+        private void OnCollisionStay(Collision collision)
+        {
+            for (int i = 0; (landing || !flying) && i < collision.contactCount; i++)
+                if (collision.GetContact(i).normal.y > 0.5f)
+                    StopFlight();
+        }
+
+        private void StartFlight()
+        {
+            body.isKinematic = false;
+            body.useGravity = false;
+            body.constraints = FlightConstraints;
+            flying = true;
+            landing = false;
+            if (Application.platform != RuntimePlatform.Android)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+        }
+
+        private void StopFlight()
+        {
+            flying = false;
+            landing = false;
+            strikeMode = false;
+            strikeAimOffset = Vector2.zero;
+            throttle = 0f;
+            body.constraints = GroundedConstraints;
+            body.useGravity = false;
+            if (!body.isKinematic)
+            {
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+            }
+            body.isKinematic = true;
+        }
+
+        public bool BeginStrike(float speed, float acceleration, float turnResponsiveness, float steeringLimitDegrees,
+            float aimMouseSensitivity, float aimReturnSpeed)
+        {
+            if (!flying)
+                return false;
+
+            landing = false;
+            strikeMode = true;
+            strikeSpeed = Mathf.Max(1f, speed);
+            strikeAcceleration = Mathf.Max(1f, acceleration);
+            strikeTurnResponsiveness = Mathf.Max(0.1f, turnResponsiveness);
+            strikeSteeringLimitDegrees = Mathf.Clamp(steeringLimitDegrees, 5f, 90f);
+            strikeAimMouseSensitivity = Mathf.Max(0.0001f, aimMouseSensitivity);
+            strikeAimReturnSpeed = Mathf.Max(0.01f, aimReturnSpeed);
+            strikeAimOffset = Vector2.zero;
+            strikeDirection = GetViewForward();
+            throttle = 1f;
+            return true;
+        }
+
+        public void ResetForRound(Vector3 position, Quaternion rotation)
+        {
+            StopFlight();
+            body.position = position;
+            body.rotation = rotation;
+            transform.SetPositionAndRotation(position, rotation);
+            rotorSpeed = 0f;
+            rotorAngle = 0f;
+            mouseYaw = 0f;
+            mousePitch = 0f;
+            if (viewPivot != null)
+                viewPivot.localRotation = viewPivotStartRotation;
+            if (bodyVisual != null)
+                bodyVisual.localRotation = Quaternion.identity;
+            for (int i = 0; i < rotors.Length; i++)
+                if (rotors[i] != null)
+                    rotors[i].localRotation = rotorStartRotations[i];
+            UpdateRotorsAndAudio();
+        }
+
+        public void StopForRoundEnd()
+        {
+            StopFlight();
+        }
+
+        private void UpdateStrike()
+        {
+            Vector3 desiredDirection = GetStrikeAimDirection();
+            float turnBlend = 1f - Mathf.Exp(-strikeTurnResponsiveness * Time.fixedDeltaTime);
+            strikeDirection = Vector3.Slerp(strikeDirection, desiredDirection, turnBlend).normalized;
+            Vector3 targetVelocity = strikeDirection * strikeSpeed;
+            body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, targetVelocity, strikeAcceleration * Time.fixedDeltaTime);
+            body.angularVelocity = Vector3.zero;
+            UpdateBodyVisual(Vector2.up, strikeDirection);
+            FollowStrikeCamera();
+            throttle = 1f;
+        }
+
+        private void UpdateRotorsAndAudio()
+        {
+            float targetRotor = flying ? throttle * rotorDegreesPerSecond : 0f;
+            float change = (targetRotor > rotorSpeed ? rotorDegreesPerSecond * 3f : rotorSlowdown) * Time.deltaTime;
+            rotorSpeed = Mathf.MoveTowards(rotorSpeed, targetRotor, change);
+            rotorAngle += rotorSpeed * Time.deltaTime;
+
+            for (int i = 0; i < rotors.Length; i++)
+                if (rotors[i] != null)
+                    rotors[i].localRotation = Quaternion.AngleAxis((i % 2 == 0 ? 1f : -1f) * rotorAngle, Vector3.up) * rotorStartRotations[i];
+
+            if (flightSource == null)
+                return;
+
+            float audio01 = Mathf.Clamp01(rotorSpeed / Mathf.Max(1f, rotorDegreesPerSecond));
+            flightSource.volume = Mathf.MoveTowards(flightSource.volume, audio01 * maxFlightVolume, 4f * Time.deltaTime);
+            if (flightSource.clip != null && flightSource.volume > 0.01f && !flightSource.isPlaying)
+                flightSource.Play();
+            if (flightSource.volume <= 0.01f && flightSource.isPlaying)
+                flightSource.Stop();
+        }
+
+        private void ResolveViewReferences()
+        {
+            viewPivot = transform.Find("FPSView");
+            if (viewPivot != null)
+                viewPivotStartRotation = viewPivot.localRotation;
+
+            Transform centerEye = transform.Find("FPSView/OVRCameraRig/TrackingSpace/CenterEyeAnchor");
+            movementCamera = centerEye != null ? centerEye.GetComponent<Camera>() : Camera.main;
+            if (movementCamera == null)
+                movementCamera = GetComponentInChildren<Camera>(true);
+        }
+
+        private void UpdateMouseLook()
+        {
+            if (Application.platform == RuntimePlatform.Android || viewPivot == null || Mouse.current == null)
+                return;
+
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                return;
+            }
+            if (!flying)
+                return;
+            if (Cursor.lockState != CursorLockMode.Locked)
+            {
+                if (strikeMode)
+                    UpdateStrikeAim(Vector2.zero);
+                if (Mouse.current.leftButton.wasPressedThisFrame)
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                }
+                return;
+            }
+
+            Vector2 mouseDelta = Mouse.current.delta.ReadValue();
+            if (strikeMode)
+            {
+                UpdateStrikeAim(mouseDelta);
+                return;
+            }
+
+            mouseDelta *= mouseSensitivity;
+            mouseYaw += mouseDelta.x;
+            mousePitch = Mathf.Clamp(mousePitch - mouseDelta.y, -maximumLookPitch, maximumLookPitch);
+            viewPivot.localRotation = viewPivotStartRotation * Quaternion.Euler(mousePitch, mouseYaw, 0f);
+        }
+
+        private void UpdateStrikeAim(Vector2 mouseDelta)
+        {
+            strikeAimOffset = Vector2.ClampMagnitude(
+                strikeAimOffset + mouseDelta * strikeAimMouseSensitivity,
+                1f);
+            strikeAimOffset = Vector2.MoveTowards(strikeAimOffset, Vector2.zero, strikeAimReturnSpeed * Time.deltaTime);
+        }
+
+        private Vector3 GetStrikeAimDirection()
+        {
+            if (movementCamera == null)
+                ResolveViewReferences();
+
+            float angle = strikeSteeringLimitDegrees * Mathf.Deg2Rad;
+            Vector3 localDirection = new Vector3(
+                Mathf.Tan(strikeAimOffset.x * angle),
+                Mathf.Tan(strikeAimOffset.y * angle),
+                1f).normalized;
+            Transform reference = movementCamera != null ? movementCamera.transform : viewPivot;
+            return reference != null ? reference.TransformDirection(localDirection).normalized : transform.forward;
+        }
+
+        private void FollowStrikeCamera()
+        {
+            if (Application.platform == RuntimePlatform.Android || XRSettings.isDeviceActive || viewPivot == null)
+                return;
+
+            Vector3 up = Mathf.Abs(Vector3.Dot(strikeDirection, Vector3.up)) > 0.99f
+                ? transform.forward
+                : Vector3.up;
+            viewPivot.rotation = Quaternion.LookRotation(strikeDirection, up);
+        }
+
+        private Vector3 GetViewForward()
+        {
+            if (movementCamera == null)
+                ResolveViewReferences();
+            Vector3 forward = movementCamera != null ? movementCamera.transform.forward
+                : viewPivot != null ? viewPivot.forward : transform.forward;
+            return forward.sqrMagnitude > 0.001f ? forward.normalized : transform.forward;
+        }
+
+        private Vector3 GetViewRight(Vector3 viewForward)
+        {
+            Vector3 flatForward = Vector3.ProjectOnPlane(viewForward, Vector3.up);
+            return flatForward.sqrMagnitude > 0.001f
+                ? Vector3.Cross(Vector3.up, flatForward.normalized)
+                : transform.right;
+        }
+
+        private void UpdateBodyVisual(Vector2 move, Vector3 facingDirection)
+        {
+            if (bodyVisual == null)
+                return;
+
+            Vector3 flatFacing = Vector3.ProjectOnPlane(facingDirection, Vector3.up);
+            float localYaw = flatFacing.sqrMagnitude > 0.001f
+                ? Vector3.SignedAngle(transform.forward, flatFacing, Vector3.up)
+                : 0f;
+            Quaternion target = Quaternion.Euler(
+                move.y * maxTiltDegrees,
+                localYaw,
+                -move.x * maxTiltDegrees);
+            bodyVisual.localRotation = Quaternion.Slerp(bodyVisual.localRotation, target, 10f * Time.fixedDeltaTime);
+        }
+
+        private Vector2 ReadMove()
+        {
+            Vector2 value = Vector2.zero;
+            if (KeyPressed(Key.W)) value.y += 1f;
+            if (KeyPressed(Key.S)) value.y -= 1f;
+            if (KeyPressed(Key.A)) value.x -= 1f;
+            if (KeyPressed(Key.D)) value.x += 1f;
+            if (Gamepad.current != null && Gamepad.current.leftStick.ReadValue().magnitude > value.magnitude)
+                value = Gamepad.current.leftStick.ReadValue();
+            if (TryAxis(XRNode.LeftHand, out Vector2 xrMove) && xrMove.magnitude > value.magnitude)
+                value = xrMove;
+            return Vector2.ClampMagnitude(value, 1f);
+        }
+
+        private float ReadVertical()
+        {
+            float up = KeyPressed(Key.Space) ? 1f : 0f;
+            float down = KeyPressed(Key.LeftCtrl) || KeyPressed(Key.C) ? 1f : 0f;
+            if (Gamepad.current != null)
+            {
+                up += Gamepad.current.rightShoulder.isPressed ? 1f : 0f;
+                down += Gamepad.current.leftShoulder.isPressed ? 1f : 0f;
+            }
+            TryButton(XRNode.RightHand, XRCommonUsages.primaryButton, out bool xrUp);
+            TryButton(XRNode.RightHand, XRCommonUsages.secondaryButton, out bool xrDown);
+            return Mathf.Clamp((up + (xrUp ? 1f : 0f)) - (down + (xrDown ? 1f : 0f)), -1f, 1f);
+        }
+
+        private void ReadButtons(out bool takeoff, out bool land)
+        {
+            TryButton(XRNode.LeftHand, XRCommonUsages.primaryButton, out bool xrTakeoff);
+            TryButton(XRNode.LeftHand, XRCommonUsages.secondaryButton, out bool xrLand);
+            takeoff = KeyPressed(Key.T) || xrTakeoff || (Gamepad.current != null && Gamepad.current.buttonSouth.isPressed);
+            land = KeyPressed(Key.G) || xrLand || (Gamepad.current != null && Gamepad.current.buttonEast.isPressed);
+        }
+
+        private static bool KeyPressed(Key key)
+        {
+            return Keyboard.current != null && Keyboard.current[key].isPressed;
+        }
+
+        private static bool TryAxis(XRNode node, out Vector2 value)
+        {
+            return InputDevices.GetDeviceAtXRNode(node).TryGetFeatureValue(XRCommonUsages.primary2DAxis, out value);
+        }
+
+        private static bool TryButton(XRNode node, InputFeatureUsage<bool> usage, out bool value)
+        {
+            return InputDevices.GetDeviceAtXRNode(node).TryGetFeatureValue(usage, out value);
+        }
+
+        private void CacheRotorStartRotations()
+        {
+            rotorStartRotations = new Quaternion[rotors.Length];
+            for (int i = 0; i < rotors.Length; i++)
+                rotorStartRotations[i] = rotors[i] != null ? rotors[i].localRotation : Quaternion.identity;
+        }
+    }
+}

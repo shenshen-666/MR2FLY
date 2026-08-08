@@ -1,0 +1,350 @@
+# MR2FLY 結構化專案狀態
+
+## 目前檢查點
+
+- 檢查點：`Gameplay Vertical Slice — IN PROGRESS`
+- 日期：2026-07-15（Asia/Taipei）
+- 使用者確認：無人機基本功能已大致完成，下一階段開始製作單關玩法循環。
+- 用途：這是上下文壓縮後的專案現況來源。後續開始工作前先讀本檔，再讀相關專門文件。
+- 版本限制：目前 `D:\UNITY\MR2FLY` 不是 Git Repository；本檢查點保存狀態、證據與決策，但不是可回滾的程式碼 Commit。
+
+## 產品目標
+
+製作同時支援 Meta Quest 3 與電腦操作的第一人稱無人機模擬飛行遊戲。基本操作包含起飛、降落、前後左右移動、視線導向升降與轉向、槳葉動畫、飛行音效與碰撞音效。Quest 與電腦的暈眩防護是硬性驗收條件。
+
+## 已完成並接受的功能
+
+### 資產與渲染
+
+- 使用中的無人機資產已整理至 `Assets/MR2FLY/UsedAssets`，只保留 `DronePack` 與相關 `Scripts`。
+- `ProfessionalAssets` 路徑已不存在；使用中的材質與資產集中保存。
+- 粉色材質已改為 URP：機身與徽章使用 URP Lit，動畫／透明相關材質使用 URP Unlit。
+- 採用直接材質設定，不保留執行時自動掃描或自動轉換材質的系統，避免不必要的 Editor 複雜度。
+
+### 飛行控制
+
+- 主要執行腳本為 `Assets/MR2FLY/UsedAssets/Scripts/Runtime/MR2FLYDroneController.cs`。
+- Rigidbody 現在鎖定全部物理旋轉；滑鼠／頭部只改變速度方向，機身 `Root` 另外做視覺朝向與傾斜，避免攝影機跟著翻覆或累加旋轉。
+- 模型 `Root` 可做最多 10° 的視覺傾斜，但不影響 Rigidbody 與第一人稱攝影機。
+- 地面狀態使用 Kinematic；起飛才解除 Kinematic，降落接觸朝上的地面後停止並重新鎖定。
+- 所有可在 Inspector 調整的控制器欄位均使用中文 Tooltip。
+
+### 操作對照
+
+| 功能 | 鍵盤 | 一般手把 | Quest 3 Touch |
+| --- | --- | --- | --- |
+| 起飛 | `T` | South 按鍵 | 左手 Primary |
+| 降落 | `G` | East 按鍵 | 左手 Secondary |
+| 前後左右 | `WASD` | 左搖桿 | 左手搖桿 |
+| 視線／前進方向 | 滑鼠 | — | 頭部方向 |
+| 上升 | `Space` | 右肩鍵 | 右手 Primary |
+| 下降 | `Left Ctrl / C` | 左肩鍵 | 右手 Secondary |
+| 攻擊飛行 | `Left Shift` | — | 右手食指扳機 |
+
+### 目前場景的有效飛行參數
+
+實際值依序由「場景覆寫 > Prefab 序列化值 > C# 欄位初始值」決定。`QuestDev` 目前的有效值如下：
+
+| 參數 | 有效值 | 來源 |
+| --- | ---: | --- |
+| 水平速度 | 8 m/s | `QuestDev` 場景覆寫 |
+| 垂直速度 | 4 m/s | Drone Prefab |
+| 滑鼠視線靈敏度 | 0.08 | Drone Prefab |
+| 最大抬頭／低頭 | 75° | Drone Prefab |
+| 加速度 | 50 | Drone Prefab |
+| 降落速度 | 5 m/s | Drone Prefab |
+| 最大視覺傾斜 | 10° | Drone Prefab |
+| 槳葉最高轉速 | 2500°/s | Drone Prefab |
+| 槳葉減速 | 1300°/s | Drone Prefab |
+| 飛行聲最大音量 | 0.7 | Drone Prefab |
+| 碰撞音效門檻 | 0.5 | Drone Prefab |
+
+目前 Drone 場景位置為 `(3.950119, 1.25, -3.564148)`。程式碼內的較低初始值不是此場景的實際執行值。這組高速度／高加速度參數是 Quest 與 PC 暈眩測試的高風險項目，但本檢查點沒有擅自修改使用者已接受的手感。
+
+### 槳葉與音效
+
+- 四個槳葉以各自 Local Y 軸旋轉，相鄰槳葉方向相反。
+- 只有起飛後槳葉與飛行聲才啟動；落地後依 `rotorSlowdown` 慣性減速，音量隨槳葉轉速淡出並停止。
+- 只保留槳葉／馬達飛行聲與碰撞聲；不使用警察對講機、警鈴或聊天音效。
+- 碰撞音效有速度門檻與 0.3 秒冷卻，避免降落時反覆播放。
+
+### 碰撞與落地
+
+- 根物件使用 Convex MeshCollider，網格改為包含四支腳架的完整 `Quad [Mesh]`。
+- 碰撞器、Rigidbody 與視覺模型分工：物理根節點保持穩定，模型傾斜只提供視覺回饋。
+- 地面接觸以碰撞法線 `normal.y > 0.5` 判斷，避免側面碰撞被誤認為降落完成。
+
+### 第一人稱與 Quest Camera Rig
+
+- 唯一使用中的 `OVRCameraRig` 掛在 Drone 的 `FPSView` 下；場景中重複的頂層 Rig 已停用。
+- `FPSView` 在 Drone 物理根節點下，不在會視覺傾斜的模型 `Root` 下，因此不會跟著機身外觀俯仰／翻滾。
+- Quest 頭部旋轉追蹤已啟用，轉頭、抬頭與低頭會改變觀看方向。
+- `usePositionTracking` 目前關閉，以避免 Floor Level 玩家身高疊加到 `FPSView`。這是暫時決策；最終應以初始 HMD 位姿校準後恢復相對位置追蹤。
+- 可見無人機模型使用 Layer 6 `DroneBody`。XR Center／Left／Right Eye Camera 排除此 Layer，所以第一人稱不會看到機身；其他相機維持包含 `DroneBody`，仍可看見無人機。
+
+### 舒適性規範
+
+- Quest 3 與電腦版都必須降低暈眩；詳細規則與雙平台驗收流程記錄於 `Docs/QUEST3_DEVELOPMENT.md`。
+- XR FOV 由 Runtime 控制，不用動態改 FOV 製造速度感。電腦垂直 FOV 目前約 60°，後續應提供靜態可調設定。
+- 第一人稱隱藏機身後，下一階段應考慮不晃動的準星或水平儀，補回固定視覺參考。
+- 尚未實作舒適模式、分段轉向、Tunneling Vignette、PC FOV 設定與正確的 Quest 6DoF 初始位姿校準。
+
+## 關鍵決策與原因
+
+| 決策 | 原因 |
+| --- | --- |
+| 控制、槳葉與音效集中在單一 Runtime Controller | 減少腳本數量與跨元件狀態不同步，符合簡單優先。 |
+| Rigidbody 鎖定全部物理旋轉，模型另外朝飛行方向轉並傾斜 | 滑鼠／頭部視線決定速度方向，但不強迫 XR Camera 或物理根節點旋轉，避免翻覆與視角累加。 |
+| 落地後 Kinematic | 防止腳架接觸地面時持續抖動、滑動與碰撞音效連發。 |
+| 槳葉以 Local Y 軸旋轉 | 符合模型實際槳軸，避免世界軸或錯誤局部軸造成翻轉視覺。 |
+| 飛行聲跟隨槳葉轉速，而非按鍵直接切換 | 讓起飛與降落慣性保持一致，避免聲音突然中斷。 |
+| Camera Rig 直接成為 `FPSView` 子物件 | 視角可靠跟隨無人機，不靠每幀搜尋或位置呼叫。 |
+| 暫時關閉 Position Tracking、保留 Rotation Tracking | 先修正 Floor Level 高度偏移，同時保留轉頭；完整 6DoF 校準列為後續工作。 |
+| 使用 `DroneBody` Camera Culling Layer | 只對第一人稱隱藏機身，不影響第三人稱／其他視角。 |
+| 手動指定 URP Lit／Unlit | 不需要常駐的資產掃描或修復程式，降低 Editor 複雜度。 |
+| Quest 與 PC 暈眩防護列為硬性驗收 | 使用者已明確確認兩個平台都會不適，後續功能不得忽略舒適性。 |
+
+## 驗證與工具調用紀錄
+
+| 工具／方式 | 用途 | 關鍵結果 |
+| --- | --- | --- |
+| 本機圖片、影片與 Unity Game View 檢視 | 重現粉色材質、槳葉錯軸、相機掉落、翻覆、落地穿模與視角問題 | 問題逐項定位到材質、Transform、Rigidbody、Collider 與 Camera Rig。 |
+| Unity Inspector／Play Mode 視覺驗證 | 確認 MeshCollider、腳架接地、Rig 階層與執行穩定性 | 完整腳架 Collider 可見；先前測試時物理位置保持穩定。 |
+| `rg` 與 PowerShell 唯讀掃描 | 搜尋腳本、Prefab YAML、Scene 覆寫、Package Cache 與材質 GUID | 確認有效參數、URP Shader、Camera Rig、Layer 與資產範圍。 |
+| `apply_patch` | 對腳本、Prefab、Scene、ProjectSettings 與文件做精準修改 | 所有功能修改均限制在 MR2FLY 使用資產與必要專案設定。 |
+| `dotnet build Assembly-CSharp-Editor.csproj --no-restore` | 驗證 C# 編譯 | 最近驗證為 0 errors；存在 2 個既有 MSB3277 組件版本衝突警告。 |
+| Unity 官方／Meta 官方網路文件查詢 | 核對暈眩、FOV、幀率與 Frame Time 基準 | Quest 目標 90 FPS／11.1 ms；Meta VRC 最低 72 FPS；相機與頭部不同步會增加不適。 |
+
+沒有保存冗長原始終端輸出；本表保存可重現的命令、用途與結論。敏感資料與無關系統資訊不進入檢查點。
+
+## 已知限制與回歸監看
+
+- 尚未完成 Quest 3 與 PC 各 20 分鐘的雙平台舒適性驗收。
+- 場景有效飛行參數高於程式初始值，可能是目前暈眩的重要來源。
+- Position Tracking 暫時關閉可能讓頭部平移與畫面不一致；需要正確校準方案，不應永久擱置。
+- 先前曾觀察 Meta Haptics 套件的 `HapticClipPlayer` 釋放／NullReference 訊息；本檢查點沒有最新 Quest 裝置日誌可確認是否完全消失，後續測試需監看。
+- `dotnet build` 的兩個 MSB3277 警告來自 Unity／Meta Editor 組件版本參考；目前不阻止編譯，但需在套件升級後重新確認。
+- 專案目前沒有 Git，因此無法由本檢查點直接回滾檔案。
+
+## 單關玩法垂直切片進度（2026-07-14）
+
+### 已實作
+
+- `QuestDev` 已加入 `MR2FLY Mission` 場景根物件，Inspector 可調欄位都有中文 Tooltip。
+- 每局從校園地面合法空間隨機抽樣無人機與敵人出生點，優先採用 500–1000 公尺；地圖無法滿足時會使用最遠合法點對並輸出警告。
+- 固定生成 10 個直徑預設 5 公尺的程序化半透明中空光圈；只有目前指定光圈會亮綠色並計 10 分，已完成光圈關閉觸發，不能重複得分。
+- 敵人可待機、隨機巡邏、以距離／視角／建築遮擋判定無人機；發現時顯示驚嘆號、扣 10 分並逃跑預設 100 公尺。
+- PC `Left Shift`／Quest 右手食指扳機進入不鎖定目標的攻擊飛行；PC 滑鼠改為拉動可自動回正的浮動準心，無人機以慣性逐步追向準心；Quest 仍以即時頭部中央視線導引。碰到任何 Collider 觸發爆炸，命中敵人加 50 分並結束回合。
+- 第一人稱前方建立準星與任務 HUD；準星在一般飛行與 Quest 視角維持中央，PC 攻擊時才作為虛擬搖桿浮動。爆炸後淡入全黑並切換至 `MR2FLY_Result` 獨立結算 Scene，顯示時間、光圈數／分數、是否擊殺、被發現次數／扣分與總分。PC `R`／Quest 右手食指扳機載入 Scene List 第 1 項重新開始。
+- `Survivalist (1)` 已建立為 MR2FLY 專用敵人 Prefab 並指定到 `QuestDev`；舊材質逐槽換成素材附帶的 URP 材質，FPS 專用手臂／衣服網格停用，缺少 Collider 時仍會自動補基本 CapsuleCollider。
+
+### 主要檔案
+
+- `Assets/MR2FLY/Gameplay/Runtime/MR2FLYMissionController.cs`
+- `Assets/MR2FLY/Gameplay/Runtime/MR2FLYCheckpointRing.cs`
+- `Assets/MR2FLY/Gameplay/Runtime/MR2FLYEnemySoldier.cs`
+- `Assets/MR2FLY/Gameplay/Runtime/MR2FLYMissionHUD.cs`
+- `Assets/MR2FLY/Gameplay/Runtime/MR2FLYResultScreen.cs`
+- `Assets/MR2FLY/Gameplay/Editor/MR2FLYMissionSceneSetup.cs`
+- `Assets/MR2FLY/UsedAssets/Scripts/Runtime/MR2FLYDroneController.cs`
+- `Assets/MR2FLY/Scenes/QuestDev.unity`
+- `Assets/MR2FLY/Scenes/MR2FLY_Result.unity`
+
+### 決策與驗證
+
+| 項目 | 結果／原因 |
+| --- | --- |
+| 敵人移動 | 場景沒有已烘焙 NavMesh，因此使用地面 Raycast、視線 Raycast 與 SphereCast 避障；避免 Quest 執行時建立 NavMesh 的額外成本。 |
+| 視線導向飛行 | `W`／Quest 左搖桿前進沿相機完整 Forward。PC 攻擊時滑鼠不直接旋轉 `FPSView`，而是拉動浮動準心要求轉向；無人機與 PC 視角平滑追上該方向。Quest 攻擊仍沿頭部中央視線且不強迫 XR Camera 旋轉。 |
+| 正式士兵 | 使用單一 `Survivalist (1)` 角色建立 `Assets/MR2FLY/Gameplay/Prefabs/MR2FLY_SurvivalistEnemy.prefab`；不使用包含多角色／多皮膚的展示 Prefab，避免多餘 Renderer 與材質。 |
+| C# 編譯 | `dotnet build Assembly-CSharp-Editor.csproj --no-restore`：0 errors；保留 2 個既有 MSB3277 Unity／Meta 組件版本警告與匯入 Starter Assets 的 5 個 Editor-only 過時 API 警告。 |
+| 場景靜態檢查 | `QuestDev` 共 200 個序列化物件 ID，0 重複；`MR2FLY Mission` 腳本 GUID 與 SceneRoots 參考存在。 |
+| Tooltip 掃描 | Gameplay Mission 與 Drone Controller 的所有 `[SerializeField]` 欄位均找到中文 `[Tooltip]`。 |
+| Unity 匯入／Play Mode | Unity 已進入 Play Mode生成正式士兵與 10 個光圈；一次性 Smoke Test 實際完成「俯衝命中 → 爆炸 → 淡黑 → 結算顯示」並回報 PASS，測試檔與一次性入口均已移除。 |
+
+## 垂直切片增量檢查點（2026-07-15）
+
+### 本次目標與結果
+
+- 任務 HUD 使用最高排序的 Screen Space Camera Canvas，避免淡黑被建築物遮擋；左上任務資訊為 40 號中文字，顯示區域同步放大為 600×190。結算 UI 已移到獨立全黑 Scene。
+- `Survivalist (1)` 的 14 個實際材質槽已對應到 `Materials URP/URP_*.mat`。這些材質使用 Unity URP 的 Autodesk Interactive Shader，保留 Base Color、Normal、AO、Metallic 與 Roughness 通道；FPS 專用網格不參與敵人顯示。
+- `Q/E` 與目標鎖定已移除。一般飛行時 PC 滑鼠旋轉 `FPSView`，Quest 使用 `CenterEyeAnchor` 頭部 Forward；按 `W`／左搖桿前進仍沿完整 3D 視線方向。Rigidbody 鎖定全部旋轉，模型 `Root` 獨立朝速度方向轉向與傾斜。
+- PC 攻擊飛行改為虛擬搖桿式準心：滑鼠只拉動準心，不直接旋轉視線；停止輸入後準心以 `strikeAimReturnSpeed = 1.4` 自動回正，顯示半徑為 180 px。準心最外圈代表相對畫面中央最多 30° 的導引角，無人機以 `strikeTurnResponsiveness = 1.2` 與 `strikeAcceleration = 18` 追向該方向；PC 視角平滑跟上實際航向，因此準心回正後會維持新航向。Quest 攻擊不使用滑鼠準心偏移，持續以即時頭部中央視線導引。
+- 撞擊優先生成 `JMO Assets/WarFX` Mobile 的 `WFXMR_Nuke`，場景倍率 0.8，並播放 `Assets/MR2FLY/Gameplay/Audio/Explosion_Nuke.mp3`。音效物件跨 Scene 保留至 Clip 播完；Nuke Prefab 遺失時才使用程式化粒子備援。
+- 爆炸預設保留 1.1 秒觀看，再以 0.65 秒淡入全黑；完成後載入 Scene List 索引 1 的 `MR2FLY_Result`。該 Scene 只有黑色 Camera／Canvas 與中文結算資料，按 `R`／Quest 扳機載入索引 0 的 `QuestDev`。
+- 修正回合重設時對 Kinematic Rigidbody 寫入線速度／角速度造成的 Unity 警告。
+- 匯入素材的舊 Starter Assets Deploy Menu 依賴 Cinemachine 2 命名空間，但專案使用 Cinemachine 3；該非必要選單以 `MR2FLY_ENABLE_STARTER_ASSETS_DEPLOY_MENU` 額外 Define 隔離，遊戲功能與 Runtime 不受影響。
+
+### 工具、驗證與最終決策
+
+| 工具／方式 | 關鍵結果 |
+| --- | --- |
+| `rg`／PowerShell GUID 與 Prefab YAML 檢查 | 確認 Survivalist URP Shader 指向 URP Autodesk Interactive；正式場景引用 MR2FLY 專用 Prefab GUID，14 個材質槽完成 URP 對應。 |
+| `apply_patch` | 精準修改 HUD、Mission、Drone Controller、Starter Assets 條件與 Editor 套用命令；沒有保留背景資產掃描。 |
+| Unity 一次性 Editor 套用命令 | 只處理指定 `Survivalist (1)`，產生專用 Prefab、停用 FPS 網格、寫入 `QuestDev`；一次性自動入口執行後即移除，僅保留手動重建選單。 |
+| `dotnet build Assembly-CSharp-Editor.csproj --no-restore` | 最終 0 errors、7 warnings；警告為既有 Unity／Meta 參考衝突與匯入素材的 Editor-only 過時 API。 |
+| Unity Play Mode + 可重現 Smoke Test | PASS：正式士兵生成、俯衝碰撞、爆炸轉場完成、結算面板可見；暫存測試腳本與 `.meta` 已刪除。 |
+| JMO 增量 Play Mode Smoke Test | PASS：JMO Mobile Small 的多個粒子系統正在播放、材質未使用 `Hidden/InternalErrorShader`、中文 25 號 HUD 與前景結算正常；俯衝 0.3 秒速度為 4.3 m/s。最新測試區段的 Particle duration、Burst、NullReference 與 Haptics 釋放錯誤皆為 0。 |
+| 視線飛行／Nuke／切場 Play Mode Smoke Test | PASS：FPSView 低頭 45° 後攻擊飛行垂直速度為 -4.0 m/s；WFXMR_Nuke 粒子與指定 MP3 播放；淡黑後載入 Scene List 索引 1；全黑中文結算 UI 可見。一次性測試腳本與 `.meta` 已刪除。 |
+| 浮動準心／攻擊慣性 Play Mode Smoke Test | PASS：Mission Status 為 40 px；測試把準心拉到右側 107.1 px，停止輸入後回到 0；無人機形成並維持新的 8.0° 航向，PC Camera 與實際攻擊方向誤差 0.0°。一次性測試腳本與 `.meta` 已刪除。 |
+
+最終採用「一份單兵 Prefab + 精準材質對應」，不採整包 `URP.prefab` 展示物件，也不加入執行時材質轉換器；原因是前者只保留本關需要的 Renderer，後者會增加 Editor／Runtime 複雜度。爆炸只引用 JMO `WFXMR_Nuke` 單一 Prefab，不加入執行時掃描整套特效；程式化粒子僅作 Prefab 遺失時的備援。
+
+### 新增限制與回歸監看
+
+- Survivalist 匯入內容未提供可直接使用的 `.anim`／Animator Controller；目前敵人巡邏會移動角色本體但沒有走／跑動畫。若下一步要加入動作，需要使用者確認動畫來源後再接 Humanoid Animator。
+- HUD 的 Canvas 模式、中文內容與 40 號字已由 PC Play Mode 自動驗證；Quest 3 每眼投影、中文字型與實機可讀性仍需裝置測試，若過大只調文字尺寸／邊距，不改頭部追蹤或相機姿態。
+- JMO Mobile Nuke 在 Editor 沒有粉色錯誤 Shader，但素材包含舊 WFX 粒子 Shader；仍須在 Quest 3 單通道實例化渲染確認雙眼與效能都正常。若實機粉色或單眼缺失，只轉換此 Nuke Prefab 的材質，不批次修改整套 JMO Assets。
+- 視線導向已通過功能 Smoke Test，但 Quest 實機必須驗證小幅頭部晃動是否造成路徑抖動、頸部疲勞或暈眩；不得以平滑或延遲頭部 Camera 來修正，只能調整移動／攻擊的追隨參數。
+- PC 浮動準心的 0.008 靈敏度、1.4 回正速度、180 px 半徑與 30° 導引角已通過邏輯測試，但最終手感仍須由實際滑鼠 DPI、解析度與 Quest 3 實機測試確認；若需調整只修改已有 Inspector 參數，不新增另一套控制器。
+
+## 下一步狀態
+
+- 目前狀態：`IN PROGRESS — 單關玩法垂直切片`。
+- 本階段已由使用者確認：隨機無人機／敵人出生、10 個順序光圈、敵人巡邏與警戒逃跑、自由視線導向攻擊、Nuke 爆炸與音效、獨立結算 Scene、計分與重新開始。
+- 士兵正式素材已匯入並套用為 MR2FLY 專用 Prefab；開發替身只在 `Enemy Prefab` 遺失時作為 fallback。
+- Quest 攻擊按鍵暫定右手食指扳機；PC 使用 `Left Shift`。兩者都不鎖定敵人；PC 使用可回正浮動準心，Quest 使用頭部中央視線。若實機手感不合，再由使用者確認後調整準心靈敏度、回正速度、導引角、追隨速度或按鍵。
+- 地圖實際範圍約 500×600 公尺；出生距離以 500–1000 公尺為目標，無法達到 1 公里時選取地圖內最遠的合法點對並記錄警告。
+
+## 後續檢查點規則
+
+每完成一個關鍵步驟，都更新本檔以下內容：
+
+1. 本次目標與成功標準。
+2. 實際修改檔案與功能結果。
+3. 使用的工具、關鍵命令與驗證結果。
+4. 最終決策、被放棄方案與原因。
+5. 已知限制、回歸風險與未完成項目。
+6. 只有在使用者確認後才更新下一步計畫。
+
+當使用者說「告一段落」時，將目前階段標記為完成或暫停，移除已失效的臨時假設，保留可恢復工作的最小結構化狀態。
+## 全球 2D 選區到寫實 3D 訓練流程檢查點（2026-08-03）
+
+### 本次目標與成功標準
+
+使用者已確認的流程為：
+
+1. 遊戲開始先在 2D 全球地圖選擇中心與正方形範圍。
+2. 切換到該位置的 Google 寫實 3D 場景。
+3. 玩家在 3D 表面放置一名敵人。
+4. 啟動既有無人機、10 個光圈、敵人 AI、打擊、爆炸與結算玩法。
+5. 不修改無人機飛行控制、PC 浮動準心或 Quest 頭部追蹤。
+
+成功標準為：Unity 可編譯、`CesiumPreview` 同時包含最新 Drone／Mission／全球流程、固定南臺校園不會疊到任意地點、任務不會在選區前自行開始、Build Settings 含遊戲與結算兩個 Scene、Play Mode 基線與 Quest APK 建置通過。
+
+### 已完成實作
+
+- 採用 `Cesium for Unity 1.24.0 + Cesium ion Google Photorealistic 3D Tiles` 作為全球 3D 串流層，使用既有 ion 資產 `2275207`。
+- `CesiumPreview` 已由目前最新的 `QuestDev` 重建，所以包含既有無人機、Meta XR Camera Rig、任務控制器、Survivalist 敵人、爆炸與音效參考。
+- 全球場景停用 `MR2FLY Generated STUST Campus` 固定模型與碰撞，避免換到其他城市時仍出現南臺校園。
+- Google 寫實 3D Tiles 啟用 `createPhysicsMeshes`、畫面標示與 256 MB 快取上限，供無人機碰撞、玩家放置敵人及敵人貼地移動。
+- 新增 Google Roadmap 2D 圖磚面板、Web Mercator 座標換算、地名 Geocoding 搜尋、中心準星與 250–1000 公尺正方形範圍選擇；預設為南臺科技大學 600×600 公尺。
+- 2D 圖磚只在目前執行工作階段保留可見 Texture，不寫入磁碟、不做離線快取或資料擷取。
+- PC 可用 `/` 輸入地名、WASD／滑鼠拖曳平移、Q/E／滾輪縮放、`[ ]` 改範圍、Enter 載入 3D。
+- Quest 可用左搖桿平移、右搖桿上下縮放、A/B 改範圍、右扳機載入 3D；目前 Quest 沒有螢幕文字鍵盤，地名文字搜尋需 PC 或實體鍵盤。
+- 選區確認後會更新 `CesiumGeoreference` 經緯度、嘗試取樣最精細高度、等待初始圖磚進度，再進入敵人配置。
+- 3D 配置時 PC 用滑鼠點擊、Quest 用頭部中央視線加右扳機，把敵人放到選定範圍內已載入且有碰撞的 Google 3D 表面；PC Enter／Quest A 開始任務。
+- 任務仍只有一名敵人。無人機開始點會自動放在選區另一側的已載入表面上方，然後呼叫既有任務控制器產生 10 個光圈。
+- `MR2FLYMissionController` 保留 `QuestDev` 原本的自動隨機開局；只新增可關閉的 `beginRoundOnStart` 與 `StartConfiguredRound` 入口。全球場景關閉自動開局，原本場景行為不變。
+- `MR2FLYEnemySoldier` 在有 `campusGround` 時維持原邏輯；全球場景沒有固定地面時才改用附近動態碰撞表面貼地。
+- Build Settings 固定為第一項 `CesiumPreview`、第二項 `MR2FLY_Result`；Quest 開發建置腳本也會打包這兩個 Scene。
+- 所有本次新增或修改的 `[SerializeField]` Inspector 欄位均有中文 Tooltip。
+
+### 主要檔案
+
+- `Assets/MR2FLY/Geospatial/Runtime/MR2FLYMapSelectionPanel.cs`
+- `Assets/MR2FLY/Geospatial/Runtime/MR2FLYGlobalScenarioFlowController.cs`
+- `Assets/MR2FLY/Geospatial/Editor/MR2FLYGlobalScenarioSetup.cs`
+- `Assets/MR2FLY/Gameplay/Runtime/MR2FLYMissionController.cs`
+- `Assets/MR2FLY/Gameplay/Runtime/MR2FLYEnemySoldier.cs`
+- `Assets/MR2FLY/UsedAssets/Scripts/Editor/MetaQuestProjectSetup.cs`
+- `Assets/MR2FLY/Scenes/CesiumPreview.unity`
+- `Assets/MR2FLY/Scenes/MR2FLY_Result.unity`
+- `ProjectSettings/EditorBuildSettings.asset`
+- `Builds/Android/MR2FLY-Development.apk`
+
+### 供應商與費用決策
+
+| 部分 | 採用方案 | 原因 |
+| --- | --- | --- |
+| 全球寫實 3D | Cesium for Unity + Cesium ion 的 Google Photorealistic 3D Tiles | 與現有 Unity/Cesium 專案直接相容，Quest 不必內嵌另一把無限制 Google 3D Web Service 金鑰，原點與大型地理座標處理也已有套件支援。 |
+| 2D 選區 | Google Map Tiles API Roadmap | 與 Google 地圖外觀、座標和全球覆蓋一致；本次只做可視化，不快取或解析圖磚。 |
+| 地名搜尋 | Google Geocoding API | Unity Runtime 沒有 Cesium ion 通用地名搜尋 API，因此測試版由 Google Geocoding 提供文字轉經緯度。 |
+| 正式金鑰架構 | Quest → 已驗證使用者 → 安全代理 → Google | Google 將 Map Tiles／Geocoding 列為 Web Service；正式 APK 不應保存可被擷取的共享金鑰。 |
+
+2026-08-03 官方價格快照：Cesium ion Community 個人非商業／評估可免費使用，每月 1,000 次 Google 3D root tile；Commercial 個人版 149 美元／月、5,000 次；Premium 個人版 499 美元／月、10,000 次。Google 2D Map Tiles 每月前 100,000 個成功圖磚請求免費，之後第一級為每 1,000 次 0.60 美元；Geocoding 另按自己的 SKU 計費。價格與授權可能變動，正式上線前須再查官方頁面。
+
+### 金鑰與第一次使用狀態
+
+- 專案目前沒有保存任何 `AIza...` Google API 金鑰，掃描結果為 `GoogleApiKeysFound=0`。
+- `CesiumPreview > MR2FLY Global Scenario > MR2FLYMapSelectionPanel > Google Maps Api Key` 目前刻意留空。
+- 測試 2D 地圖時需在獨立 Google Cloud 測試專案啟用 Billing、Map Tiles API 與 Geocoding API，建立限制 API 種類、設定每日配額／預算通知的金鑰，再由使用者自己貼入 Inspector；不得把金鑰貼到對話紀錄或 `CONTEXT.md`。
+- Editor／Windows 測試也可使用環境變數 `MR2FLY_GOOGLE_MAPS_API_KEY`，避免寫入 Scene；Quest APK 無法依賴電腦環境變數。
+- 金鑰留空時仍可從南臺科大預設中心直接測試 Cesium 3D 流程，但 2D 圖磚與地名搜尋會顯示停用說明。
+
+### 工具與驗證紀錄
+
+| 工具／方式 | 關鍵結果 |
+| --- | --- |
+| 官方 Cesium／Google 文件查詢 | 核對 Cesium ion 方案、Google Map Tiles 最新價格、API 金鑰安全代理建議、禁止離線快取／物件擷取及 attribution 要求。 |
+| `rg`、PowerShell 唯讀掃描 | 確認 Unity 6000.0.60f1、Cesium 1.24.0、場景參考、Build Settings、Google 資產 2275207、API 金鑰為 0 與 52 個序列化欄位皆有 Tooltip。 |
+| 補丁檢查與套用 | 內建 `apply_patch` 遭 Windows 沙箱 ACL 故障阻擋；改用 `git apply --check --unidiff-zero` 先驗證再套用精準差異，沒有整檔覆寫。 |
+| Unity 批次編譯 | 最終 `UnityExitCode=0`；只有 Survivalist 匯入 Editor 工具既有的 5 個過時 API 警告，無 C# error。 |
+| 全球場景 Editor 驗證 | `GLOBAL 2D TO 3D TRAINING FLOW VALIDATION PASSED`。 |
+| Unity Play Mode 煙霧測試 | `GLOBAL FLOW PLAY MODE SMOKE TEST PASSED`：2D Canvas 建立、Mission 未提前開始、Drone 控制暫停、固定南臺校園保持停用。Batch 沒有 HMD，因此 OpenXR 的 `XR_ERROR_FORM_FACTOR_UNAVAILABLE` 為測試環境限制；Cesium ion AppDomain reload 取消訊息出現在進出 Play Mode，未使測試失敗。 |
+| Quest Build Settings 驗證 | `QUEST BUILD CONFIGURATION VALIDATION PASSED`。 |
+| Quest Development APK | 實際 Android Player 建置成功；`Builds/Android/MR2FLY-Development.apk`，303,053,203 bytes，建置時間 2026-08-04 00:26（Asia/Taipei）。 |
+
+### 已知限制與回歸監看
+
+- 還沒有可安全分享的 Google 2D／Geocoding 測試金鑰，所以本次無法自動驗證真實 2D 圖磚與地名 API 回應；不得由代理程式替使用者建立或保存秘密。
+- Quest 目前能以搖桿瀏覽全球、調整範圍與確認，但沒有內建虛擬文字鍵盤；若要在純頭戴模式輸入中文地名，需由使用者確認後另接 Meta Virtual Keyboard 或語音搜尋。
+- 選區大小限制的是敵人與任務配置範圍，不是 Google 3D 圖磚的硬裁切；Cesium 仍依 Camera 視錐與畫面誤差串流周邊內容。
+- Google 寫實 3D Tiles 是合併的視覺／碰撞網格，不提供「這棵樹」「這台車」的獨立 GameObject 或語意資料；可看到的樹木與車輛不代表能逐一移動、破壞或放置 AI。需要互動的小物件仍應使用本地 Unity Prefab。
+- `createPhysicsMeshes` 對 Quest 的 CPU、RAM 與碰撞成本高於純視覺模式；目前以 250–1000 公尺選區、SSE 32、256 MB 快取作測試基線，仍須在 Quest 3 實機量測幀率、記憶體、圖磚出現時間與碰撞穩定性。
+- 3D 敵人放置只能命中已載入且法線向上的 Google 碰撞面；玩家若點到樹冠、車頂或屋頂，系統無法從 Google 網格語意判斷它不是地面，介面已提示選擇平坦處。
+- 直接把測試金鑰序列化到 APK 只允許封閉測試；正式散布前必須改為安全代理或先驗證 Android 套件／簽章限制確實被 Map Tiles 及 Geocoding 端點拒絕錯誤識別。
+- Batch Play Mode 無實體 HMD，不能取代 Quest 3 實機的雙眼顯示、頭部追蹤、控制器操作、網路串流與舒適性驗收。
+
+### 目前狀態
+
+- 狀態：`IMPLEMENTED — 等待 Google 測試金鑰與 Quest 3 實機驗收`。
+- 已完成使用者確認的「2D 選區 → 寫實 3D → 放置敵人 → 原有無人機打擊任務」最小垂直切片。
+- 沒有開始多敵人、虛擬鍵盤、語音搜尋、可互動車輛／樹木或正式後端代理；這些都需要使用者另行確認後才進入下一檢查點。
+
+## GitHub 雙機同步上傳前檢查點（2026-08-09）
+
+### 本次目標與成功標準
+
+- 將既有 `D:\UNITY\MR2FLY` Unity 專案安全連接到私人 Repository `shenshen-666/MR2FLY`。
+- Git 根目錄必須直接包含 `Assets`、`Packages`、`ProjectSettings`，不得保留誤建的巢狀 Repository。
+- 不上傳 `Library`、建置輸出、驗證截圖、本機備份、Codex 本機狀態或任何實際存取權杖。
+- 大型二進位紋理使用 Git LFS，完成後須驗證 Git 索引、LFS 指標、遠端 Commit 與三個 Unity 核心資料夾。
+
+### 已完成處理
+
+- 找出 GitHub Desktop 將 Repository 誤建於 `D:\UNITY\MR2FLY\MR2FLY`，因此遠端最初只有 `.gitattributes` 與 `.gitignore`。
+- 將誤建 Repository 完整移出專案並保留於 `D:\UNITY\MR2FLY-misplaced-repo-backup-20260809-025051`，再把 Git 歷史重新定位到正確 Unity 根目錄。
+- 驗證分支為 `main`、遠端為 `https://github.com/shenshen-666/MR2FLY.git`、原始 Commit 為 `3f27f04 Initial commit`。
+- `.gitignore` 新增 `.utmp`、`.scratch`、`Backups`、`.agents`、`.codex` 與 `TempAssembly.dll`，保留原本的 Unity 產物排除規則。
+- Git LFS 3.7.1 已在本 Repository 啟用；`.tga` 與 `.png` 交由 LFS 管理，避免約 637 MiB 的大型紋理直接膨脹一般 Git 歷史。
+- 安全掃描找到 `Assets/CesiumSettings/Resources/CesiumIonServers/ion.cesium.com.asset` 含本機 Cesium ion 權杖，且 `CesiumPreview.unity` 透過 GUID 參考此資產。因此保留資產與 `.meta` 的 GUID，但準備提交的版本清空 `defaultIonAccessTokenId` 與 `defaultIonAccessToken`；原始值只保存於 Repository 外的本機備份。
+- Google `AIza...` 金鑰仍未出現在準備上傳內容；既有 Google Maps Inspector 欄位與環境變數安全決策不變。
+
+### 工具與驗證紀錄
+
+| 工具／方式 | 關鍵結果 |
+| --- | --- |
+| GitHub CLI 2.97.0 | 已安裝並驗證登入帳號 `shenshen-666`，HTTPS 與私人 Repository 權限正常。 |
+| `git status`、`git remote`、`git rev-parse` | Git 根目錄、`main` 分支、遠端 URL 與初始歷史均已確認。 |
+| PowerShell 路徑防護與同磁碟備份 | 所有來源／目標皆解析成明確絕對路徑後才移動；未刪除 Unity 資產，誤建倉庫可還原。 |
+| `rg` 僅回報檔名的權杖掃描 | 找到 Cesium ion 權杖資產；安全版本再次掃描為 0 個權杖格式命中。 |
+| `git check-ignore`、`git check-attr` | 本機產物全部被忽略；大型 TGA 的 `filter/diff/merge` 均為 LFS，`text` 已取消。 |
+
+### 最終決策與限制
+
+- 本次只修正版本控制與同步，不改動場景、控制器、Quest 頭部追蹤、玩法或 Inspector 數值。
+- 不整個忽略 Cesium server 資產，因為場景有 GUID 參考；採用「提交空權杖資產、本機復原權杖」以兼顧場景引用與機密安全。
+- 新筆電 Clone 後必須自行在 Cesium 面板登入／選擇受限權杖；不得把權杖 Commit 回 GitHub。
+- GitHub Free 目前包含 10 GiB Git LFS 儲存與每月 10 GiB 頻寬；本次初始大型紋理低於額度，但每次修改 LFS 檔案都會新增完整物件，後續仍須監看使用量。
+- 此檢查點只記錄上傳前準備；實際 Commit、Push 與遠端資料夾驗證結果待下一個同步完成檢查點補記。
