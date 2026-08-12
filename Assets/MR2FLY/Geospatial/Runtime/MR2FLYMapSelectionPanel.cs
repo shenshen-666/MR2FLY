@@ -1,8 +1,12 @@
-using System;
+﻿using System;
 using System.Collections;
+using System.Globalization;
+using System.IO;
 using System.Text;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Networking;
 using UnityEngine.UI;
 using UnityEngine.XR;
@@ -36,6 +40,11 @@ namespace MR2FLY.Geospatial
         [Header("Google Maps 測試設定")]
         [Tooltip("Google Cloud 測試用 API 金鑰，需啟用 Map Tiles API 與 Geocoding API。正式版不可把無限制金鑰直接放進 APK；請使用受限金鑰與配額，之後改接安全代理。")]
         [SerializeField] private string googleMapsApiKey = "";
+        [Header("無金鑰測試備援")]
+        [Tooltip("未設定 Google 2D 金鑰時使用的 OpenStreetMap 圖磚網址範本。這只供低流量互動測試，正式發行前應換成有 SLA 的地圖供應商。")]
+        [SerializeField] private string fallbackTileUrlTemplate = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+        [Tooltip("未設定 Google Geocoding 金鑰時使用的 Nominatim 搜尋端點。程式只會在玩家明確送出搜尋時呼叫，且限制為每秒一次。")]
+        [SerializeField] private string fallbackGeocodingUrl = "https://nominatim.openstreetmap.org/search";
         [Header("預設選區")]
         [Tooltip("沒有搜尋時的預設緯度；目前指向南臺科技大學。")]
         [SerializeField] private double initialLatitude = 23.0232396;
@@ -54,28 +63,37 @@ namespace MR2FLY.Geospatial
         private Canvas canvas;
         private GameObject canvasRoot;
         private RectTransform mapViewport;
+        private GameObject createdEventSystem;
         private RectTransform selectionOutline;
-        private Text queryText;
-        private Text coordinateText;
+        private InputField searchInput;
+        private InputField latitudeInput;
+        private InputField longitudeInput;
+        private InputField sizeInput;
+        private Text zoomText;
         private Text statusText;
-        private Keyboard subscribedKeyboard;
+        private Text attributionText;
         private string apiKey;
         private string sessionToken;
-        private string searchQuery = "";
         private string selectedLabel = "南臺科技大學";
         private double centerLatitude;
         private double centerLongitude;
         private int zoom;
         private float selectionSizeMeters;
-        private int tileGeneration;
-        private bool searchMode;
         private bool draggingMap;
+        private bool useOpenStreetMapFallback;
+        private bool searchInProgress;
+        private bool fallbackTileErrorReported;
+        private bool imeEnabled;
+        private float nextFallbackSearchTime;
         private bool lastQuestTrigger;
         private bool lastQuestPrimary;
         private bool lastQuestSecondary;
         private float nextQuestZoomTime;
 
         public event Action<MR2FLYMapSelection> SelectionConfirmed;
+
+        public MR2FLYMapSelection CurrentSelection => new MR2FLYMapSelection(
+            centerLongitude, centerLatitude, selectionSizeMeters, selectedLabel);
 
         private void Start()
         {
@@ -85,57 +103,56 @@ namespace MR2FLY.Geospatial
             selectionSizeMeters = Mathf.Clamp(initialSelectionSizeMeters,
                 minimumSelectionSizeMeters, maximumSelectionSizeMeters);
             apiKey = ResolveApiKey();
+            useOpenStreetMapFallback = string.IsNullOrWhiteSpace(apiKey) && !Application.isBatchMode;
             BuildUI();
-            SubscribeKeyboard();
             RefreshMapVisuals();
             if (string.IsNullOrWhiteSpace(apiKey))
-                SetStatus("尚未設定 Google Maps API 金鑰。可先用南臺科大預設中心測試 3D；2D 圖磚與地名搜尋會保持停用。");
+                SetStatus(Application.isBatchMode
+                    ? "自動測試模式：略過外部 2D 地圖連線。"
+                    : "未設定 Google 2D 金鑰，已使用 OpenStreetMap／Nominatim 測試備援；3D 仍由 Google Photorealistic 3D Tiles 提供。");
             else
                 StartCoroutine(CreateMapSession());
         }
 
         private void OnDestroy()
         {
-            if (subscribedKeyboard != null)
-                subscribedKeyboard.onTextInput -= HandleTextInput;
             foreach (TileView tile in tileViews)
                 if (tile != null && tile.texture != null)
                     Destroy(tile.texture);
+            SetImeEnabled(false);
+            if (createdEventSystem != null)
+                Destroy(createdEventSystem);
         }
-
         private void Update()
         {
             if (canvasRoot == null || !canvasRoot.activeSelf)
                 return;
 
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != subscribedKeyboard)
-                SubscribeKeyboard();
-
-            if (searchMode)
+            bool editingText = IsEditingText();
+            SetImeEnabled(editingText);
+            if (editingText)
             {
-                if (keyboard != null && keyboard.backspaceKey.wasPressedThisFrame && searchQuery.Length > 0)
-                    searchQuery = searchQuery.Substring(0, searchQuery.Length - 1);
                 if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
                 {
-                    searchMode = false;
-                    SetStatus("已離開搜尋輸入。");
+                    EventSystem.current?.SetSelectedGameObject(null);
+                    SetStatus("已離開文字輸入。");
                 }
                 else if (keyboard != null &&
+                         string.IsNullOrEmpty(Input.compositionString) &&
                          (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
                 {
-                    searchMode = false;
-                    if (!string.IsNullOrWhiteSpace(searchQuery))
-                        StartCoroutine(SearchPlace(searchQuery));
+                    if (searchInput != null && searchInput.isFocused)
+                        BeginPlaceSearch();
+                    else
+                        ApplyCoordinateInputs();
                 }
-                RefreshText();
                 return;
             }
 
             HandleDesktopInput(keyboard);
             HandleQuestInput();
         }
-
         public void SetVisible(bool visible)
         {
             if (canvasRoot != null)
@@ -146,10 +163,9 @@ namespace MR2FLY.Geospatial
         {
             if (keyboard != null && keyboard.slashKey.wasPressedThisFrame)
             {
-                searchMode = true;
-                searchQuery = "";
-                SetStatus("搜尋輸入中；輸入地名後按 Enter，Esc 取消。");
-                RefreshText();
+                searchInput.Select();
+                searchInput.ActivateInputField();
+                SetStatus("請輸入地名；按 Enter 或「搜尋定位」。");
                 return;
             }
 
@@ -218,20 +234,95 @@ namespace MR2FLY.Geospatial
             lastQuestSecondary = secondary;
         }
 
-        private void HandleTextInput(char character)
+
+        private void SetImeEnabled(bool enabled)
         {
-            if (!searchMode || char.IsControl(character) || searchQuery.Length >= 80)
+            if (imeEnabled == enabled)
                 return;
-            searchQuery += character;
+            Keyboard.current?.SetIMEEnabled(enabled);
+            imeEnabled = enabled;
+        }
+        private bool IsEditingText()
+        {
+            return (searchInput != null && searchInput.isFocused) ||
+                   (latitudeInput != null && latitudeInput.isFocused) ||
+                   (longitudeInput != null && longitudeInput.isFocused) ||
+                   (sizeInput != null && sizeInput.isFocused);
         }
 
-        private void SubscribeKeyboard()
+        private void BeginPlaceSearch()
         {
-            if (subscribedKeyboard != null)
-                subscribedKeyboard.onTextInput -= HandleTextInput;
-            subscribedKeyboard = Keyboard.current;
-            if (subscribedKeyboard != null)
-                subscribedKeyboard.onTextInput += HandleTextInput;
+            if (searchInProgress)
+            {
+                SetStatus("地名搜尋仍在進行中，請稍候。");
+                return;
+            }
+
+            string query = searchInput != null ? searchInput.text.Trim() : "";
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                SetStatus("請先輸入地名，例如：南臺科技大學。");
+                searchInput?.ActivateInputField();
+                return;
+            }
+
+            EventSystem.current?.SetSelectedGameObject(null);
+            StartCoroutine(SearchPlace(query));
+        }
+
+        private bool ApplyCoordinateInputs()
+        {
+            if (!TryParseNumber(latitudeInput?.text, out double latitude) ||
+                !TryParseNumber(longitudeInput?.text, out double longitude) ||
+                !TryParseNumber(sizeInput?.text, out double sizeMeters))
+            {
+                SetStatus("座標與範圍只能輸入數字；例如緯度 23.023240、經度 120.224454、範圍 600。");
+                return false;
+            }
+
+            if (latitude < -85.05112878 || latitude > 85.05112878)
+            {
+                SetStatus("緯度需介於 -85.051129 到 85.051129。");
+                return false;
+            }
+
+            if (longitude < -180.0 || longitude > 180.0)
+            {
+                SetStatus("經度需介於 -180 到 180。");
+                return false;
+            }
+
+            if (sizeMeters < minimumSelectionSizeMeters || sizeMeters > maximumSelectionSizeMeters)
+            {
+                SetStatus($"範圍邊長需介於 {minimumSelectionSizeMeters:0} 到 {maximumSelectionSizeMeters:0} 公尺。");
+                return false;
+            }
+
+            bool changed = Math.Abs(centerLatitude - latitude) > 0.0000005 ||
+                           Math.Abs(centerLongitude - longitude) > 0.0000005 ||
+                           Math.Abs(selectionSizeMeters - sizeMeters) > 0.05;
+            centerLatitude = latitude;
+            centerLongitude = NormalizeLongitude(longitude);
+            selectionSizeMeters = (float)sizeMeters;
+            if (changed)
+                selectedLabel = $"自訂座標 {centerLatitude:F6}, {centerLongitude:F6}";
+
+            EventSystem.current?.SetSelectedGameObject(null);
+            RefreshMapVisuals();
+            SetStatus($"已套用中心與範圍：{centerLatitude:F6}, {centerLongitude:F6}；{selectionSizeMeters:0} × {selectionSizeMeters:0} 公尺。");
+            return true;
+        }
+
+        private void ConfirmSelectionFromInputs()
+        {
+            if (ApplyCoordinateInputs())
+                ConfirmSelection();
+        }
+
+        private static bool TryParseNumber(string value, out double result)
+        {
+            return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) ||
+                   double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out result);
         }
 
         private IEnumerator CreateMapSession()
@@ -249,31 +340,64 @@ namespace MR2FLY.Geospatial
 
             if (request.result != UnityWebRequest.Result.Success)
             {
-                SetStatus("Google Map Tiles API 連線失敗。請檢查金鑰、API 啟用狀態、帳單與每日配額。");
+                SwitchToOpenStreetMapFallback(
+                    "Google Map Tiles API 連線失敗；請檢查金鑰、API 啟用狀態、帳單與配額。");
                 yield break;
             }
 
             TileSessionResponse response = JsonUtility.FromJson<TileSessionResponse>(request.downloadHandler.text);
             if (response == null || string.IsNullOrWhiteSpace(response.session))
             {
-                SetStatus("Google Map Tiles API 沒有回傳有效工作階段。");
+                SwitchToOpenStreetMapFallback("Google Map Tiles API 沒有回傳有效工作階段。");
                 yield break;
             }
 
             sessionToken = response.session;
-            SetStatus("2D 地圖已連線。選定中心與範圍後即可載入寫實 3D。");
+            useOpenStreetMapFallback = false;
+            if (attributionText != null)
+                attributionText.text = "Google Maps  © Google";
+            SetStatus("Google 2D 地圖已連線。請搜尋、輸入座標或拖曳地圖後載入寫實 3D。");
             RefreshTiles();
+        }
+
+        private void SwitchToOpenStreetMapFallback(string reason)
+        {
+            sessionToken = null;
+            useOpenStreetMapFallback = !Application.isBatchMode;
+            if (attributionText != null)
+                attributionText.text = "© OpenStreetMap contributors";
+            foreach (TileView view in tileViews)
+            {
+                if (view == null)
+                    continue;
+                view.key = null;
+                view.requestVersion++;
+            }
+
+            if (useOpenStreetMapFallback)
+            {
+                SetStatus(reason + "\n已切換 OpenStreetMap／Nominatim 低流量測試備援。");
+                RefreshTiles();
+            }
+            else
+            {
+                SetStatus(reason);
+            }
         }
 
         private IEnumerator SearchPlace(string query)
         {
-            if (string.IsNullOrWhiteSpace(apiKey))
-            {
-                SetStatus("地名搜尋需要 Google Geocoding API 金鑰。");
-                yield break;
-            }
-
+            searchInProgress = true;
             SetStatus("正在搜尋：" + query);
+            if (useOpenStreetMapFallback || string.IsNullOrWhiteSpace(apiKey))
+                yield return SearchOpenStreetMapPlace(query);
+            else
+                yield return SearchGooglePlace(query);
+            searchInProgress = false;
+        }
+
+        private IEnumerator SearchGooglePlace(string query)
+        {
             string url = "https://maps.googleapis.com/maps/api/geocode/json?address=" +
                          UnityWebRequest.EscapeURL(query) +
                          "&language=zh-TW&region=tw&key=" + UnityWebRequest.EscapeURL(apiKey);
@@ -287,20 +411,69 @@ namespace MR2FLY.Geospatial
             }
 
             GeocodeResponse response = JsonUtility.FromJson<GeocodeResponse>(request.downloadHandler.text);
-            if (response == null || response.status != "OK" || response.results == null || response.results.Length == 0)
+            if (response == null || response.status != "OK" || response.results == null ||
+                response.results.Length == 0 || response.results[0].geometry == null)
             {
                 SetStatus("找不到該地點；Google 狀態：" + (response != null ? response.status : "無回應"));
                 yield break;
             }
 
             GeocodeResult result = response.results[0];
-            centerLatitude = Mathf.Clamp((float)result.geometry.location.lat, -85.05112878f, 85.05112878f);
-            centerLongitude = NormalizeLongitude(result.geometry.location.lng);
-            selectedLabel = string.IsNullOrWhiteSpace(result.formatted_address) ? query : result.formatted_address;
+            ApplyLocatedCenter(
+                result.geometry.location.lat,
+                result.geometry.location.lng,
+                string.IsNullOrWhiteSpace(result.formatted_address) ? query : result.formatted_address);
+        }
+
+        private IEnumerator SearchOpenStreetMapPlace(string query)
+        {
+            float waitSeconds = nextFallbackSearchTime - Time.unscaledTime;
+            if (waitSeconds > 0f)
+                yield return new WaitForSecondsRealtime(waitSeconds);
+            nextFallbackSearchTime = Time.unscaledTime + 1f;
+
+            string separator = fallbackGeocodingUrl.Contains("?") ? "&" : "?";
+            string url = fallbackGeocodingUrl + separator +
+                         "format=jsonv2&limit=1&accept-language=zh-TW&q=" +
+                         UnityWebRequest.EscapeURL(query);
+            using UnityWebRequest request = UnityWebRequest.Get(url);
+            request.SetRequestHeader("User-Agent", "MR2FLY/0.1 (Unity interactive map prototype)");
+            yield return request.SendWebRequest();
+
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                SetStatus("OpenStreetMap 地名搜尋失敗；請檢查網路，或改用座標直接定位。");
+                yield break;
+            }
+
+            string wrappedJson = "{\"results\":" + request.downloadHandler.text + "}";
+            NominatimResponse response = JsonUtility.FromJson<NominatimResponse>(wrappedJson);
+            if (response == null || response.results == null || response.results.Length == 0)
+            {
+                SetStatus("找不到該地點；請加上城市、國家或改用座標定位。");
+                yield break;
+            }
+
+            NominatimResult result = response.results[0];
+            if (!double.TryParse(result.lat, NumberStyles.Float, CultureInfo.InvariantCulture, out double latitude) ||
+                !double.TryParse(result.lon, NumberStyles.Float, CultureInfo.InvariantCulture, out double longitude))
+            {
+                SetStatus("地名服務回傳的座標格式無法解析，請改用座標定位。");
+                yield break;
+            }
+
+            ApplyLocatedCenter(latitude, longitude,
+                string.IsNullOrWhiteSpace(result.display_name) ? query : result.display_name);
+        }
+
+        private void ApplyLocatedCenter(double latitude, double longitude, string label)
+        {
+            centerLatitude = Math.Max(-85.05112878, Math.Min(85.05112878, latitude));
+            centerLongitude = NormalizeLongitude(longitude);
+            selectedLabel = label;
             SetStatus("已定位：" + selectedLabel);
             RefreshMapVisuals();
         }
-
         private void ConfirmSelection()
         {
             SelectionConfirmed?.Invoke(new MR2FLYMapSelection(
@@ -343,13 +516,14 @@ namespace MR2FLY.Geospatial
 
         private void RefreshText()
         {
-            if (queryText != null)
-                queryText.text = searchMode
-                    ? "搜尋 > " + searchQuery + "▌"
-                    : "按 / 輸入地名";
-            if (coordinateText != null)
-                coordinateText.text =
-                    $"中心\n{centerLatitude:F6}, {centerLongitude:F6}\n\n選區\n{selectionSizeMeters:0} × {selectionSizeMeters:0} 公尺\n\n縮放層級\n{zoom}";
+            if (latitudeInput != null && !latitudeInput.isFocused)
+                latitudeInput.text = centerLatitude.ToString("F6", CultureInfo.InvariantCulture);
+            if (longitudeInput != null && !longitudeInput.isFocused)
+                longitudeInput.text = centerLongitude.ToString("F6", CultureInfo.InvariantCulture);
+            if (sizeInput != null && !sizeInput.isFocused)
+                sizeInput.text = selectionSizeMeters.ToString("0", CultureInfo.InvariantCulture);
+            if (zoomText != null)
+                zoomText.text = $"目前縮放層級：{zoom}　｜　綠框：{selectionSizeMeters:0} × {selectionSizeMeters:0} 公尺";
         }
 
         private void RefreshSelectionOutline()
@@ -359,6 +533,7 @@ namespace MR2FLY.Geospatial
             double metersPerPixel = Math.Cos(centerLatitude * Math.PI / 180.0) *
                                     EarthCircumferenceMeters / (TileSize * Math.Pow(2.0, zoom));
             float pixels = Mathf.Clamp((float)(selectionSizeMeters / Math.Max(0.01, metersPerPixel)), 24f, 850f);
+            selectionOutline.anchoredPosition = Vector2.zero;
             selectionOutline.sizeDelta = new Vector2(pixels, pixels);
         }
 
@@ -367,7 +542,7 @@ namespace MR2FLY.Geospatial
             if (mapViewport == null)
                 return;
 
-            tileGeneration++;
+            bool providerReady = useOpenStreetMapFallback || !string.IsNullOrWhiteSpace(sessionToken);
             LongitudeLatitudeToTile(centerLongitude, centerLatitude, zoom, out double centerTileX, out double centerTileY);
             int tileCount = 1 << zoom;
             int minimumX = Mathf.FloorToInt((float)centerTileX) - TileColumns / 2;
@@ -382,45 +557,163 @@ namespace MR2FLY.Geospatial
                     view.rect.anchoredPosition = new Vector2(
                         (float)((rawX + 0.5 - centerTileX) * TileSize),
                         (float)(-(rawY + 0.5 - centerTileY) * TileSize));
-                    if (rawY < 0 || rawY >= tileCount || string.IsNullOrWhiteSpace(sessionToken))
+                    if (rawY < 0 || rawY >= tileCount || !providerReady)
                     {
-                        view.key = "";
+                        if (!string.IsNullOrEmpty(view.key))
+                        {
+                            view.key = null;
+                            view.requestVersion++;
+                        }
                         view.image.texture = null;
                         view.image.color = new Color(0.13f, 0.16f, 0.18f, 1f);
                         continue;
                     }
 
                     int wrappedX = ((rawX % tileCount) + tileCount) % tileCount;
-                    string key = zoom + "/" + wrappedX + "/" + rawY;
-                    if (view.key == key && view.image.texture != null)
+                    string provider = useOpenStreetMapFallback ? "osm" : "google";
+                    string key = provider + "/" + zoom + "/" + wrappedX + "/" + rawY;
+                    if (view.key == key)
                         continue;
+
                     view.key = key;
+                    view.requestVersion++;
                     view.image.texture = null;
                     view.image.color = Color.white;
-                    StartCoroutine(LoadTile(view, wrappedX, rawY, zoom, key, tileGeneration));
+                    StartCoroutine(LoadTile(view, wrappedX, rawY, zoom, key, view.requestVersion));
                 }
         }
 
-        private IEnumerator LoadTile(TileView view, int tileX, int tileY, int tileZoom, string key, int generation)
+        private IEnumerator LoadTile(
+            TileView view, int tileX, int tileY, int tileZoom, string key, int requestVersion)
         {
+            if (useOpenStreetMapFallback)
+            {
+                yield return LoadOpenStreetMapTile(view, tileX, tileY, tileZoom, key, requestVersion);
+                yield break;
+            }
+
             string url = $"https://tile.googleapis.com/v1/2dtiles/{tileZoom}/{tileX}/{tileY}" +
                          "?session=" + UnityWebRequest.EscapeURL(sessionToken) +
                          "&key=" + UnityWebRequest.EscapeURL(apiKey);
             using UnityWebRequest request = UnityWebRequestTexture.GetTexture(url, true);
             yield return request.SendWebRequest();
-            if (request.result != UnityWebRequest.Result.Success || view.key != key || generation != tileGeneration)
+            if (view.key != key || view.requestVersion != requestVersion)
                 yield break;
+            if (request.result != UnityWebRequest.Result.Success)
+            {
+                if (!fallbackTileErrorReported)
+                {
+                    fallbackTileErrorReported = true;
+                    SetStatus("Google 2D 圖磚下載失敗；請檢查金鑰限制、網路與配額。");
+                }
+                yield break;
+            }
 
-            if (view.texture != null)
-                Destroy(view.texture);
-            view.texture = DownloadHandlerTexture.GetContent(request);
-            view.image.texture = view.texture;
+            AssignTileTexture(view, DownloadHandlerTexture.GetContent(request));
         }
 
+        private IEnumerator LoadOpenStreetMapTile(
+            TileView view, int tileX, int tileY, int tileZoom, string key, int requestVersion)
+        {
+            string cachePath = Path.Combine(
+                Application.persistentDataPath,
+                "MR2FLYMapCache",
+                "osm",
+                tileZoom.ToString(CultureInfo.InvariantCulture),
+                tileX.ToString(CultureInfo.InvariantCulture),
+                tileY.ToString(CultureInfo.InvariantCulture) + ".png");
+            byte[] imageBytes = null;
+            bool cacheExists = File.Exists(cachePath);
+            if (cacheExists && DateTime.UtcNow - File.GetLastWriteTimeUtc(cachePath) <= TimeSpan.FromDays(7))
+            {
+                try
+                {
+                    imageBytes = File.ReadAllBytes(cachePath);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("[MR2FLY] Unable to read cached OpenStreetMap tile: " + exception.Message);
+                }
+            }
+
+            if (imageBytes == null)
+            {
+                string url = fallbackTileUrlTemplate
+                    .Replace("{z}", tileZoom.ToString(CultureInfo.InvariantCulture))
+                    .Replace("{x}", tileX.ToString(CultureInfo.InvariantCulture))
+                    .Replace("{y}", tileY.ToString(CultureInfo.InvariantCulture));
+                using UnityWebRequest request = UnityWebRequest.Get(url);
+                request.SetRequestHeader("User-Agent", "MR2FLY/0.1 (Unity interactive map prototype)");
+                yield return request.SendWebRequest();
+
+                if (view.key != key || view.requestVersion != requestVersion)
+                    yield break;
+                if (request.result == UnityWebRequest.Result.Success)
+                {
+                    imageBytes = request.downloadHandler.data;
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(cachePath));
+                        File.WriteAllBytes(cachePath, imageBytes);
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogWarning("[MR2FLY] Unable to cache OpenStreetMap tile: " + exception.Message);
+                    }
+                }
+                else if (cacheExists)
+                {
+                    try
+                    {
+                        imageBytes = File.ReadAllBytes(cachePath);
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogWarning("[MR2FLY] Unable to read stale OpenStreetMap tile: " + exception.Message);
+                    }
+                }
+            }
+
+            if (view.key != key || view.requestVersion != requestVersion)
+                yield break;
+            if (imageBytes == null || imageBytes.Length == 0)
+            {
+                if (!fallbackTileErrorReported)
+                {
+                    fallbackTileErrorReported = true;
+                    SetStatus("OpenStreetMap 2D 圖磚下載失敗；請檢查網路後再拖曳或縮放一次。");
+                }
+                yield break;
+            }
+
+            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+            {
+                name = $"OSM {tileZoom}/{tileX}/{tileY}",
+                wrapMode = TextureWrapMode.Clamp
+            };
+            if (!texture.LoadImage(imageBytes, true))
+            {
+                Destroy(texture);
+                yield break;
+            }
+
+            AssignTileTexture(view, texture);
+        }
+
+        private static void AssignTileTexture(TileView view, Texture2D texture)
+        {
+            if (view.texture != null && view.texture != texture)
+                Destroy(view.texture);
+            view.texture = texture;
+            view.image.texture = texture;
+            view.image.color = Color.white;
+        }
         private void BuildUI()
         {
+            EnsureEventSystem();
             Camera targetCamera = Camera.main;
-            canvasRoot = new GameObject("2D 地圖選區", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            canvasRoot = new GameObject(
+                "2D 地圖選區", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasRoot.transform.SetParent(transform, false);
             canvas = canvasRoot.GetComponent<Canvas>();
             canvas.renderMode = targetCamera != null ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
@@ -433,24 +726,28 @@ namespace MR2FLY.Geospatial
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            GameObject background = CreateImage("背景", canvasRoot.transform, new Color(0.025f, 0.035f, 0.045f, 1f)).gameObject;
+            GameObject background = CreateImage(
+                "背景", canvasRoot.transform, new Color(0.025f, 0.035f, 0.045f, 1f)).gameObject;
             Stretch(background.GetComponent<RectTransform>());
 
             Image viewportImage = CreateImage("地圖視窗", canvasRoot.transform, new Color(0.13f, 0.16f, 0.18f, 1f));
             viewportImage.gameObject.AddComponent<RectMask2D>();
             mapViewport = viewportImage.rectTransform;
             mapViewport.anchorMin = mapViewport.anchorMax = new Vector2(0.5f, 0.5f);
-            mapViewport.sizeDelta = new Vector2(1280f, 900f);
-            mapViewport.anchoredPosition = new Vector2(-270f, 0f);
+            mapViewport.pivot = new Vector2(0.5f, 0.5f);
+            mapViewport.sizeDelta = new Vector2(900f, 900f);
+            mapViewport.anchoredPosition = new Vector2(-265f, 0f);
 
             for (int index = 0; index < tileViews.Length; index++)
             {
-                GameObject tileObject = new GameObject($"Google 圖磚 {index + 1:00}", typeof(RectTransform), typeof(RawImage));
+                GameObject tileObject = new GameObject(
+                    $"2D 圖磚 {index + 1:00}", typeof(RectTransform), typeof(RawImage));
                 tileObject.transform.SetParent(mapViewport, false);
                 RawImage rawImage = tileObject.GetComponent<RawImage>();
                 rawImage.raycastTarget = false;
                 RectTransform rect = rawImage.rectTransform;
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+                rect.pivot = new Vector2(0.5f, 0.5f);
                 rect.sizeDelta = new Vector2(TileSize + 1f, TileSize + 1f);
                 tileViews[index] = new TileView { image = rawImage, rect = rect };
             }
@@ -458,40 +755,189 @@ namespace MR2FLY.Geospatial
             selectionOutline = new GameObject("選取範圍", typeof(RectTransform)).GetComponent<RectTransform>();
             selectionOutline.SetParent(mapViewport, false);
             selectionOutline.anchorMin = selectionOutline.anchorMax = new Vector2(0.5f, 0.5f);
+            selectionOutline.pivot = new Vector2(0.5f, 0.5f);
+            selectionOutline.anchoredPosition = Vector2.zero;
             CreateOutline(selectionOutline, new Color(0.2f, 1f, 0.45f, 0.95f), 4f);
 
-            Text center = MR2FLY.MR2FLYMissionHUD.CreateText("中心準星", mapViewport, MR2FLY.MR2FLYMissionHUD.CreateChineseFont(), 42, TextAnchor.MiddleCenter);
+            Font font = MR2FLY.MR2FLYMissionHUD.CreateChineseFont();
+            Text center = MR2FLY.MR2FLYMissionHUD.CreateText(
+                "中心準星", mapViewport, font, 42, TextAnchor.MiddleCenter);
             center.text = "+";
             center.rectTransform.anchorMin = center.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            center.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            center.rectTransform.anchoredPosition = Vector2.zero;
             center.rectTransform.sizeDelta = new Vector2(60f, 60f);
 
             Image sidePanel = CreateImage("操作面板", canvasRoot.transform, new Color(0.04f, 0.065f, 0.085f, 0.96f));
             RectTransform sideRect = sidePanel.rectTransform;
             sideRect.anchorMin = sideRect.anchorMax = new Vector2(0.5f, 0.5f);
+            sideRect.pivot = new Vector2(0.5f, 0.5f);
             sideRect.sizeDelta = new Vector2(500f, 900f);
-            sideRect.anchoredPosition = new Vector2(650f, 0f);
+            sideRect.anchoredPosition = new Vector2(465f, 0f);
 
-            Font font = MR2FLY.MR2FLYMissionHUD.CreateChineseFont();
-            Text title = CreatePanelText("標題", sideRect, font, 42, TextAnchor.UpperLeft,
-                new Vector2(440f, 80f), new Vector2(0f, 380f));
+            Text title = CreatePanelText(
+                "標題", sideRect, font, 36, TextAnchor.MiddleLeft, new Vector2(440f, 55f), new Vector2(0f, 405f));
             title.text = "全球場景選區";
-            queryText = CreatePanelText("搜尋", sideRect, font, 30, TextAnchor.MiddleLeft,
-                new Vector2(440f, 70f), new Vector2(0f, 290f));
-            coordinateText = CreatePanelText("座標與範圍", sideRect, font, 28, TextAnchor.UpperLeft,
-                new Vector2(440f, 260f), new Vector2(0f, 90f));
-            Text controls = CreatePanelText("操作說明", sideRect, font, 25, TextAnchor.UpperLeft,
-                new Vector2(440f, 300f), new Vector2(0f, -180f));
+
+            Text searchLabel = CreatePanelText(
+                "搜尋標籤", sideRect, font, 23, TextAnchor.MiddleLeft, new Vector2(440f, 32f), new Vector2(0f, 352f));
+            searchLabel.text = "搜尋地點";
+            searchInput = CreateInputField(
+                "地名輸入", sideRect, font, 22, new Vector2(305f, 52f), new Vector2(-67.5f, 306f),
+                "例如：南臺科技大學");
+            searchInput.characterLimit = 80;
+            CreateButton(
+                "搜尋定位", sideRect, font, 21, new Vector2(120f, 52f), new Vector2(167.5f, 306f),
+                "搜尋定位", BeginPlaceSearch);
+            Text searchHint = CreatePanelText(
+                "搜尋提示", sideRect, font, 18, TextAnchor.MiddleLeft, new Vector2(440f, 32f), new Vector2(0f, 263f));
+            searchHint.text = "支援中文；地名可加上城市或國家提高準確度";
+
+            Text centerLabel = CreatePanelText(
+                "中心與範圍標題", sideRect, font, 23, TextAnchor.MiddleLeft, new Vector2(440f, 32f), new Vector2(0f, 220f));
+            centerLabel.text = "中心座標與正方形範圍";
+
+            CreateFieldLabel("緯度標籤", "緯度", sideRect, font, new Vector2(-165f, 175f));
+            latitudeInput = CreateInputField(
+                "緯度輸入", sideRect, font, 21, new Vector2(300f, 46f), new Vector2(70f, 175f), "例：23.023240");
+            latitudeInput.contentType = InputField.ContentType.DecimalNumber;
+
+            CreateFieldLabel("經度標籤", "經度", sideRect, font, new Vector2(-165f, 123f));
+            longitudeInput = CreateInputField(
+                "經度輸入", sideRect, font, 21, new Vector2(300f, 46f), new Vector2(70f, 123f), "例：120.224454");
+            longitudeInput.contentType = InputField.ContentType.DecimalNumber;
+
+            CreateFieldLabel("範圍標籤", "邊長（m）", sideRect, font, new Vector2(-165f, 71f));
+            sizeInput = CreateInputField(
+                "範圍輸入", sideRect, font, 21, new Vector2(300f, 46f), new Vector2(70f, 71f),
+                $"{minimumSelectionSizeMeters:0}–{maximumSelectionSizeMeters:0}");
+            sizeInput.contentType = InputField.ContentType.DecimalNumber;
+
+            CreateButton(
+                "套用座標與範圍", sideRect, font, 21, new Vector2(440f, 46f), new Vector2(0f, 18f),
+                "套用座標與範圍", () => ApplyCoordinateInputs());
+
+            zoomText = CreatePanelText(
+                "縮放與選區摘要", sideRect, font, 18, TextAnchor.MiddleLeft,
+                new Vector2(440f, 34f), new Vector2(0f, -27f));
+
+            CreateButton(
+                "載入選區 3D", sideRect, font, 23, new Vector2(440f, 50f), new Vector2(0f, -73f),
+                "載入此選區的寫實 3D", ConfirmSelectionFromInputs);
+
+            Text controls = CreatePanelText(
+                "操作說明", sideRect, font, 18, TextAnchor.UpperLeft,
+                new Vector2(440f, 125f), new Vector2(0f, -170f));
             controls.text =
-                "PC\n/ 搜尋地名　WASD／拖曳 平移\nQ/E 或滾輪 縮放　[ / ] 調範圍\nEnter 載入 3D\n\nQuest\n左搖桿 平移　右搖桿上下 縮放\nA/B 調範圍　右扳機 載入 3D";
-            statusText = CreatePanelText("狀態", sideRect, font, 23, TextAnchor.LowerLeft,
-                new Vector2(440f, 175f), new Vector2(0f, -345f));
+                "地圖：滑鼠拖曳／WASD 移動，滾輪／Q E 縮放\n" +
+                "範圍：[ ] 調整，Enter 載入 3D\n" +
+                "Quest：左搖桿移動、右搖桿縮放\n" +
+                "A／B 調整範圍、右扳機載入 3D";
+
+            statusText = CreatePanelText(
+                "狀態", sideRect, font, 19, TextAnchor.UpperLeft,
+                new Vector2(440f, 155f), new Vector2(0f, -347f));
             statusText.color = new Color(0.62f, 0.9f, 1f, 1f);
 
-            Text attribution = CreatePanelText("Google 標示", mapViewport, font, 18, TextAnchor.LowerLeft,
-                new Vector2(400f, 35f), new Vector2(-420f, -425f));
-            attribution.text = "Google Maps  © Google";
+            attributionText = CreatePanelText(
+                "地圖標示", mapViewport, font, 18, TextAnchor.LowerLeft,
+                new Vector2(420f, 35f), new Vector2(-235f, -425f));
+            attributionText.text = useOpenStreetMapFallback
+                ? "© OpenStreetMap contributors"
+                : "Google Maps  © Google";
         }
 
+        private void EnsureEventSystem()
+        {
+            EventSystem eventSystem = FindFirstObjectByType<EventSystem>(FindObjectsInactive.Include);
+            if (eventSystem == null)
+            {
+                createdEventSystem = new GameObject(
+                    "地圖 UI EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+                createdEventSystem.transform.SetParent(transform, false);
+                return;
+            }
+
+            if (eventSystem.GetComponent<BaseInputModule>() == null)
+                eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
+        }
+
+        private InputField CreateInputField(
+            string name, Transform parent, Font font, int fontSize,
+            Vector2 dimensions, Vector2 position, string placeholderValue)
+        {
+            Image background = CreateImage(name, parent, new Color(0.09f, 0.13f, 0.16f, 1f));
+            background.raycastTarget = true;
+            RectTransform rect = background.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = dimensions;
+            rect.anchoredPosition = position;
+
+            InputField input = background.gameObject.AddComponent<InputField>();
+            input.targetGraphic = background;
+            input.lineType = InputField.LineType.SingleLine;
+            input.caretColor = new Color(0.2f, 1f, 0.65f, 1f);
+            input.selectionColor = new Color(0.1f, 0.65f, 1f, 0.45f);
+
+            Text valueText = MR2FLY.MR2FLYMissionHUD.CreateText(
+                "輸入內容", rect, font, fontSize, TextAnchor.MiddleLeft);
+            valueText.color = Color.white;
+            StretchWithPadding(valueText.rectTransform, 14f, 8f);
+            input.textComponent = valueText;
+
+            Text placeholder = MR2FLY.MR2FLYMissionHUD.CreateText(
+                "輸入提示", rect, font, fontSize, TextAnchor.MiddleLeft);
+            placeholder.text = placeholderValue;
+            placeholder.color = new Color(0.65f, 0.72f, 0.77f, 0.8f);
+            StretchWithPadding(placeholder.rectTransform, 14f, 8f);
+            input.placeholder = placeholder;
+
+
+
+            return input;
+        }
+
+        private static void CreateFieldLabel(
+            string name, string value, Transform parent, Font font, Vector2 position)
+        {
+            Text label = CreatePanelText(
+                name, parent, font, 20, TextAnchor.MiddleLeft, new Vector2(120f, 46f), position);
+            label.text = value;
+        }
+
+        private static Button CreateButton(
+            string name, Transform parent, Font font, int fontSize,
+            Vector2 dimensions, Vector2 position, string label, Action onClick)
+        {
+            Image background = CreateImage(name, parent, new Color(0.08f, 0.42f, 0.28f, 1f));
+            background.raycastTarget = true;
+            RectTransform rect = background.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = dimensions;
+            rect.anchoredPosition = position;
+
+            Button button = background.gameObject.AddComponent<Button>();
+            button.targetGraphic = background;
+            ColorBlock colors = button.colors;
+            colors.highlightedColor = new Color(0.12f, 0.62f, 0.4f, 1f);
+            colors.pressedColor = new Color(0.05f, 0.3f, 0.2f, 1f);
+            button.colors = colors;
+            button.onClick.AddListener(() => onClick());
+
+            Text text = MR2FLY.MR2FLYMissionHUD.CreateText(
+                "按鈕文字", rect, font, fontSize, TextAnchor.MiddleCenter);
+            text.text = label;
+            Stretch(text.rectTransform);
+            return button;
+        }
+
+        private static void StretchWithPadding(RectTransform rect, float horizontal, float vertical)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(horizontal, vertical);
+            rect.offsetMax = new Vector2(-horizontal, -vertical);
+        }
         private void SetStatus(string message)
         {
             if (statusText != null)
@@ -592,6 +1038,7 @@ namespace MR2FLY.Geospatial
             public RawImage image;
             public RectTransform rect;
             public string key;
+            public int requestVersion;
             public Texture2D texture;
         }
 
@@ -626,6 +1073,20 @@ namespace MR2FLY.Geospatial
         {
             public double lat;
             public double lng;
+        }
+
+        [Serializable]
+        private sealed class NominatimResponse
+        {
+            public NominatimResult[] results;
+        }
+
+        [Serializable]
+        private sealed class NominatimResult
+        {
+            public string display_name;
+            public string lat;
+            public string lon;
         }
     }
 }

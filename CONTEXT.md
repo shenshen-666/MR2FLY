@@ -376,3 +376,66 @@
 - 在新筆電的 Cesium 面板自行登入並選擇受限權杖；不得把權杖貼入對話、文件或 Commit。
 - 設定權杖後，在新筆電 Repository 執行 `git update-index --skip-worktree Assets/CesiumSettings/Resources/CesiumIonServers/ion.cesium.com.asset`，避免 GitHub Desktop 顯示或誤提交本機權杖。
 - 以上動作只完成同步基線，不代表 Quest 3 實機驗收或先前待確認功能已完成；後續仍維持既有暫停／使用者確認規則。
+
+## 2026-08-10 全球地圖選區 UI 與中心範圍載入修正
+
+### 狀態
+
+IMPLEMENTED — Unity 編譯、PlayMode 冒煙測試與 Quest/Android APK 建置皆通過；待 Windows 中文輸入法、連線圖磚與 Quest 3 實機畫面驗收。
+
+### 使用者回報與成功標準
+
+- 左側必須顯示可操作的 2D 世界地圖，地圖視窗長寬比固定為 1:1。
+- 綠色選區中心必須與十字準星精確重合。
+- 地名、緯度、經度與範圍必須有清楚提示並可自行輸入。
+- 地名欄位必須支援中文輸入，搜尋後能更新地圖中心。
+- 右側資料面板不得再有文字重疊。
+- 進入 3D 後，Cesium 必須以使用者選定的中心重新定位，且只顯示／請求選區附近的圖磚；不得改動無人機功能。
+
+### 根因
+
+- 場景中的 Google Maps API 金鑰為空，環境變數也未設定；舊程式因此直接停用 2D 圖磚與地名搜尋。
+- 舊版地名欄只是文字顯示搭配鍵盤事件，並非可聚焦的 InputField，所以沒有正常的中文 IME 輸入流程與可理解的搜尋操作。
+- 中心座標與範圍原本只有顯示文字，沒有可編輯欄位。
+- 右側說明使用數個硬編碼的大型文字區塊，垂直空間不足而互相重疊。
+- Cesium 雖會把 Georeference 原點移至所選座標，卻沒有選區裁切；Scene/Game Camera 仍能要求世界其他位置的圖磚，因而出現大範圍地球表面與不完整區塊。
+- 舊 2D 圖磚刷新會在拖曳期間反覆建立相同下載請求。
+
+### 實作結果
+
+- `MR2FLYMapSelectionPanel`：建立真正可聚焦的地名、緯度、經度與範圍 InputField，以及「搜尋定位」、「套用座標與範圍」、「載入選區 3D」按鈕。
+- 為執行期 UI 建立 EventSystem、InputSystemUIInputModule 與 GraphicRaycaster；輸入欄聚焦期間啟用 IME，保留 Unicode 中文字串。
+- 左側地圖視窗固定為 900 x 900；綠色選區與中心準星的 pivot、anchoredPosition 均明確設為中央與零位移。
+- 重排右側資料面板，加入欄位提示、輸入驗證與可讀的狀態訊息。
+- Google Map Tiles／Geocoding 仍為有金鑰時的優先來源；無金鑰或工作階段失敗時，測試版以 OpenStreetMap 圖磚與 Nominatim 地名搜尋備援。
+- OSM 圖磚只請求畫面可見範圍、避免重複請求，並保存至少七天的本機快取；Nominatim 僅在玩家明確按下搜尋時呼叫且限制至少一秒一次。
+- `MR2FLYGlobalScenarioFlowController`：載入 3D 前以選定座標設定 CesiumGeoreference，建立精確的正方形 CesiumCartographicPolygon 與 CesiumPolygonRasterOverlay；裁掉選區外內容並排除完全位於選區外的圖磚。
+- 概覽攝影機距離會依選區大小限制，避免小選區時攝影機落在裁切範圍外。
+- 未修改任何無人機飛行、瞄準、攻擊或 Quest 頭部追蹤邏輯。
+
+### 工具與驗證紀錄
+
+- 以 `rg`、PowerShell 與 Unity 場景 YAML 檢查腳本、序列化欄位、API 金鑰狀態、UI 階層與 Cesium 套件 API。
+- 查閱 OpenStreetMap 官方 Tile Usage Policy 與 Nominatim Usage Policy，限制備援服務為低流量原型用途。
+- Unity 批次編譯：`Temp/Codex-MapUI-Compile-5.log`，ExitCode 0，`Exiting batchmode successfully now!`；沒有本次修改造成的編譯錯誤。
+- PlayMode 冒煙測試：`Temp/Codex-MapUI-PlayMode-2.log`，ExitCode 0；驗證 1:1 地圖、中心對齊、中文 Unicode、座標／範圍套用、按鈕流程、500 x 500 公尺裁切多邊形與 Cesium 排除選區外圖磚。
+- 測試訊息：`GLOBAL 2D TO 3D TRAINING FLOW VALIDATION PASSED`、`GLOBAL FLOW PLAY MODE SMOKE TEST PASSED`。
+- Quest/Android Development APK：`Builds/Android/MR2FLY-Development.apk`，Build Successful，309,622,953 bytes，SHA256 `BFA1AC82C4D3103C703549DFECFAEF1A26F84479017BAF7C4C45C901951679DA`。
+
+### 最終決策與原因
+
+- 將「1:1」套用於左側 2D 地圖視窗，而非強迫整個遊戲畫面為正方形，避免破壞 Quest 雙眼輸出與右側操作面板。
+- 以 Cesium Polygon Raster Overlay 裁切選區，因為單獨移動 Georeference 只能改變座標原點，不能限制相機驅動的圖磚串流範圍。
+- 保留 Google 為正式來源，但加入無金鑰測試備援，讓目前專案可立即驗證操作流程；沒有在專案中寫入或保存任何 API 金鑰。
+- 只修改全球場景選擇、UI 與 Cesium 載入邊界，遵守使用者「無人機功能不用動」的範圍。
+
+### 已知限制與風險
+
+- 本輪沒有在可視化 Unity Editor 中人工操作 Windows 中文輸入法，也沒有把新 APK 安裝至 Quest 3；目前中文輸入以程式化 Unicode 測試驗證。
+- OSM／Nominatim 公共服務沒有正式產品 SLA，只適合低流量測試，正式版本應改用已申請額度的 Google 服務或付費圖資供應商。
+- Android 建置仍有既存 Meta Haptics `libhaptics_sdk.so` 未符合 16 KB 對齊的警告，與本次地圖修改無關，但 Android 15+ 發行前仍應處理。
+- 專案既存 Survivalist StarterAssets obsolete warnings 仍存在，本次沒有順手修改無關套件。
+
+### 使用者已確認的下一步
+
+- 沒有新增功能計畫；下一步僅等待使用者安裝本次 Development APK，實機驗收中文搜尋、中心／範圍輸入、2D 圖磚、選區對齊與 3D 選區載入結果。

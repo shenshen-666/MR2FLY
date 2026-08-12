@@ -1,9 +1,11 @@
-using System.Collections;
+﻿using System.Collections;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using CesiumForUnity;
 using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Splines;
 using UnityEngine.UI;
 using UnityEngine.XR;
 using XRCommonUsages = UnityEngine.XR.CommonUsages;
@@ -39,9 +41,9 @@ namespace MR2FLY.Geospatial
         [Tooltip("等待高度取樣與初始 3D 圖磚的最長秒數。網路較慢時仍會在背景繼續載入。")]
         [SerializeField] private float maximumLoadWaitSeconds = 35f;
         [Header("敵人配置視角")]
-        [Tooltip("配置敵人時無人機相機所在高度，單位為公尺。只影響配置視角，不修改飛行參數。")]
+        [Tooltip("配置敵人時相機高度的上限，單位為公尺；小選區會自動降低高度。只影響配置視角，不修改飛行參數。")]
         [SerializeField] private float overviewHeight = 260f;
-        [Tooltip("配置敵人時相機距離選區中心的水平距離，單位為公尺。")]
+        [Tooltip("配置敵人時相機距離選區中心的水平距離上限，單位為公尺；相機會保持在選區內。")]
         [SerializeField] private float overviewDistance = 300f;
         [Tooltip("任務開始時無人機離 3D 表面的高度，單位為公尺。")]
         [SerializeField] private float droneStartHeight = 12f;
@@ -52,6 +54,9 @@ namespace MR2FLY.Geospatial
         private GameObject placementMarker;
         private Vector3 enemyPosition;
         private GameObject overlayRoot;
+        private GameObject selectionClipRoot;
+        private CesiumCartographicPolygon selectionPolygon;
+        private CesiumPolygonRasterOverlay selectionClipOverlay;
         private Text statusText;
         private bool lastQuestTrigger;
         private bool lastQuestPrimary;
@@ -126,6 +131,7 @@ namespace MR2FLY.Geospatial
             ConfigureOverviewPose();
 
             georeference.SetOriginLongitudeLatitudeHeight(selection.Longitude, selection.Latitude, 0.0);
+            ConfigureSelectionClip();
             photorealisticTiles.RecreateTileset();
 
             Task<CesiumSampleHeightResult> heightTask = photorealisticTiles.SampleHeightMostDetailed(
@@ -176,6 +182,59 @@ namespace MR2FLY.Geospatial
                 "敵人配置\nPC：在場景平坦處按左鍵放置，Enter 開始。\nQuest：以頭部中央瞄準，右扳機放置，A 鍵開始。");
         }
 
+        private void ConfigureSelectionClip()
+        {
+            if (selectionClipRoot == null)
+            {
+                selectionClipRoot = new GameObject("玩家選區 3D 裁切");
+                selectionClipRoot.SetActive(false);
+                selectionClipRoot.transform.SetParent(georeference.transform, false);
+                selectionClipRoot.AddComponent<SplineContainer>();
+                selectionClipRoot.AddComponent<CesiumGlobeAnchor>();
+                selectionPolygon = selectionClipRoot.AddComponent<CesiumCartographicPolygon>();
+
+                selectionClipOverlay =
+                    photorealisticTiles.gameObject.AddComponent<CesiumPolygonRasterOverlay>();
+                selectionClipOverlay.enabled = false;
+            }
+
+            selectionClipRoot.SetActive(false);
+            selectionClipRoot.transform.localPosition = Vector3.zero;
+            selectionClipRoot.transform.localRotation = Quaternion.identity;
+            selectionClipRoot.transform.localScale = Vector3.one;
+
+            SplineContainer splineContainer = selectionClipRoot.GetComponent<SplineContainer>();
+            IReadOnlyList<Spline> existingSplines = splineContainer.Splines;
+            for (int index = existingSplines.Count - 1; index >= 0; index--)
+                splineContainer.RemoveSpline(existingSplines[index]);
+
+            float halfSize = selection.SizeMeters * 0.5f;
+            Spline selectionSpline = new Spline
+            {
+                Knots = new[]
+                {
+                    new BezierKnot(new float3(-halfSize, 0f, -halfSize)),
+                    new BezierKnot(new float3(halfSize, 0f, -halfSize)),
+                    new BezierKnot(new float3(halfSize, 0f, halfSize)),
+                    new BezierKnot(new float3(-halfSize, 0f, halfSize))
+                },
+                Closed = true
+            };
+            selectionSpline.SetTangentMode(TangentMode.Linear);
+            splineContainer.AddSpline(selectionSpline);
+            selectionClipRoot.SetActive(true);
+
+            selectionClipOverlay.enabled = false;
+            selectionClipOverlay.materialKey = "Clipping";
+            selectionClipOverlay.polygons = new List<CesiumCartographicPolygon> { selectionPolygon };
+            selectionClipOverlay.invertSelection = true;
+            selectionClipOverlay.excludeSelectedTiles = true;
+            selectionClipOverlay.enabled = true;
+
+            Debug.Log(
+                $"[MR2FLY] Cesium selection clip centered at {selection.Latitude:F6}, {selection.Longitude:F6}; " +
+                $"visible area {selection.SizeMeters:0}m x {selection.SizeMeters:0}m.");
+        }
         private void TryPlaceEnemy()
         {
             if (placementCamera == null)
@@ -265,7 +324,10 @@ namespace MR2FLY.Geospatial
 
         private void ConfigureOverviewPose()
         {
-            Vector3 position = new Vector3(0f, overviewHeight, -overviewDistance);
+            float halfSize = selection.SizeMeters * 0.5f;
+            float distance = Mathf.Min(overviewDistance, Mathf.Max(60f, halfSize * 0.85f));
+            float height = Mathf.Min(overviewHeight, Mathf.Max(90f, halfSize * 0.9f));
+            Vector3 position = new Vector3(0f, height, -distance);
             Quaternion rotation = Quaternion.LookRotation(-position.normalized, Vector3.up);
             drone.ResetForRound(position, rotation);
             drone.enabled = false;

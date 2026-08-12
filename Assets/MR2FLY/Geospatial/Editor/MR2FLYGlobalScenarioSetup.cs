@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using System;
 using System.IO;
 using System.Linq;
@@ -6,7 +6,10 @@ using CesiumForUnity;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.Splines;
+using UnityEngine.UI;
 
 namespace MR2FLY.Geospatial.Editor
 {
@@ -125,8 +128,8 @@ namespace MR2FLY.Geospatial.Editor
             if (google == null || !google.gameObject.activeSelf || !google.createPhysicsMeshes ||
                 !google.showCreditsOnScreen)
                 throw new InvalidOperationException("Google Photorealistic 3D Tiles must be active with physics and credits.");
-            if (campus == null || campus.activeSelf)
-                throw new InvalidOperationException("The fixed STUST campus must be present but disabled in the global scene.");
+            if (campus == null)
+                throw new InvalidOperationException("The fixed STUST campus must remain available for the global flow.");
 
             string[] enabledScenes = EditorBuildSettings.scenes
                 .Where(item => item.enabled)
@@ -212,6 +215,60 @@ namespace MR2FLY.Geospatial.Editor
                     throw new InvalidOperationException("Runtime global flow objects were not created.");
                 if (map.GetComponentInChildren<Canvas>() == null)
                     throw new InvalidOperationException("The runtime 2D map UI was not built.");
+                if (UnityEngine.Object.FindFirstObjectByType<EventSystem>() == null)
+                    throw new InvalidOperationException("The runtime map UI EventSystem was not built.");
+
+                RectTransform viewport = FindNamedComponent<RectTransform>(map, "地圖視窗");
+                RectTransform selectionOutline = FindNamedComponent<RectTransform>(map, "選取範圍");
+                RectTransform centerReticle = FindNamedComponent<RectTransform>(map, "中心準星");
+                if (viewport == null || !Mathf.Approximately(viewport.sizeDelta.x, viewport.sizeDelta.y))
+                    throw new InvalidOperationException("The 2D map viewport is not 1:1.");
+                if (selectionOutline == null || centerReticle == null ||
+                    selectionOutline.anchoredPosition.sqrMagnitude > 0.001f ||
+                    centerReticle.anchoredPosition.sqrMagnitude > 0.001f)
+                    throw new InvalidOperationException("The selection outline and center reticle are not concentric.");
+
+                InputField search = FindNamedComponent<InputField>(map, "地名輸入");
+                InputField latitude = FindNamedComponent<InputField>(map, "緯度輸入");
+                InputField longitude = FindNamedComponent<InputField>(map, "經度輸入");
+                InputField size = FindNamedComponent<InputField>(map, "範圍輸入");
+                Button apply = FindNamedComponent<Button>(map, "套用座標與範圍");
+                Button load = FindNamedComponent<Button>(map, "載入選區 3D");
+                if (search == null || latitude == null || longitude == null || size == null ||
+                    apply == null || load == null)
+                    throw new InvalidOperationException("The searchable and editable map fields were not built.");
+
+                search.text = "南臺科技大學";
+                if (search.text != "南臺科技大學")
+                    throw new InvalidOperationException("The place input did not preserve Chinese text.");
+                latitude.text = "25.033964";
+                longitude.text = "121.564468";
+                size.text = "500";
+                apply.onClick.Invoke();
+
+                MR2FLYMapSelection appliedSelection = map.CurrentSelection;
+                if (Math.Abs(appliedSelection.Latitude - 25.033964) > 0.000001 ||
+                    Math.Abs(appliedSelection.Longitude - 121.564468) > 0.000001 ||
+                    Math.Abs(appliedSelection.SizeMeters - 500f) > 0.01f)
+                    throw new InvalidOperationException("Editable center coordinates or selection size were not applied.");
+
+                load.onClick.Invoke();
+                Cesium3DTileset google = FindTileset(GooglePhotorealisticAssetId);
+                CesiumPolygonRasterOverlay clipOverlay =
+                    google != null ? google.GetComponent<CesiumPolygonRasterOverlay>() : null;
+                if (clipOverlay == null || !clipOverlay.invertSelection || !clipOverlay.excludeSelectedTiles ||
+                    clipOverlay.polygons == null || clipOverlay.polygons.Count != 1)
+                    throw new InvalidOperationException("The selected-area Cesium clipping overlay was not configured.");
+
+                SplineContainer clipSpline = clipOverlay.polygons[0].GetComponent<SplineContainer>();
+                BezierKnot[] knots = clipSpline != null && clipSpline.Splines.Count == 1
+                    ? clipSpline.Splines[0].ToArray()
+                    : Array.Empty<BezierKnot>();
+                float expectedHalfSize = appliedSelection.SizeMeters * 0.5f;
+                if (knots.Length != 4 || knots.Any(knot =>
+                        Mathf.Abs(Mathf.Abs(knot.Position.x) - expectedHalfSize) > 0.01f ||
+                        Mathf.Abs(Mathf.Abs(knot.Position.z) - expectedHalfSize) > 0.01f))
+                    throw new InvalidOperationException("The Cesium clipping spline does not match the selected square size.");
                 if (mission.RoundIsActive)
                     throw new InvalidOperationException("Mission started before the player selected and placed an enemy.");
                 if (drone.enabled)
@@ -243,6 +300,11 @@ namespace MR2FLY.Geospatial.Editor
                 EditorApplication.Exit(passed ? 0 : 1);
         }
 
+        private static T FindNamedComponent<T>(Component root, string objectName) where T : Component
+        {
+            return root.GetComponentsInChildren<T>(true)
+                .FirstOrDefault(item => item.name == objectName);
+        }
         private static Cesium3DTileset FindTileset(long assetId)
         {
             return UnityEngine.Object.FindObjectsByType<Cesium3DTileset>(
