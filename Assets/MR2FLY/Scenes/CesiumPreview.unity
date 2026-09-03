@@ -173,6 +173,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   googleMapsApiKey: 
+  fallbackTileUrlTemplate: https://tile.openstreetmap.org/{z}/{x}/{y}.png
+  fallbackGeocodingUrl: https://nominatim.openstreetmap.org/search
   initialLatitude: 23.0232396
   initialLongitude: 120.2244536
   initialZoom: 16
@@ -919,7 +921,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &678091222
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4653,12 +4655,12 @@ MonoBehaviour:
   enemyVisionAngle: 100
   enemyFleeDistance: 100
   detectionCooldown: 4
-  strikeSpeed: 50
-  strikeAcceleration: 18
-  strikeTurnResponsiveness: 1.2
-  strikeSteeringLimitDegrees: 30
-  strikeAimMouseSensitivity: 0.008
-  strikeAimReturnSpeed: 1.4
+  strikeSpeed: 38.8889
+  strikeAcceleration: 35
+  strikeTurnResponsiveness: 2.4
+  strikeSteeringLimitDegrees: 45
+  strikeAimMouseSensitivity: 0.01
+  strikeAimReturnSpeed: 1.8
   strikeCrosshairRadiusPixels: 180
   explosionRadius: 5
   explosionPrefab: {fileID: 100002, guid: 4bf22a1d8d9e7724b9af67921436851d, type: 3}

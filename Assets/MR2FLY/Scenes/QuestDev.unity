@@ -4333,7 +4333,7 @@ MonoBehaviour:
   enemyVisionAngle: 100
   enemyFleeDistance: 100
   detectionCooldown: 4
-  strikeSpeed: 50
+  strikeSpeed: 27.7778
   strikeAcceleration: 18
   strikeTurnResponsiveness: 1.2
   strikeSteeringLimitDegrees: 30

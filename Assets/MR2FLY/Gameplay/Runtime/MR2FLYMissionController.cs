@@ -60,18 +60,18 @@ namespace MR2FLY
         [SerializeField] private float detectionCooldown = 4f;
 
         [Header("俯衝與爆炸")]
-        [Tooltip("按下 Left Shift 或 Quest 右手食指扳機後的攻擊飛行速度；啟動方向取自滑鼠或頭部視線，但不鎖定敵人。")]
-        [SerializeField] private float strikeSpeed = 35f;
-        [Tooltip("進入攻擊狀態後加速到目標速度的快慢，單位為每秒速度變化；數值越低越柔和。")]
-        [SerializeField] private float strikeAcceleration = 18f;
-        [Tooltip("攻擊飛行方向追隨準心所指方向的速度；數值越高越靈敏，數值越低越有高速慣性。")]
-        [SerializeField] private float strikeTurnResponsiveness = 1.2f;
-        [Tooltip("攻擊準心拉到最外圈時，相對畫面中央最多能要求多少度的轉向。")]
-        [Range(5f, 90f)] [SerializeField] private float strikeSteeringLimitDegrees = 30f;
-        [Tooltip("攻擊狀態下滑鼠拉動準心的靈敏度；數值越高，相同滑鼠位移會把準心拉得越遠。Quest 頭部追蹤不使用此數值。")]
-        [SerializeField] private float strikeAimMouseSensitivity = 0.008f;
-        [Tooltip("停止移動滑鼠後，準心自動回到畫面中央的速度；數值越高回正越快。")]
-        [SerializeField] private float strikeAimReturnSpeed = 1.4f;
+        [Tooltip("按住 Left Shift 或 Quest 右手食指扳機時的攻擊俯衝速度；目前為每小時 140 公里（每秒 38.89 公尺）。放開按鍵便回到一般飛行模式。")]
+        [SerializeField] private float strikeSpeed = 38.8889f;
+        [Tooltip("進入攻擊狀態後每秒最多增加多少公尺速度；目前 35 m/s² 可快速進入俯衝，但不會單幀拉到極速。")]
+        [SerializeField] private float strikeAcceleration = 35f;
+        [Tooltip("攻擊飛行方向追隨準心所指方向的速度；目前 2.4 提供靈活轉向，同時保留高速慣性。")]
+        [SerializeField] private float strikeTurnResponsiveness = 2.4f;
+        [Tooltip("攻擊準心拉到最外圈時，相對畫面中央最多能要求多少度的轉向；目前為 45 度。")]
+        [Range(5f, 90f)] [SerializeField] private float strikeSteeringLimitDegrees = 45f;
+        [Tooltip("攻擊狀態下滑鼠拉動準心的靈敏度；目前為 0.01。數值越高，相同滑鼠位移會把準心拉得越遠。Quest 頭部追蹤不使用此數值。")]
+        [SerializeField] private float strikeAimMouseSensitivity = 0.01f;
+        [Tooltip("停止移動滑鼠後，準心自動回到畫面中央的速度；目前為 1.8，數值越高回正越快。")]
+        [SerializeField] private float strikeAimReturnSpeed = 1.8f;
         [Tooltip("攻擊準心能離開畫面中央的最大顯示距離，單位為 UI 像素。")]
         [SerializeField] private float strikeCrosshairRadiusPixels = 180f;
         [Tooltip("爆炸可擊殺敵人的半徑，單位為公尺。")]
@@ -103,7 +103,6 @@ namespace MR2FLY
         private float roundEndTime;
         private int completedCheckpoints;
         private int detections;
-        private bool lastQuestTrigger;
         private bool initialized;
 
         public bool RoundIsActive { get; private set; }
@@ -136,16 +135,15 @@ namespace MR2FLY
 
         private void Update()
         {
-            bool questTrigger = ReadQuestTrigger();
-            bool triggerPressed = questTrigger && !lastQuestTrigger;
-            lastQuestTrigger = questTrigger;
-
-            bool keyboardStrike = Keyboard.current != null && Keyboard.current[Key.LeftShift].wasPressedThisFrame;
+            bool strikeHeld = (Keyboard.current != null && Keyboard.current[Key.LeftShift].isPressed)
+                || ReadQuestTrigger();
             if (RoundIsActive)
             {
-                if (keyboardStrike || triggerPressed)
+                if (strikeHeld && !drone.IsStrikeMode)
                     drone.BeginStrike(strikeSpeed, strikeAcceleration, strikeTurnResponsiveness, strikeSteeringLimitDegrees,
                         strikeAimMouseSensitivity, strikeAimReturnSpeed);
+                else if (!strikeHeld && drone.IsStrikeMode)
+                    drone.EndStrike();
                 hud?.SetLive(Time.time - roundStartTime, completedCheckpoints, CheckpointCount, CurrentScore());
             }
 

@@ -38,10 +38,12 @@ namespace MR2FLY.Editor
                 AssetDatabase.LoadAssetAtPath<GameObject>(ExplosionPrefabPath);
             serializedMission.FindProperty("explosionClip").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<AudioClip>(ExplosionClipPath);
-            serializedMission.FindProperty("strikeTurnResponsiveness").floatValue = 1.2f;
-            serializedMission.FindProperty("strikeSteeringLimitDegrees").floatValue = 30f;
-            serializedMission.FindProperty("strikeAimMouseSensitivity").floatValue = 0.008f;
-            serializedMission.FindProperty("strikeAimReturnSpeed").floatValue = 1.4f;
+            serializedMission.FindProperty("strikeSpeed").floatValue = 38.8889f;
+            serializedMission.FindProperty("strikeAcceleration").floatValue = 35f;
+            serializedMission.FindProperty("strikeTurnResponsiveness").floatValue = 2.4f;
+            serializedMission.FindProperty("strikeSteeringLimitDegrees").floatValue = 45f;
+            serializedMission.FindProperty("strikeAimMouseSensitivity").floatValue = 0.01f;
+            serializedMission.FindProperty("strikeAimReturnSpeed").floatValue = 1.8f;
             serializedMission.FindProperty("strikeCrosshairRadiusPixels").floatValue = 180f;
             serializedMission.FindProperty("resultFadeDelay").floatValue = 1.1f;
             serializedMission.FindProperty("resultSceneName").stringValue = "MR2FLY_Result";

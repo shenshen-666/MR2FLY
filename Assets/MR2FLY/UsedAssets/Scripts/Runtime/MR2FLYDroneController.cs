@@ -12,12 +12,12 @@ namespace MR2FLY
         private const RigidbodyConstraints GroundedConstraints = FlightConstraints | RigidbodyConstraints.FreezePositionX | RigidbodyConstraints.FreezePositionZ;
 
         [Header("飛行控制")]
-        [Tooltip("水平移動速度。WASD、手把左搖桿、Quest 左手拇指搖桿都會使用。")]
-        [SerializeField] private float horizontalSpeed = 4.5f;
-        [Tooltip("上升與下降速度。")]
-        [SerializeField] private float verticalSpeed = 2.5f;
-        [Tooltip("速度變化的平滑程度。數值越大越靈敏。")]
-        [SerializeField] private float acceleration = 8f;
+        [Tooltip("一般飛行的水平最高速度；目前為每小時 80 公里（每秒 22.22 公尺）。WASD、手把左搖桿、Quest 左手拇指搖桿都會使用。")]
+        [SerializeField] private float horizontalSpeed = 22.2222f;
+        [Tooltip("一般飛行的上升與下降速度；目前為每秒 10 公尺。降落仍使用獨立的降落速度。")]
+        [SerializeField] private float verticalSpeed = 10f;
+        [Tooltip("一般飛行速度每秒最多改變多少公尺；目前 50 m/s² 讓輕型 FPV 能快速加速與轉向，但仍避免單幀瞬間換向。")]
+        [SerializeField] private float acceleration = 50f;
         [Tooltip("降落時的下降速度。")]
         [SerializeField] private float landingSpeed = 1.2f;
         [Header("視線導向")]
@@ -28,8 +28,8 @@ namespace MR2FLY
         [Header("穩定與外觀")]
         [Tooltip("只用於視覺傾斜的模型根節點，不要指定真正的 Rigidbody 根物件。")]
         [SerializeField] private Transform bodyVisual;
-        [Tooltip("移動時模型最多視覺傾斜幾度，不會影響真正物理旋轉。")]
-        [SerializeField] private float maxTiltDegrees = 10f;
+        [Tooltip("移動時模型最多視覺傾斜幾度；目前為 18 度，只增加 FPV 靈活感，不影響 Rigidbody 或第一人稱攝影機。")]
+        [SerializeField] private float maxTiltDegrees = 18f;
         [Tooltip("重心垂直偏移。負值較穩。")]
         [SerializeField] private float centerOfMassYOffset = -0.15f;
 
@@ -164,7 +164,7 @@ namespace MR2FLY
                 flightDirection = Vector3.ProjectOnPlane(flightDirection, Vector3.up) * 0.2f;
             Vector3 targetVelocity = flightDirection * horizontalSpeed
                 + Vector3.up * vertical * (landing ? landingSpeed : verticalSpeed);
-            body.linearVelocity = Vector3.Lerp(body.linearVelocity, targetVelocity, acceleration * Time.fixedDeltaTime);
+            body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, targetVelocity, acceleration * Time.fixedDeltaTime);
             body.angularVelocity = Vector3.zero;
             UpdateBodyVisual(move, viewForward);
 
@@ -248,6 +248,16 @@ namespace MR2FLY
             strikeDirection = GetViewForward();
             throttle = 1f;
             return true;
+        }
+
+        public void EndStrike()
+        {
+            if (!strikeMode)
+                return;
+
+            strikeMode = false;
+            strikeAimOffset = Vector2.zero;
+            SyncMouseLookToCurrentView();
         }
 
         public void ResetForRound(Vector3 position, Quaternion rotation)
@@ -391,6 +401,17 @@ namespace MR2FLY
                 ? transform.forward
                 : Vector3.up;
             viewPivot.rotation = Quaternion.LookRotation(strikeDirection, up);
+        }
+
+        private void SyncMouseLookToCurrentView()
+        {
+            if (Application.platform == RuntimePlatform.Android || XRSettings.isDeviceActive || viewPivot == null)
+                return;
+
+            Vector3 angles = (Quaternion.Inverse(viewPivotStartRotation) * viewPivot.localRotation).eulerAngles;
+            mousePitch = Mathf.Clamp(Mathf.DeltaAngle(0f, angles.x), -maximumLookPitch, maximumLookPitch);
+            mouseYaw = Mathf.DeltaAngle(0f, angles.y);
+            viewPivot.localRotation = viewPivotStartRotation * Quaternion.Euler(mousePitch, mouseYaw, 0f);
         }
 
         private Vector3 GetViewForward()

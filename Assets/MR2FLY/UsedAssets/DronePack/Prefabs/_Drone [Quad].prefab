@@ -887,14 +887,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 02e92bab8510d41429eb579c49d698ac, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  horizontalSpeed: 8
-  verticalSpeed: 4
+  horizontalSpeed: 22.2222
+  verticalSpeed: 10
   acceleration: 50
   landingSpeed: 5
   mouseSensitivity: 0.08
   maximumLookPitch: 75
   bodyVisual: {fileID: 4372689389684102185}
-  maxTiltDegrees: 10
+  maxTiltDegrees: 18
   centerOfMassYOffset: -0.15
   rotors:
   - {fileID: 5090309890513675095}
