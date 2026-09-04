@@ -9,6 +9,7 @@ namespace MR2FLY.Editor
     internal static class MR2FLYMissionSceneSetup
     {
         private const string ScenePath = "Assets/MR2FLY/Scenes/QuestDev.unity";
+        private const string IntegratedScenePath = "Assets/MR2FLY/Scenes/CesiumPreview.unity";
         private const string ResultScenePath = "Assets/MR2FLY/Scenes/MR2FLY_Result.unity";
         private const string ExplosionPrefabPath = "Assets/JMO Assets/WarFX/_Effects (Mobile)/Explosions/WFXMR_Nuke.prefab";
         private const string ExplosionClipPath = "Assets/MR2FLY/Gameplay/Audio/Explosion_Nuke.mp3";
@@ -67,7 +68,7 @@ namespace MR2FLY.Editor
             EditorSceneManager.SaveScene(resultScene, ResultScenePath);
             EditorBuildSettings.scenes = new[]
             {
-                new EditorBuildSettingsScene(ScenePath, true),
+                new EditorBuildSettingsScene(IntegratedScenePath, true),
                 new EditorBuildSettingsScene(ResultScenePath, true)
             };
 

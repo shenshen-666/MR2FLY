@@ -3,10 +3,10 @@
 ## 目前檢查點
 
 - 檢查點：`Gameplay Vertical Slice — IN PROGRESS`
-- 日期：2026-08-27（Asia/Taipei）
+- 日期：2026-09-04（Asia/Taipei）
 - 使用者確認：無人機基本功能已大致完成，下一階段開始製作單關玩法循環。
 - 用途：這是上下文壓縮後的專案現況來源。後續開始工作前先讀本檔，再讀相關專門文件。
-- 版本限制：目前 `D:\UNITY\MR2FLY` 不是 Git Repository；本檢查點保存狀態、證據與決策，但不是可回滾的程式碼 Commit。
+- 版本狀態：`D:\UNITY\MR2FLY` 已是 Git Repository；本檢查點保存目前執行結果與決策，但本次沒有建立 Commit。
 
 ## 產品目標
 
@@ -25,7 +25,7 @@
 
 - 主要執行腳本為 `Assets/MR2FLY/UsedAssets/Scripts/Runtime/MR2FLYDroneController.cs`。
 - Rigidbody 現在鎖定全部物理旋轉；滑鼠／頭部只改變速度方向，機身 `Root` 另外做視覺朝向與傾斜，避免攝影機跟著翻覆或累加旋轉。
-- 模型 `Root` 可做最多 10° 的視覺傾斜，但不影響 Rigidbody 與第一人稱攝影機。
+- 模型 `Root` 可做最多 18° 的視覺傾斜，但不影響 Rigidbody 與第一人稱攝影機。
 - 地面狀態使用 Kinematic；起飛才解除 Kinematic，降落接觸朝上的地面後停止並重新鎖定。
 - 所有可在 Inspector 調整的控制器欄位均使用中文 Tooltip。
 
@@ -43,24 +43,24 @@
 
 ### 目前場景的有效飛行參數
 
-實際值依序由「場景覆寫 > Prefab 序列化值 > C# 欄位初始值」決定。`QuestDev` 目前的有效值如下：
+實際值依序由「場景覆寫 > Prefab 序列化值 > C# 欄位初始值」決定。目前整合與遊玩場景是 `CesiumPreview`，有效值如下：
 
 | 參數 | 有效值 | 來源 |
 | --- | ---: | --- |
-| 一般水平速度 | 16.6667 m/s（60 km/h） | Drone Prefab |
-| 攻擊俯衝速度 | 27.7778 m/s（100 km/h） | `QuestDev`／`CesiumPreview` Mission 場景值 |
-| 垂直速度 | 4 m/s | Drone Prefab |
+| 一般水平速度 | 22.2222 m/s（80 km/h） | Drone Prefab |
+| 攻擊俯衝速度 | 38.8889 m/s（140 km/h） | `CesiumPreview` Mission 場景值 |
+| 垂直速度 | 10 m/s | Drone Prefab |
 | 滑鼠視線靈敏度 | 0.08 | Drone Prefab |
 | 最大抬頭／低頭 | 75° | Drone Prefab |
 | 加速度 | 50 | Drone Prefab |
 | 降落速度 | 5 m/s | Drone Prefab |
-| 最大視覺傾斜 | 10° | Drone Prefab |
+| 最大視覺傾斜 | 18° | Drone Prefab |
 | 槳葉最高轉速 | 2500°/s | Drone Prefab |
 | 槳葉減速 | 1300°/s | Drone Prefab |
 | 飛行聲最大音量 | 0.7 | Drone Prefab |
 | 碰撞音效門檻 | 0.5 | Drone Prefab |
 
-目前 Drone 場景位置為 `(3.950119, 1.25, -3.564148)`。60／100 km/h 是使用者於 2026-08-27 指定的新速度基線；因為仍屬高速第一人稱飛行，Quest 與 PC 都必須重新進行暈眩測試。
+`CesiumPreview` 由全球選區流程在玩家確認區域與敵人位置後才開始回合，因此執行時 Drone 位置不是固定座標。80／140 km/h 是 2026-09-04 的軍用 FPV 模擬手感基線；因為屬高速第一人稱飛行，Quest 與 PC 都必須重新進行暈眩測試。
 
 ### 槳葉與音效
 
@@ -113,7 +113,7 @@
 | Unity Inspector／Play Mode 視覺驗證 | 確認 MeshCollider、腳架接地、Rig 階層與執行穩定性 | 完整腳架 Collider 可見；先前測試時物理位置保持穩定。 |
 | `rg` 與 PowerShell 唯讀掃描 | 搜尋腳本、Prefab YAML、Scene 覆寫、Package Cache 與材質 GUID | 確認有效參數、URP Shader、Camera Rig、Layer 與資產範圍。 |
 | `apply_patch` | 對腳本、Prefab、Scene、ProjectSettings 與文件做精準修改 | 所有功能修改均限制在 MR2FLY 使用資產與必要專案設定。 |
-| `dotnet build Assembly-CSharp-Editor.csproj --no-restore` | 驗證 C# 編譯 | 最近驗證為 0 errors；存在 2 個既有 MSB3277 組件版本衝突警告。 |
+| `dotnet build Assembly-CSharp-Editor.csproj --no-restore` | 驗證 C# 編譯 | 2026-09-04 驗證為 0 errors、7 warnings；包含 2 組既有 MSB3277 組件版本衝突與 5 個 Survivalist Editor API 過時警告。 |
 | Unity 官方／Meta 官方網路文件查詢 | 核對暈眩、FOV、幀率與 Frame Time 基準 | Quest 目標 90 FPS／11.1 ms；Meta VRC 最低 72 FPS；相機與頭部不同步會增加不適。 |
 
 沒有保存冗長原始終端輸出；本表保存可重現的命令、用途與結論。敏感資料與無關系統資訊不進入檢查點。
@@ -121,11 +121,11 @@
 ## 已知限制與回歸監看
 
 - 尚未完成 Quest 3 與 PC 各 20 分鐘的雙平台舒適性驗收。
-- 場景有效飛行參數高於程式初始值，可能是目前暈眩的重要來源。
+- 80／140 km/h 高速第一人稱飛行本身可能增加暈眩；目前場景、Prefab 與程式初始值已同步，但仍不能取代雙平台舒適性實測。
 - Position Tracking 暫時關閉可能讓頭部平移與畫面不一致；需要正確校準方案，不應永久擱置。
 - 先前曾觀察 Meta Haptics 套件的 `HapticClipPlayer` 釋放／NullReference 訊息；本檢查點沒有最新 Quest 裝置日誌可確認是否完全消失，後續測試需監看。
 - `dotnet build` 的兩個 MSB3277 警告來自 Unity／Meta Editor 組件版本參考；目前不阻止編譯，但需在套件升級後重新確認。
-- 專案目前沒有 Git，因此無法由本檢查點直接回滾檔案。
+- 本次沒有建立 Git Commit；需要回滾時必須先辨識並保留同一工作區內其他人的修改。
 
 ## 單關玩法垂直切片進度（2026-07-14）
 
@@ -535,3 +535,73 @@ DIAGNOSED — 南部選區座標已正確傳入 Cesium，沒有對應的圖磚�
 ### 使用者已確認的下一步
 
 - 尚未確認切換策略；本輪不加入新資料源、不變更場景，也不修改無人機功能。等待使用者選擇是否實作「Google 寫實優先，缺少時使用 OSM 全球簡化建築」或手動雙模式。
+
+## CesiumPreview 軍用 FPV 靈活度調校檢查點（2026-09-04）
+
+### 本次目標與成功標準
+
+- 以目前實際整合場景 `CesiumPreview` 為準，不再把 `QuestDev` 當成本輪遊玩場景。
+- 確認無人機、任務、全球選區流程、FPSView、四個槳葉與 PC／Quest 輸入路徑仍存在。
+- 一般飛行調整為 80 km/h，攻擊飛行調整為 140 km/h，並保留輕型 FPV 的快速加速與轉向。
+- 驗證 `Left Shift` 按住進入攻擊、放開退出；Quest 對應仍為右手食指扳機，不能平滑或強迫旋轉頭部 Camera。
+- Unity 執行驗證與 C# 編譯都必須 0 errors，所有本輪新增 Inspector 說明均為中文 Tooltip。
+
+### 實作與場景結果
+
+- `_Drone [Quad]` Prefab 與 `MR2FLYDroneController` 的一般速度已同步為 `22.2222 m/s（80 km/h）`、垂直速度 `10 m/s`、一般加速度 `50 m/s²`、模型最大視覺傾斜 `18°`。
+- `CesiumPreview`、`MR2FLYMissionController` 與場景重建工具的攻擊參數已同步為：速度 `38.8889 m/s（140 km/h）`、加速度 `35 m/s²`、方向反應 `2.4`、最大導引角 `45°`、PC 準心靈敏度 `0.01`、回正速度 `1.8`。
+- 一般飛行速度更新由比例式 `Lerp` 改為有明確物理單位的 `Vector3.MoveTowards`；`acceleration = 50` 現在表示每秒最多改變 50 m/s，快速反應同時避免單幀瞬間反向。
+- `CesiumPreview` 的 `MR2FLY Global Scenario` 直接參考 Drone 與 Mission；Mission 的 `beginRoundOnStart` 維持關閉，玩家完成全球選區與敵人放置後才由流程控制器開始回合。
+- FPSView 下的 `OVRCameraRig/TrackingSpace/CenterEyeAnchor`、四個槳葉參考、PC `WASD/Space/Ctrl`、Shift 與 Quest 搖桿／按鍵讀取路徑均保留；沒有變更 Quest 頭部追蹤的 1:1 規則。
+
+### 速度基準與最終決策原因
+
+- [DJI FPV 官方規格](https://www.dji.com/support/product/dji-fpv)列出手動模式最高水平速度 39 m/s（約 140.4 km/h）與 0–100 km/h 約 2 秒，證明 140 km/h 可作為高性能 FPV 的攻擊上限參考。
+- [烏克蘭國防部官方測試](https://mod.gov.ua/news/stijki-do-vorozhogo-reb-ukrayinski-droni-na-optovolokni-hizhak-reboff)記錄光纖 FPV 測試速度最高 143 km/h，支持 140 km/h 作為軍用突擊速度量級。
+- 一般飛行沒有直接設為 140–160 km/h，因為本遊戲需要在建築與光圈間精確操作，而且 Quest／PC 都有暈眩硬性限制；採用 80 km/h 讓巡航明顯靈活，140 km/h 只在玩家持續按住攻擊鍵時啟用。
+- 這是可玩的軍用 FPV 模擬基線，不宣稱重現特定真實機型的電機、重量、風阻、電池壓降或飛控 PID。
+
+### 工具調用與驗證結果
+
+| 工具／方式 | 結果 |
+| --- | --- |
+| `rg`、PowerShell 唯讀掃描 | 確認 Editor 當時開啟場景為 `CesiumPreview`、Build Settings 索引 0 也是 `CesiumPreview`；核對 Global Scenario、Drone、Mission、FPSView、槳葉、序列化參數與中文 Tooltip。 |
+| 官方網路資料查詢 | 使用 DJI 與烏克蘭國防部的一手規格／測試資料決定 80／140 km/h 分層，不採用來源或條件不明的單一極速數字。 |
+| `apply_patch` | 精準同步 Runtime、Prefab、`CesiumPreview`、場景重建工具與中文文件；沒有修改 `QuestDev` 的場景覆寫。 |
+| Unity 6000.0.60f1 Batch 驗證 | PASS：`CesiumPreview` 一般速度 80.0 km/h、垂直 10.0 m/s、攻擊速度 140.0 km/h、0.3 秒轉向 42.4°、Shift 按住／放開、四槳葉與 FPSView 均通過。暫時測試腳本與 `.meta` 已自動刪除。 |
+| `dotnet build Assembly-CSharp-Editor.csproj --no-restore -v:q` | PASS：0 errors、7 warnings；只有既有 2 組 Unity／Meta 組件版本衝突與 5 個 Survivalist Editor API 過時警告。 |
+
+### 已知限制與使用者已確認的下一步
+
+- 尚未在 Quest 3 實機驗證 140 km/h 下的扳機放開、頭部導引、90 FPS、網路圖磚負載與暈眩程度；批次測試 PASS 不等於實機舒適性 PASS。
+- 驗證日誌仍看見既有 Cesium 大三角形物理網格警告，且一次 Google/Cesium 3D Tiles 請求遇到 HTTP 429 限流；這些可能影響圖磚碰撞與載入穩定性，但本輪沒有擴張範圍去改地圖架構。
+- 既有 Meta Haptics 日誌仍可能出現取樣率為 0 的訊息；本輪飛行控制沒有呼叫或修改 Haptics。
+- 此處記錄的 `MR2FLY_Result` 缺失已於同日後續的「結算場景重建檢查點」解決；保留本句作為問題發現歷史，不再是目前阻塞。
+- 使用者尚未確認新的後續功能。本檢查點完成後只等待使用者在 `CesiumPreview` 實際操作並回報 80／140 km/h 的手感與舒適性，不自行開始下一項改動。
+
+## 爆炸後結算場景重建檢查點（2026-09-04）
+
+### 本次目標與結果
+
+- 使用者確認要重建爆炸後的獨立全黑結算畫面，結算內容維持先前設計，不新增或刪減計分項目。
+- 已重建 `Assets/MR2FLY/Scenes/MR2FLY_Result.unity` 與 `.meta`；場景 170 行內容逐行等同 Git 歷史版本，並保留原 GUID `2f1b19f4b2bb4b749b23396e85693a53`。
+- Scene List 維持第一項 `CesiumPreview`、第二項 `MR2FLY_Result`，兩項都啟用；`MR2FLYResultScreen` 按 `R`／Quest 右手食指扳機時載入索引 0，因此會重新開始目前的 `CesiumPreview` 流程。
+- 結算內容維持：完成時間、依序通過光圈數與路線得分、是否擊殺與 50 分、被發現次數與扣分、最終總分，以及重新開始提示。
+- `CesiumPreview` 的爆炸後流程仍先保留特效 1.1 秒，再用 0.65 秒淡入全黑並載入 `MR2FLY_Result`。
+- 修正 `MR2FLYMissionSceneSetup.RebuildResultScene()`：未來使用選單重建時，Scene List 第一項會保持 `CesiumPreview`，不再退回舊 `QuestDev`。
+- 本次沒有新增可在 Inspector 編輯的欄位，因此沒有新增 Tooltip；既有欄位的中文 Tooltip 不變。
+
+### 工具調用、驗證與決策
+
+| 工具／方式 | 結果／決策原因 |
+| --- | --- |
+| `git log`、`git rev-list --objects`、`git show` | 找回原結算 Scene、原 `.meta` 與 GUID；優先精確復原而不是重新設計，符合「與之前一樣」。 |
+| `rg`、PowerShell 唯讀檢查 | 確認 `MR2FLYRoundResult.Set` 的七項資料、淡黑 Coroutine、`SceneManager.LoadScene`、重新開始輸入與 Build Settings 引用均仍存在。 |
+| `apply_patch` | 只重建 Scene／`.meta` 並修正重建工具的整合場景常數；沒有修改計分、爆炸、HUD、無人機或 Quest 頭部追蹤 Runtime 邏輯。 |
+| Unity 6000.0.60f1 一次性 Batch 驗證 | PASS：`CesiumPreview -> MR2FLY_Result`、原 GUID、全黑 Camera／Canvas、7/7 中文結算文字、100 分測試資料，以及 `1.10 + 0.65` 秒淡黑設定全部通過；暫時測試腳本與 `.meta` 已自動刪除。 |
+| `dotnet build Assembly-CSharp-Editor.csproj --no-restore -v:q` | PASS：0 errors、7 warnings；只有既有 2 組 Unity／Meta 組件版本衝突與 5 個 Survivalist Editor API 過時警告。 |
+
+### 目前限制與使用者已確認的下一步
+
+- 自動驗證已實際建立結算 UI 並核對資料，但本輪沒有重新在 Quest 3 實機撞擊敵人，也沒有量測結算畫面的 VR 舒適性；不把 Batch PASS 當成實機 PASS。
+- 使用者沒有確認新的功能計畫。下一步只等待在 `CesiumPreview` 手動完成一次「攻擊碰撞 → 爆炸 → 淡黑 → 結算 → R／Quest 扳機重新開始」並回報畫面結果。
