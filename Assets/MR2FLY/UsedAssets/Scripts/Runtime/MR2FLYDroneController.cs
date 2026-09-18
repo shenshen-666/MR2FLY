@@ -20,6 +20,11 @@ namespace MR2FLY
         [SerializeField] private float acceleration = 50f;
         [Tooltip("降落時的下降速度。")]
         [SerializeField] private float landingSpeed = 1.2f;
+        [Header("自動起飛")]
+        [Tooltip("按下 T、Quest 左手主要按鍵或一般手把南側按鍵後，無人機相對於停放位置自動升起的高度，單位為公尺。")]
+        [Min(0.1f)] [SerializeField] private float takeoffHeight = 1.5f;
+        [Tooltip("自動起飛階段的垂直速度，單位為每秒公尺；抵達設定高度後才開放一般飛行控制。")]
+        [Min(0.1f)] [SerializeField] private float takeoffSpeed = 2f;
         [Header("視線導向")]
         [Tooltip("電腦版滑鼠控制視線的靈敏度。Quest 3 使用頭部方向，不使用此數值。")]
         [SerializeField] private float mouseSensitivity = 0.08f;
@@ -56,6 +61,8 @@ namespace MR2FLY
         private Rigidbody body;
         private bool flying;
         private bool landing;
+        private bool takingOff;
+        private float takeoffTargetY;
         private float throttle;
         private float rotorSpeed;
         private float rotorAngle;
@@ -124,7 +131,10 @@ namespace MR2FLY
             if (takeoff && !lastTakeoff)
                 StartFlight();
             if (land && !lastLand)
+            {
+                takingOff = false;
                 landing = flying;
+            }
             lastTakeoff = takeoff;
             lastLand = land;
 
@@ -136,6 +146,12 @@ namespace MR2FLY
             if (strikeMode)
             {
                 UpdateStrike();
+                return;
+            }
+
+            if (takingOff)
+            {
+                UpdateTakeoff();
                 return;
             }
 
@@ -201,11 +217,20 @@ namespace MR2FLY
 
         private void StartFlight()
         {
+            if (flying)
+            {
+                landing = false;
+                return;
+            }
+
             body.isKinematic = false;
             body.useGravity = false;
             body.constraints = FlightConstraints;
             flying = true;
             landing = false;
+            takeoffTargetY = body.position.y + Mathf.Max(0f, takeoffHeight);
+            takingOff = takeoffTargetY > body.position.y;
+            throttle = takingOff ? 0.75f : 0.35f;
             if (Application.platform != RuntimePlatform.Android)
             {
                 Cursor.lockState = CursorLockMode.Locked;
@@ -217,6 +242,7 @@ namespace MR2FLY
         {
             flying = false;
             landing = false;
+            takingOff = false;
             strikeMode = false;
             strikeAimOffset = Vector2.zero;
             throttle = 0f;
@@ -233,7 +259,7 @@ namespace MR2FLY
         public bool BeginStrike(float speed, float acceleration, float turnResponsiveness, float steeringLimitDegrees,
             float aimMouseSensitivity, float aimReturnSpeed)
         {
-            if (!flying)
+            if (!flying || takingOff)
                 return false;
 
             landing = false;
@@ -296,6 +322,29 @@ namespace MR2FLY
             UpdateBodyVisual(Vector2.up, strikeDirection);
             FollowStrikeCamera();
             throttle = 1f;
+        }
+
+        private void UpdateTakeoff()
+        {
+            float remainingHeight = takeoffTargetY - body.position.y;
+            if (remainingHeight <= 0.01f)
+            {
+                Vector3 position = body.position;
+                position.y = takeoffTargetY;
+                body.position = position;
+                body.linearVelocity = Vector3.zero;
+                takingOff = false;
+                throttle = 0.35f;
+                return;
+            }
+
+            float climbSpeed = Mathf.Min(Mathf.Max(0.1f, takeoffSpeed), remainingHeight / Time.fixedDeltaTime);
+            body.useGravity = false;
+            body.linearVelocity = Vector3.up * climbSpeed;
+            body.angularVelocity = Vector3.zero;
+            if (bodyVisual != null)
+                bodyVisual.localRotation = Quaternion.Slerp(bodyVisual.localRotation, Quaternion.identity, 10f * Time.fixedDeltaTime);
+            throttle = 0.75f;
         }
 
         private void UpdateRotorsAndAudio()

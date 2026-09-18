@@ -90,7 +90,7 @@ namespace MR2FLY
             result.text =
                 "任務結算\n\n" +
                 $"完成時間：{MR2FLYRoundResult.ElapsedSeconds:0.0} 秒\n" +
-                $"依序通過光圈：{MR2FLYRoundResult.CompletedCheckpoints} 個（+{MR2FLYRoundResult.RouteScore} 分）\n" +
+                $"通過光圈：{MR2FLYRoundResult.CompletedCheckpoints} 個（+{MR2FLYRoundResult.RouteScore} 分）\n" +
                 $"擊殺目標：{(MR2FLYRoundResult.EnemyKilled ? "是（+50 分）" : "否")}\n" +
                 $"被敵人發現：{MR2FLYRoundResult.Detections} 次（-{MR2FLYRoundResult.Penalty} 分）\n\n" +
                 $"最終得分：{MR2FLYRoundResult.TotalScore} 分\n\n" +

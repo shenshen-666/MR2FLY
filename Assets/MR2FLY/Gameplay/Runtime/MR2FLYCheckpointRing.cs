@@ -16,13 +16,14 @@ namespace MR2FLY
         private float innerRadius;
 
         public int Index { get; private set; }
+        public bool IsCompleted { get; private set; }
 
-        public void Configure(MR2FLYMissionController owner, int index, float diameter)
+        public void Configure(MR2FLYMissionController owner, int index, float radius)
         {
             mission = owner;
             Index = index;
-            float radius = Mathf.Max(1f, diameter * 0.5f);
-            float tubeRadius = Mathf.Clamp(diameter * 0.055f, 0.12f, 0.45f);
+            radius = Mathf.Max(1f, radius);
+            float tubeRadius = Mathf.Clamp(radius * 0.08f, 0.18f, 0.65f);
             innerRadius = radius - tubeRadius * 1.4f;
 
             GetComponent<MeshFilter>().sharedMesh = BuildTorus(radius, tubeRadius);
@@ -34,20 +35,27 @@ namespace MR2FLY
 
             trigger = GetComponent<BoxCollider>();
             trigger.isTrigger = true;
-            trigger.size = new Vector3(diameter, diameter, Mathf.Max(1.2f, tubeRadius * 5f));
-            SetState(index == 0, false);
+            trigger.size = new Vector3(radius * 2f, radius * 2f, Mathf.Max(1.2f, tubeRadius * 5f));
+            SetCompleted(false);
         }
 
-        public void SetState(bool expected, bool completed)
+        public bool TryComplete()
         {
+            if (IsCompleted)
+                return false;
+            SetCompleted(true);
+            return true;
+        }
+
+        public void SetCompleted(bool completed)
+        {
+            IsCompleted = completed;
             if (material == null)
                 return;
 
             Color color = completed
                 ? new Color(0.35f, 0.4f, 0.45f, 0.1f)
-                : expected
-                    ? new Color(0.2f, 1f, 0.35f, 0.82f)
-                    : new Color(0.1f, 0.65f, 1f, 0.32f);
+                : new Color(0.2f, 1f, 0.35f, 0.72f);
             material.color = color;
             if (material.HasProperty("_BaseColor"))
                 material.SetColor("_BaseColor", color);

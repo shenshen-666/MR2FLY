@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using UnityEngine.Serialization;
 using UnityEngine.XR;
 using XRCommonUsages = UnityEngine.XR.CommonUsages;
 
@@ -34,14 +35,19 @@ namespace MR2FLY
         [SerializeField] private float spawnClearance = 6f;
 
         [Header("航線光圈")]
-        [Tooltip("每個中空光圈的直徑，單位為公尺。光圈數量固定為十個。")]
-        [SerializeField] private float checkpointDiameter = 5f;
-        [Tooltip("光圈相對地面的最低高度，單位為公尺。")]
+        [FormerlySerializedAs("checkpointDiameter")]
+        [Tooltip("每個中空光圈的半徑，單位為公尺；目前半徑 10 公尺、直徑 20 公尺，光圈數量固定為十個。")]
+        [Min(1f)] [SerializeField] private float checkpointRadius = 10f;
+        [Tooltip("光圈中心相對地面的最低高度；若小於光圈半徑加 1 公尺，會自動提高以免光圈穿入地面。")]
         [SerializeField] private float minimumCheckpointHeight = 8f;
         [Tooltip("光圈相對地面的最高高度，單位為公尺。")]
         [SerializeField] private float maximumCheckpointHeight = 28f;
-        [Tooltip("光圈可偏離無人機至敵人直線的最大水平距離，數值越大路線變化越多。")]
+        [Tooltip("隱蔽航線搜尋時可偏離最短直線的最大水平距離；數值越大越容易繞到掩體或敵人背後，但路程可能更長。")]
         [SerializeField] private float routeSideOffset = 55f;
+        [Tooltip("通過尚未得分的光圈時播放的音效；留空時使用內建的短促得分提示音。")]
+        [SerializeField] private AudioClip checkpointScoreClip;
+        [Tooltip("光圈得分提示音的音量。")]
+        [Range(0f, 1f)] [SerializeField] private float checkpointScoreVolume = 0.65f;
 
         [Header("敵人行為")]
         [Tooltip("敵人一般巡邏速度，單位為每秒公尺。")]
@@ -104,8 +110,13 @@ namespace MR2FLY
         private int completedCheckpoints;
         private int detections;
         private bool initialized;
+        private bool roundPrepared;
+        private AudioSource checkpointAudio;
+        private AudioClip generatedCheckpointTone;
 
         public bool RoundIsActive { get; private set; }
+        public GameObject DefaultEnemyPrefab => enemyPrefab;
+        public IReadOnlyList<MR2FLYCheckpointRing> Checkpoints => checkpoints;
 
         private void Start()
         {
@@ -131,6 +142,8 @@ namespace MR2FLY
         {
             if (drone != null)
                 drone.StrikeImpact -= Explode;
+            if (generatedCheckpointTone != null)
+                Destroy(generatedCheckpointTone);
         }
 
         private void Update()
@@ -153,11 +166,11 @@ namespace MR2FLY
 
         public void TryPassCheckpoint(MR2FLYCheckpointRing checkpoint)
         {
-            if (!RoundIsActive || checkpoint == null || checkpoint.Index != completedCheckpoints)
+            if (!RoundIsActive || checkpoint == null || !checkpoint.TryComplete())
                 return;
 
             completedCheckpoints++;
-            UpdateCheckpointStates();
+            PlayCheckpointScoreSound();
         }
 
         public void RegisterDetection()
@@ -168,6 +181,21 @@ namespace MR2FLY
 
         public bool StartConfiguredRound(Vector3 dronePosition, Vector3 enemyPosition)
         {
+            Vector3 facing = Vector3.ProjectOnPlane(dronePosition - enemyPosition, Vector3.up);
+            return StartConfiguredRound(dronePosition, enemyPosition, enemyPrefab,
+                facing.sqrMagnitude > 0.01f ? Quaternion.LookRotation(facing, Vector3.up) : Quaternion.identity);
+        }
+
+        public bool StartConfiguredRound(Vector3 dronePosition, Vector3 enemyPosition,
+            GameObject selectedPrefab, Quaternion enemyRotation)
+        {
+            return PrepareConfiguredRound(dronePosition, enemyPosition, selectedPrefab, enemyRotation)
+                && ActivatePreparedRound();
+        }
+
+        public bool PrepareConfiguredRound(Vector3 dronePosition, Vector3 enemyPosition,
+            GameObject selectedPrefab, Quaternion enemyRotation)
+        {
             if (!InitializeMission())
                 return false;
 
@@ -175,8 +203,8 @@ namespace MR2FLY
             Quaternion droneRotation = lookDirection.sqrMagnitude > 0.01f
                 ? Quaternion.LookRotation(lookDirection, Vector3.up)
                 : Quaternion.identity;
-            StartRound(dronePosition, droneRotation, enemyPosition, lookDirection,
-                HorizontalDistance(dronePosition, enemyPosition));
+            PrepareRound(dronePosition, droneRotation, enemyPosition,
+                HorizontalDistance(dronePosition, enemyPosition), selectedPrefab, enemyRotation);
             return true;
         }
 
@@ -187,35 +215,55 @@ namespace MR2FLY
             Quaternion droneRotation = lookDirection.sqrMagnitude > 0.01f
                 ? Quaternion.LookRotation(lookDirection, Vector3.up)
                 : Quaternion.identity;
-            StartRound(dronePosition + Vector3.up * 1.25f, droneRotation, enemyPosition, lookDirection, actualDistance);
+            PrepareRound(dronePosition + Vector3.up * 1.25f, droneRotation, enemyPosition, actualDistance,
+                enemyPrefab, lookDirection.sqrMagnitude > 0.01f
+                    ? Quaternion.LookRotation(-lookDirection, Vector3.up) : Quaternion.identity);
+            ActivatePreparedRound();
         }
 
-        private void StartRound(Vector3 dronePosition, Quaternion droneRotation, Vector3 enemyPosition,
-            Vector3 lookDirection, float actualDistance)
+        private void PrepareRound(Vector3 dronePosition, Quaternion droneRotation, Vector3 enemyPosition,
+            float actualDistance, GameObject selectedPrefab, Quaternion enemyRotation)
         {
+            RoundIsActive = false;
+            roundPrepared = false;
             ClearGeneratedObjects();
             SetDroneVisible(true);
             drone.ResetForRound(dronePosition, droneRotation);
 
-            enemyObject = enemyPrefab != null
-                ? Instantiate(enemyPrefab, enemyPosition, Quaternion.LookRotation(-lookDirection, Vector3.up))
-                : CreatePlaceholderEnemy(enemyPosition, -lookDirection);
-            enemyObject.name = enemyPrefab != null ? "MR2FLY Enemy - Survivalist" : "MR2FLY Enemy - Placeholder";
+            enemyObject = selectedPrefab != null
+                ? Instantiate(selectedPrefab, enemyPosition, enemyRotation)
+                : CreatePlaceholderEnemy(enemyPosition, enemyRotation * Vector3.forward);
+            enemyObject.name = selectedPrefab != null ? $"MR2FLY Enemy - {selectedPrefab.name}" : "MR2FLY Enemy - Placeholder";
             enemy = enemyObject.GetComponent<MR2FLYEnemySoldier>() ?? enemyObject.AddComponent<MR2FLYEnemySoldier>();
             enemy.Configure(this, drone.transform, campusGround, enemyWalkSpeed, enemyRunSpeed, enemyPatrolRadius,
                 enemyVisionDistance, enemyVisionAngle, enemyFleeDistance, detectionCooldown);
 
-            GenerateRoute(drone.transform.position, enemyPosition);
+            GenerateRoute(drone.transform.position, enemyPosition, enemyObject.transform.forward);
             completedCheckpoints = 0;
             detections = 0;
-            roundStartTime = Time.time;
+            roundStartTime = 0f;
             roundEndTime = 0f;
-            RoundIsActive = true;
+            roundPrepared = true;
             hud?.ResetFade();
             if (hud != null)
+                hud.gameObject.SetActive(false);
+            ResetCheckpointStates();
+            Debug.Log($"[MR2FLY] Round prepared. Spawn distance: {actualDistance:0.0} m; checkpoints: {CheckpointCount}.");
+        }
+
+        public bool ActivatePreparedRound()
+        {
+            if (!roundPrepared || drone == null)
+                return false;
+            roundPrepared = false;
+            roundStartTime = Time.time;
+            RoundIsActive = true;
+            if (hud != null)
+            {
                 hud.gameObject.SetActive(true);
-            UpdateCheckpointStates();
-            Debug.Log($"[MR2FLY] Round started. Spawn distance: {actualDistance:0.0} m; checkpoints: {CheckpointCount}.");
+                hud.SetLive(0f, completedCheckpoints, CheckpointCount, CurrentScore());
+            }
+            return true;
         }
 
         private void Explode(Vector3 position)
@@ -246,6 +294,34 @@ namespace MR2FLY
             return completedCheckpoints * CheckpointScore - detections * DetectionPenalty;
         }
 
+        private void PlayCheckpointScoreSound()
+        {
+            if (checkpointAudio == null || checkpointScoreVolume <= 0f)
+                return;
+            if (checkpointScoreClip == null && generatedCheckpointTone == null)
+                generatedCheckpointTone = CreateCheckpointTone();
+            checkpointAudio.PlayOneShot(checkpointScoreClip != null ? checkpointScoreClip : generatedCheckpointTone,
+                checkpointScoreVolume);
+        }
+
+        private static AudioClip CreateCheckpointTone()
+        {
+            const int sampleRate = 22050;
+            const float duration = 0.18f;
+            int sampleCount = Mathf.CeilToInt(sampleRate * duration);
+            float[] samples = new float[sampleCount];
+            for (int index = 0; index < sampleCount; index++)
+            {
+                float time = (float)index / sampleRate;
+                float envelope = Mathf.Sin(Mathf.PI * index / sampleCount) * Mathf.Exp(-time * 7f);
+                samples[index] = (Mathf.Sin(2f * Mathf.PI * 880f * time)
+                    + Mathf.Sin(2f * Mathf.PI * 1320f * time) * 0.35f) * envelope * 0.32f;
+            }
+            AudioClip clip = AudioClip.Create("MR2FLY Checkpoint Score", sampleCount, 1, sampleRate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
         private void ResolveSceneReferences()
         {
             if (drone == null)
@@ -274,6 +350,12 @@ namespace MR2FLY
             droneRenderers = drone.GetComponentsInChildren<Renderer>(true);
             droneColliders = drone.GetComponentsInChildren<Collider>(true);
             drone.StrikeImpact += Explode;
+            checkpointAudio = GetComponent<AudioSource>();
+            if (checkpointAudio == null)
+                checkpointAudio = gameObject.AddComponent<AudioSource>();
+            checkpointAudio.playOnAwake = false;
+            checkpointAudio.loop = false;
+            checkpointAudio.spatialBlend = 0f;
             BuildHUD();
             if (hud != null)
                 hud.gameObject.SetActive(false);
@@ -393,37 +475,46 @@ namespace MR2FLY
             return false;
         }
 
-        private void GenerateRoute(Vector3 start, Vector3 end)
+        private void GenerateRoute(Vector3 start, Vector3 end, Vector3 enemyForward)
         {
-            Vector3 flatRoute = Vector3.ProjectOnPlane(end - start, Vector3.up);
-            Vector3 side = flatRoute.sqrMagnitude > 0.01f ? Vector3.Cross(Vector3.up, flatRoute.normalized) : Vector3.right;
-            List<Vector3> positions = new List<Vector3>(CheckpointCount);
-            Vector3 previous = start;
+            Vector3 routeForward = Vector3.ProjectOnPlane(end - start, Vector3.up).normalized;
+            if (routeForward.sqrMagnitude < 0.01f)
+                routeForward = Vector3.forward;
+            enemyForward = Vector3.ProjectOnPlane(enemyForward, Vector3.up).normalized;
+            if (enemyForward.sqrMagnitude < 0.01f)
+                enemyForward = -routeForward;
 
-            for (int index = 0; index < CheckpointCount; index++)
+            Vector3 enemySide = Vector3.Cross(Vector3.up, enemyForward).normalized;
+            float routeDistance = HorizontalDistance(start, end);
+            float rearDistance = Mathf.Min(Mathf.Max(25f, enemyVisionDistance * 0.75f), routeDistance * 0.3f);
+            float flankLimit = Mathf.Max(checkpointRadius + 5f, routeSideOffset);
+            List<Vector3> positions = null;
+            float bestScore = float.MaxValue;
+            int bestExposureSamples = int.MaxValue;
+
+            for (int attempt = 0; attempt < 16; attempt++)
             {
-                float t = (index + 1f) / (CheckpointCount + 1f);
-                Vector3 basePoint = Vector3.Lerp(start, end, t);
-                Vector3 chosen = basePoint + Vector3.up * maximumCheckpointHeight;
-                for (int attempt = 0; attempt < 24; attempt++)
-                {
-                    float sideOffset = Random.Range(-routeSideOffset, routeSideOffset) * Mathf.Sin(Mathf.PI * t);
-                    Vector3 horizontal = basePoint + side * sideOffset;
-                    float rayHeight = campusGround != null
-                        ? campusGround.bounds.max.y + 60f
-                        : Mathf.Max(start.y, end.y) + 400f;
-                    Vector3 rayOrigin = new Vector3(horizontal.x, rayHeight, horizontal.z);
-                    if (!TryRouteGroundHit(rayOrigin, out RaycastHit groundHit))
-                        continue;
-                    Vector3 candidate = groundHit.point + Vector3.up * Random.Range(minimumCheckpointHeight, maximumCheckpointHeight);
-                    if (IsAirClear(candidate, checkpointDiameter * 0.52f) && IsSegmentClear(previous, candidate))
-                    {
-                        chosen = candidate;
-                        break;
-                    }
-                }
-                positions.Add(chosen);
-                previous = chosen;
+                float sideSign = attempt % 2 == 0 ? 1f : -1f;
+                float flank = attempt < 2 ? 0f : Random.Range(flankLimit * 0.45f, flankLimit) * sideSign;
+                Vector3 rear = end - enemyForward * rearDistance;
+                Vector3 controlA = Vector3.Lerp(start, rear, 0.55f) + enemySide * flank;
+                Vector3 controlB = rear + enemySide * flank;
+                if (!TryBuildRoute(start, controlA, controlB, end, enemyForward,
+                        out List<Vector3> candidate, out float score, out int exposedSamples) || score >= bestScore)
+                    continue;
+                positions = candidate;
+                bestScore = score;
+                bestExposureSamples = exposedSamples;
+            }
+
+            if (positions == null)
+            {
+                positions = BuildFallbackRoute(start, end);
+                Debug.LogWarning("[MR2FLY] 找不到完整無碰撞的隱蔽航線，已改用最短直線的安全高度備援路線。", this);
+            }
+            else
+            {
+                Debug.Log($"[MR2FLY] 已從 16 條候選中選出隱蔽航線；長度成本 {bestScore:0.0}，敵人可見取樣 {bestExposureSamples}。", this);
             }
 
             for (int index = 0; index < positions.Count; index++)
@@ -436,9 +527,137 @@ namespace MR2FLY
                 ringObject.transform.SetParent(transform, false);
                 ringObject.transform.SetPositionAndRotation(positions[index], Quaternion.LookRotation(direction.normalized, Vector3.up));
                 MR2FLYCheckpointRing ring = ringObject.AddComponent<MR2FLYCheckpointRing>();
-                ring.Configure(this, index, checkpointDiameter);
+                ring.Configure(this, index, checkpointRadius);
                 checkpoints.Add(ring);
             }
+        }
+
+        private bool TryBuildRoute(Vector3 start, Vector3 controlA, Vector3 controlB, Vector3 end,
+            Vector3 enemyForward, out List<Vector3> positions, out float score, out int exposedSamples)
+        {
+            positions = new List<Vector3>(CheckpointCount);
+            score = 0f;
+            exposedSamples = 0;
+            Vector3 previous = start;
+            Vector3 routeSide = Vector3.Cross(Vector3.up, (end - start).normalized);
+            float rayHeight = campusGround != null
+                ? campusGround.bounds.max.y + 60f
+                : Mathf.Max(start.y, end.y) + 400f;
+
+            for (int index = 0; index < CheckpointCount; index++)
+            {
+                float t = (index + 1f) / (CheckpointCount + 1f);
+                Vector3 curvePoint = CubicBezier(start, controlA, controlB, end, t);
+                Vector3 chosen = default;
+                float chosenCost = float.MaxValue;
+                for (int sample = 0; sample < 12; sample++)
+                {
+                    float jitter = Random.Range(-routeSideOffset * 0.08f, routeSideOffset * 0.08f);
+                    Vector3 horizontal = curvePoint + routeSide * jitter;
+                    if (!TryRouteGroundHit(new Vector3(horizontal.x, rayHeight, horizontal.z), out RaycastHit groundHit))
+                        continue;
+                    float heightT = (sample % 4 + Random.Range(0.15f, 0.85f)) / 4f;
+                    float safeMinimumHeight = Mathf.Max(minimumCheckpointHeight, checkpointRadius + 1f);
+                    Vector3 candidate = groundHit.point + Vector3.up * Mathf.Lerp(
+                        safeMinimumHeight, Mathf.Max(safeMinimumHeight, maximumCheckpointHeight), heightT);
+                    if (!IsAirClear(candidate, checkpointRadius + 0.5f) || !IsSegmentClear(previous, candidate))
+                        continue;
+
+                    float exposureCost = RouteExposureCost(candidate, end, enemyForward);
+                    float candidateCost = Vector3.Distance(previous, candidate)
+                        + HorizontalDistance(candidate, curvePoint) * 0.15f + exposureCost;
+                    if (candidateCost >= chosenCost)
+                        continue;
+                    chosen = candidate;
+                    chosenCost = candidateCost;
+                }
+
+                if (chosenCost == float.MaxValue)
+                    return false;
+                float midpointExposure = RouteExposureCost(Vector3.Lerp(previous, chosen, 0.5f), end, enemyForward);
+                score += chosenCost + midpointExposure;
+                if (RouteExposureCost(chosen, end, enemyForward) > 0f) exposedSamples++;
+                if (midpointExposure > 0f) exposedSamples++;
+                positions.Add(chosen);
+                previous = chosen;
+            }
+
+            Vector3 target = end + Vector3.up * 1.2f;
+            if (!IsSegmentClear(previous, target))
+                return false;
+            score += Vector3.Distance(previous, target);
+            return true;
+        }
+
+        private List<Vector3> BuildFallbackRoute(Vector3 start, Vector3 end)
+        {
+            List<Vector3> positions = new List<Vector3>(CheckpointCount);
+            Vector3 previous = start;
+            Vector3 side = Vector3.Cross(Vector3.up, (end - start).normalized);
+            float rayHeight = campusGround != null
+                ? campusGround.bounds.max.y + 60f
+                : Mathf.Max(start.y, end.y) + 400f;
+            for (int index = 0; index < CheckpointCount; index++)
+            {
+                float t = (index + 1f) / (CheckpointCount + 1f);
+                Vector3 basePoint = Vector3.Lerp(start, end, t);
+                Vector3 chosen = basePoint + Vector3.up * maximumCheckpointHeight;
+                for (int attempt = 0; attempt < 32; attempt++)
+                {
+                    Vector3 horizontal = basePoint + side * Random.Range(-routeSideOffset, routeSideOffset)
+                        * Mathf.Sin(Mathf.PI * t);
+                    if (!TryRouteGroundHit(new Vector3(horizontal.x, rayHeight, horizontal.z), out RaycastHit groundHit))
+                        continue;
+                    float safeMinimumHeight = Mathf.Max(minimumCheckpointHeight, checkpointRadius + 1f);
+                    Vector3 candidate = groundHit.point + Vector3.up * Random.Range(
+                        safeMinimumHeight, Mathf.Max(safeMinimumHeight, maximumCheckpointHeight));
+                    if (IsAirClear(candidate, checkpointRadius + 0.5f) && IsSegmentClear(previous, candidate))
+                    {
+                        chosen = candidate;
+                        break;
+                    }
+                }
+                positions.Add(chosen);
+                previous = chosen;
+            }
+            return positions;
+        }
+
+        private float RouteExposureCost(Vector3 position, Vector3 enemyPosition, Vector3 enemyForward)
+        {
+            Vector3 enemyEye = enemyPosition + Vector3.up * 1.7f;
+            Vector3 toPosition = position - enemyEye;
+            float distance = Vector3.ProjectOnPlane(toPosition, Vector3.up).magnitude;
+            if (distance > enemyVisionDistance || distance < 0.01f ||
+                Vector3.Angle(enemyForward, Vector3.ProjectOnPlane(toPosition, Vector3.up)) > enemyVisionAngle * 0.5f ||
+                IsEnemyViewBlocked(enemyEye, position))
+                return 0f;
+            return Mathf.Lerp(500f, 150f, distance / Mathf.Max(1f, enemyVisionDistance));
+        }
+
+        private bool IsEnemyViewBlocked(Vector3 enemyEye, Vector3 position)
+        {
+            Vector3 direction = position - enemyEye;
+            float distance = direction.magnitude;
+            if (distance < 0.01f)
+                return false;
+            foreach (RaycastHit hit in Physics.RaycastAll(enemyEye, direction / distance, distance, ~0,
+                         QueryTriggerInteraction.Ignore))
+                if (hit.distance < distance - 0.4f && hit.collider != campusGround &&
+                    hit.collider.GetComponentInParent<MR2FLYEnemySoldier>() == null &&
+                    hit.collider.GetComponentInParent<MR2FLYDroneController>() == null &&
+                    hit.collider.GetComponentInParent<MR2FLYCheckpointRing>() == null)
+                    return true;
+            return false;
+        }
+
+        private static Vector3 CubicBezier(Vector3 start, Vector3 controlA, Vector3 controlB, Vector3 end, float t)
+        {
+            float inverse = 1f - t;
+            return inverse * inverse * inverse * start
+                + 3f * inverse * inverse * t * controlA
+                + 3f * inverse * t * t * controlB
+                + t * t * t * end;
         }
 
         private bool TryRouteGroundHit(Vector3 origin, out RaycastHit result)
@@ -465,7 +684,9 @@ namespace MR2FLY
         private bool IsAirClear(Vector3 position, float radius)
         {
             foreach (Collider overlap in Physics.OverlapSphere(position, radius, ~0, QueryTriggerInteraction.Ignore))
-                if (overlap != campusGround && overlap.GetComponentInParent<MR2FLYDroneController>() == null)
+                if (overlap != campusGround &&
+                    overlap.GetComponentInParent<MR2FLYDroneController>() == null &&
+                    overlap.GetComponentInParent<MR2FLYEnemySoldier>() == null)
                     return false;
             return true;
         }
@@ -479,15 +700,16 @@ namespace MR2FLY
             foreach (RaycastHit hit in Physics.SphereCastAll(from, 0.45f, direction / distance, distance, ~0, QueryTriggerInteraction.Ignore))
                 if (hit.collider != campusGround &&
                     hit.collider.GetComponentInParent<MR2FLYDroneController>() == null &&
+                    hit.collider.GetComponentInParent<MR2FLYEnemySoldier>() == null &&
                     hit.collider.GetComponentInParent<MR2FLYCheckpointRing>() == null)
                     return false;
             return true;
         }
 
-        private void UpdateCheckpointStates()
+        private void ResetCheckpointStates()
         {
             for (int index = 0; index < checkpoints.Count; index++)
-                checkpoints[index].SetState(index == completedCheckpoints, index < completedCheckpoints);
+                checkpoints[index].SetCompleted(false);
         }
 
         private void ClearGeneratedObjects()

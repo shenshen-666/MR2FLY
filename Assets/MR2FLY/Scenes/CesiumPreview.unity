@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 67768208}
   - component: {fileID: 67768207}
   - component: {fileID: 67768206}
+  - component: {fileID: 67768209}
   m_Layer: 0
   m_Name: MR2FLY Global Scenario
   m_TagString: Untagged
@@ -159,7 +160,13 @@ MonoBehaviour:
   maximumLoadWaitSeconds: 35
   overviewHeight: 260
   overviewDistance: 300
-  droneStartHeight: 12
+  droneStartHeight: 1.25
+  introApproachSeconds: 2.5
+  introEnemyHoldSeconds: 2
+  introReturnSeconds: 8
+  introDockSeconds: 1.25
+  introEnemyDistance: 6
+  introEnemyHeight: 3
 --- !u!114 &67768207
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -196,6 +203,26 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &67768209
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 67768205}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38d4a83a0ef6414d8c6ee5f063ae1d34, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  enemyTypes:
+  - {fileID: 11400000, guid: 86f3b0a43e584178bad96ac28a51f0bd, type: 2}
+  desktopMoveSpeed: 20
+  desktopFastMultiplier: 3
+  mouseSensitivity: 0.12
+  questMoveSpeed: 3
+  stickDeadzone: 0.2
+  rotationStep: 15
 --- !u!1 &80647865
 GameObject:
   m_ObjectHideFlags: 0
@@ -1021,6 +1048,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 11400000, guid: 126d619cf4daa52469682f85c1378b4a, type: 3}
       propertyPath: controllerDrivenHandPosesType
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 11400000, guid: 126d619cf4daa52469682f85c1378b4a, type: 3}
+      propertyPath: requestScenePermissionOnStartup
       value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
@@ -3910,6 +3941,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1562689436755206474, guid: 3bd6637ef6efedd4792f1be966bbab59, type: 3}
+      propertyPath: requestPassthroughCameraAccessPermissionOnStartup
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 4277102766993258619, guid: 3bd6637ef6efedd4792f1be966bbab59, type: 3}
       propertyPath: m_Name
       value: MR2FLY Drone
@@ -4644,30 +4679,30 @@ MonoBehaviour:
   minimumSpawnDistance: 500
   maximumSpawnDistance: 1000
   spawnClearance: 6
-  checkpointDiameter: 5
+  checkpointRadius: 10
   minimumCheckpointHeight: 8
   maximumCheckpointHeight: 28
-  routeSideOffset: 55
+  routeSideOffset: 45
   enemyWalkSpeed: 2
   enemyRunSpeed: 7
   enemyPatrolRadius: 30
   enemyVisionDistance: 90
   enemyVisionAngle: 100
-  enemyFleeDistance: 100
-  detectionCooldown: 4
+  enemyFleeDistance: 70
+  detectionCooldown: 5
   strikeSpeed: 38.8889
   strikeAcceleration: 35
   strikeTurnResponsiveness: 2.4
   strikeSteeringLimitDegrees: 45
   strikeAimMouseSensitivity: 0.01
-  strikeAimReturnSpeed: 1.8
-  strikeCrosshairRadiusPixels: 180
+  strikeAimReturnSpeed: 1.5
+  strikeCrosshairRadiusPixels: 150
   explosionRadius: 5
   explosionPrefab: {fileID: 100002, guid: 4bf22a1d8d9e7724b9af67921436851d, type: 3}
   explosionEffectScale: 1.5
   explosionEffectLifetime: 4.5
   explosionClip: {fileID: 8300000, guid: d2418298b06c0d24ebfa10a3cda12b01, type: 3}
-  explosionVolume: 1
+  explosionVolume: 0.7
   resultFadeDelay: 1.1
   resultFadeDuration: 0.65
   resultSceneName: MR2FLY_Result

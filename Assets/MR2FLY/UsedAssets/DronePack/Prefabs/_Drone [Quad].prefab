@@ -891,6 +891,8 @@ MonoBehaviour:
   verticalSpeed: 10
   acceleration: 50
   landingSpeed: 5
+  takeoffHeight: 1.5
+  takeoffSpeed: 2
   mouseSensitivity: 0.08
   maximumLookPitch: 75
   bodyVisual: {fileID: 4372689389684102185}

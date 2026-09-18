@@ -2,11 +2,81 @@
 
 ## 目前檢查點
 
-- 檢查點：`Gameplay Vertical Slice — IN PROGRESS`
-- 日期：2026-09-04（Asia/Taipei）
-- 使用者確認：無人機基本功能已大致完成，下一階段開始製作單關玩法循環。
+- 檢查點：`敵人配置後鏡頭引導 — 功能完成，65 項 Play Mode 斷言通過`
+- 日期：2026-09-09（Asia/Taipei）
+- 使用者確認：配置功能測試尚可；觀看改為按住中鍵，開始後移近敵人停留 3 秒，再沿路徑返回並進入無人機第一人稱，最後才開放遊玩。
 - 用途：這是上下文壓縮後的專案現況來源。後續開始工作前先讀本檔，再讀相關專門文件。
 - 版本狀態：`D:\UNITY\MR2FLY` 已是 Git Repository；本檢查點保存目前執行結果與決策，但本次沒有建立 Commit。
+
+## 本輪執行狀態（2026-09-09）
+
+- 中鍵觀看已同步到配置輸入、Tooltip 與遊戲說明文字。
+- 任務拆成準備與啟動：先生成正式敵人及 10 個光圈，引導期間敵人 AI、計分、攻擊與計時暫停，無人機留在出生點。
+- 相機移動 `FPSView` 的世界位置，不搬動無人機本體、不新增第二個 Camera Rig。PC 會平滑看向敵人，再接回原本第一人稱方向；Quest 只平移 Rig、保留世界朝向與即時頭部追蹤。
+- 預設移近 2.5 秒、敵人停留 3 秒、沿光圈倒序返回 8 秒、最後附身 1.25 秒；觀察距離 6 公尺、高度 3 公尺，6 個欄位均有中文 Tooltip。
+- 回程使用本局光圈位置建立平滑路徑，對已載入表面取樣提高鏡頭高度；進入機身前恢復第一人稱的 DroneBody 隱藏。
+- 程式已完成，Unity 編譯及完整 Play Mode 流程通過；包含移近敵人、至少 2.9 秒的三秒停留、返回機身外側、精確接回原本 FPSView 位置與方向，以及交接時無位置跳動。
+- 工具／決策：`rg`／PowerShell 檢查現況、`apply_patch` 精準修改、`dotnet build` 編譯；`computer-use` 檢視並刷新既有 Unity。使用者要求繼續時，程序清單與 Editor.log 已確認 Unity 正常關閉，才啟動單一隱藏批次程序；每次結束後才執行下一次，沒有同時開兩個 Unity。
+- `diagnose` 定位的是測試輸入問題：失焦時 `InputState.Change` 預設寫入 Editor 緩衝區，與遊戲讀取階段不同；修正為明確使用目前遊戲更新階段後，按鍵狀態正常。其次測試在建立 UI 同一回呼立即點擊，需先 `Canvas.ForceUpdateCanvases` 完成版面。修正測試後通過，沒有為此改動正式飛行輸入或 Input System 專案設定。
+- 已移除臨時 `MR2FLYIntroValidationBridge.cs` 與其 `.meta`；保留正式選單驗證器供後續重跑。清理後 Unity 重新編譯及正式場景驗證通過，程序以 return code 0 結束。
+- 使用者已確認下一步：完成本輪中鍵與鏡頭引導並驗證，已依此實作；待使用者試用回報。真實圖磚及 Quest 舒適性尚待驗收，沒有確認新的玩法或下一輪開發。
+
+### 本輪驗證證據與交接
+
+| 工具／證據 | 結果與界線 |
+| --- | --- |
+| Unity 6000.0.60f1、`MR2FLYEnemyPlacementValidation.Run` | `Logs/EnemyIntro-UnityBatch-3.log` 共 65 項斷言 PASS，含場景配置檢查；`Logs/EnemyPlacement-Introduction-Result.txt` 為 PASS。 |
+| 中鍵與配置回歸 | 中鍵按下／放開、右鍵不進入觀看、虛擬輸入確實送達、配置移動／停止、原放置／旋轉／刪除／種類流程及 UI 排版均通過。 |
+| 實際播放鏡頭流程 | 敵人／無人機於引導期間固定、偵測與光圈計分不累計、重按開始不重建、機身在外側可見、附身完成恢復第一人稱遮罩、控制權及時間從交接才啟動、重複啟動不重置計時，均通過。 |
+| `view_image` 渲染檢查 | 已檢視 `Logs/EnemyIntro-NearEnemy.png`、`EnemyIntro-BeforeDock.png`、`EnemyIntro-FirstPerson.png`；敵人位於畫面中央、接近時可見完整無人機、交接後機身隱藏且 HUD 為 0.0 秒。`EnemyPlacement-Preview.png` 已確認中鍵說明及配置面板無重疊。使用固定測試地面及第二種類方塊，驗證替代 Prefab，不是 Google 地形畫面。 |
+| 清理後編譯 | `Logs/EnemyIntro-FinalCompile.log`：0 個 C# 編譯錯誤、正式場景驗證 PASS，明確記錄 return code 0。 |
+| 清理與靜態檢查 | 6 個新增鏡頭欄位均有中文 Tooltip，場景預設值同步，`git diff --check` 通過。沒有修改 Drone Controller；批次測試產生的 OpenXR 暫時變更已自動恢復。 |
+| 限制 | Windows Play Mode／固定幾何通過；尚未驗證真實 Google 圖磚 LOD 變化、狹窄障礙物、Quest 雙眼畫面及舒適性。本輪沒有建置 APK、沒有建立 Commit。既有無頭戴裝置的 OpenXR 啟動訊息不代表已修復。 |
+
+- 調整入口：`CesiumPreview > MR2FLY Global Scenario > MR2FLY Global Scenario Flow Controller > 開始前鏡頭引導`。
+- 操作與擴充文件：`Docs/ENEMY_PLACEMENT_EDITOR.md`。測試選單：`MR2FLY > Map > Validate Enemy Placement Play Mode`。
+
+## 前次執行狀態（2026-09-08，右鍵配置及直接開始已由本輪取代）
+
+- 已完成唯讀盤點：目前整合場景是 `CesiumPreview`，原配置為固定概覽視角加紅色標記，單目標任務於確認後啟動；開始前 Git 工作樹乾淨。
+- 本輪範圍：配置視角自由移動、真實模型預覽、重新放置、水平旋轉、刪除、敵人種類資料資產，以及將 Prefab／位置／朝向傳入任務。
+- 單目標是依現有玩法採用的本輪假設，已向使用者提出單目標／多目標選項；尚未收到回答，不視為使用者確認多敵人或新計分。
+- 已完成程式及場景接線、Unity 編譯、Play Mode 行為驗證與配置畫面渲染檢查。Inspector 新增欄位均附中文 Tooltip。
+- 決策：用 `MR2FLYEnemyDefinition` 資產保存名稱與 Prefab，避免把種類寫死在流程內；目前沿用士兵 AI，沒有擴張到不同 AI、多人目標計分或配置存檔。
+- 工具紀錄：`rg`／PowerShell／`git status` 唯讀盤點、`apply_patch` 精準修改、PowerShell 替換已辨識的舊配置方法。本機 Unity 已核對為 `C:\Program Files\Unity\Hub\Editor\6000.0.60f1\Editor\Unity.exe`，當時沒有 Unity Editor 程序。
+- 使用者已確認下一步：本輪功能已實作並完成 Unity 驗證；等待使用者在 `CesiumPreview` 試用回報，其他玩法尚未確認。
+
+### 實作入口與決策
+
+- `Assets/MR2FLY/Geospatial/Runtime/MR2FLYEnemyPlacementEditor.cs`：PC WASD／Space／Ctrl、Shift 加速、按住右鍵觀看；Quest 左搖桿水平移動、右搖桿升降、即時頭部追蹤。移動已載入碰撞面前會停止，水平位置不超出選區。
+- 左鍵／Quest 右扳機放置或重新定位，Q/E／Quest 右搖桿左右旋轉，Tab／X 切換種類，Delete／B 刪除，Home／Y 返回概覽，Enter／A 開始任務。PC 同時提供按鈕。
+- `Assets/MR2FLY/Gameplay/Runtime/MR2FLYEnemyDefinition.cs` 與 `Gameplay/Prefabs/MR2FLY_SurvivalistDefinition.asset`：名稱＋Prefab 的種類資產。新增種類不必改流程程式；目前仍共用士兵 AI，並要求 Prefab 原點在腳底、+Z 為正前方。
+- `CesiumPreview > MR2FLY Global Scenario > MR2FLY Enemy Placement Editor`：場景已掛好配置元件與預設士兵種類；場景重建工具同步加入相同設定。
+- `MR2FLYGlobalScenarioFlowController` 保留地圖載入與任務切換，配置輸入與預覽交給新元件；開始成功才清理預覽並恢復 Drone，避免失敗時丟失擺放結果。
+- `MR2FLYMissionController.StartConfiguredRound` 新增 Prefab／旋轉參數，保留原兩參數入口及隨機出生流程；計分、攻擊、爆炸、10 個光圈與結算未改。
+- 配置預覽停用 Behaviour 與碰撞，不參與 AI 或射線；確認前重驗表面。最近射線命中牆壁就拒絕，不跳過牆去選後方地面。
+- Quest 配置初始根節點保持直立，不將 PC 的概覽俯視角套在頭部 Rig 上；配置時不寫入 XR 眼睛的追蹤姿態。
+- 完整操作與擴充說明：`Docs/ENEMY_PLACEMENT_EDITOR.md`。
+
+### 驗證與工具結果
+
+| 工具／檔案 | 結果 |
+| --- | --- |
+| Unity 6000.0.60f1 批次編譯與 `ValidateGlobalTrainingScene` | PASS；`Logs/EnemyPlacement-Compile.log` 明確回報既有場景驗證成功與 return code 0，無本輪 C# 編譯錯誤。 |
+| `MR2FLYEnemyPlacementValidation.Run` | 第二次 45 項斷言 PASS；`Logs/EnemyPlacement-PlayMode-2.log` 含 `ENEMY PLACEMENT PLAY MODE VALIDATION PASSED`。使用正式場景及固定地面／牆壁，沒有以網路圖磚時序決定成敗。 |
+| Play Mode 覆蓋 | 無敵人禁止開始、牆壁遮擋、越界、重新放置、旋轉、略過空種類、切換種類保留姿態、預覽停用、刪除、表面卸載仍保留配置、鍵盤移動／停止／邊界、返回概覽、非預設 Prefab 生成、位置與朝向一致、10 個光圈、清理預覽與 UI 輸入恢復。 |
+| UI 驗證與 `view_image` | 文字 preferredHeight 全數不超過文字區域；已檢視 `Logs/EnemyPlacement-Preview.png` 的 1920×1080 渲染，按鈕、說明及狀態無重疊。背景為測試平面，不是 Google 真實圖磚。 |
+| Tooltip／場景／Git 靜態檢查 | 新種類及配置元件的序列化欄位均有中文 Tooltip；Scene 212 個物件 ID、0 重複；`git diff --check` 通過；沒有修改無人機控制器。 |
+| 測試過程修正 | 首次 Play Mode 是測試程式建立多餘 EventSystem 造成斷言失敗，改為沿用 `EventSystem.current` 後通過；不是產品輸入故障。 |
+| 受限環境差異 | 最初 Unity 在沙箱內未正常啟動；停止本輪建立的程序後，經工具授權在一般使用者環境完成 Unity 驗證。額外 dotnet 檢查受本機 SDK 資料夾 ACL 阻擋，未當作 PASS；以已成功的 Unity 編譯為準。 |
+
+### 限制與待使用者實測
+
+- 尚未在 Quest 3 實機驗證新配置搖桿、X/Y/A/B、雙眼 UI、移動舒適性或效能；本輪沒有建置新 APK。
+- 自動測試使用固定碰撞幾何；仍需真實 Google 圖磚串流下的近看／穿梭與重放位置驗收。尚未載入的幾何沒有碰撞保護，平坦屋頂／樹冠無法由圖磚語意排除。
+- 無裝置環境的驗證日誌含既有 OpenXR runtime 啟動失敗及 Cesium ion 連線重載訊息；本輪功能斷言通過，不代表這些整合警告已修復。
+- 配置僅維持當次場景，不含磁碟存檔；新種類目前共用士兵 AI。多目標計分、不同 AI、存檔或新玩法均尚未確認。
+- 本輪沒有建立 Git Commit。
 
 ## 產品目標
 
@@ -605,3 +675,80 @@ DIAGNOSED — 南部選區座標已正確傳入 Cesium，沒有對應的圖磚�
 
 - 自動驗證已實際建立結算 UI 並核對資料，但本輪沒有重新在 Quest 3 實機撞擊敵人，也沒有量測結算畫面的 VR 舒適性；不把 Batch PASS 當成實機 PASS。
 - 使用者沒有確認新的功能計畫。下一步只等待在 `CesiumPreview` 手動完成一次「攻擊碰撞 → 爆炸 → 淡黑 → 結算 → R／Quest 扳機重新開始」並回報畫面結果。
+
+## T 鍵自動起飛與 Cesium 貼地出生檢查點（2026-09-09）
+
+### 本次目標與成功標準
+
+- `CesiumPreview` 任務開始後，無人機先停放於 3D 地面，不能因圖磚碰撞尚未載入而偶爾浮空。
+- 玩家按下 `T` 時，同步啟動槳葉／飛行音效並自動垂直升高 1.5 公尺；到位停穩後才開放一般飛行與突擊操作。
+- Quest 左手主要按鍵與一般手把南側按鍵沿用同一啟動路徑；`G` 在起飛途中仍可中止並進入既有降落流程。
+- 新增的 Inspector 數值必須有中文 Tooltip，且不修改既有飛行速度、頭部追蹤、任務計分或爆炸流程。
+
+### 根因與實作結果
+
+- 全球流程原本把 `droneStartHeight` 設為 12 公尺；地表射線失敗時還會退回敵人的 Y 座標。兩者混合了「腳架離根節點的停放偏移」與「玩家啟動後的起飛高度」，因此可能直接浮在地面上方或落在不可靠高度。
+- `ConfirmEnemyPlacement()` 現在必須先命中已載入且坡度可停放的 Google 3D 地表；未命中時留在配置階段並提示稍候重試，不再猜測出生高度。
+- 停放偏移改為 1.25 公尺，沿用此無人機既有根節點到腳架底部的距離；按鍵後的相對升高另由 `takeoffHeight = 1.5` 管理，兩個概念分離。
+- `MR2FLYDroneController` 加入單一自動起飛狀態：以 `takeoffSpeed = 2 m/s` 垂直升高，最後一個物理步精確落在目標 Y 並清除速度。起飛期間保持機身水平、槳葉與飛行聲運作，但拒絕突擊；抵達後回到原本控制流程。
+- `takeoffHeight` 與 `takeoffSpeed` 已同步寫入 `_Drone [Quad]` Prefab，兩項都有中文 Tooltip；`CesiumPreview` 的 `droneStartHeight` 場景值已同步為 1.25。
+
+### 工具調用與驗證結果
+
+| 工具／方式 | 結果 |
+| --- | --- |
+| `rg`、PowerShell、`git diff` | 確認 `T`／Quest／手把啟動輸入共用 `StartFlight()`，追出 12 公尺與射線失敗備援的浮空根因，並核對場景、Prefab 與 Runtime 序列化值。工作樹原有的敵人配置、鏡頭引導及 XR 設定修改均保留。 |
+| `apply_patch` | 只修改起飛狀態、停放高度檢查、Prefab 預設值與此檢查點；沒有重構旁支系統。 |
+| Unity 6000.0.60f1 可視化 Play Mode 驗證 | PASS：`TAKEOFF AND GROUND SPAWN VALIDATION PASSED`。確認設定為 1.5 公尺／2 m/s／1.25 公尺、實際升高 1.5 公尺並停穩、起飛前拒絕突擊、起飛後恢復突擊。臨時 Editor 驗證腳本與 `.meta` 已移除。 |
+| `Editor.log` 唯讀核對 | 找到上述 PASS 訊息。驗證器最初兩次只暴露測試環境問題：Domain Reload 後回呼需恢復、測試物件需模擬 Prefab 的 AudioSource，以及 Cesium 初始化期間應以遊戲時間而非牆鐘計時；修正驗證器後正式功能通過，這些臨時碼未留在專案。 |
+| `dotnet build Assembly-CSharp-Editor.csproj --no-restore -v:q` | PASS：0 errors、7 warnings；只有既有 2 組 Unity／Meta 組件版本衝突與 5 個 Survivalist Editor API 過時警告。 |
+
+### 最終決策原因、限制與下一步
+
+- 選擇「地表命中後停放 1.25 公尺，再由按鍵相對升高 1.5 公尺」，因為這能同時保證腳架貼地與每次起飛高度一致，不會讓場景絕對 Y 或敵人高度滲入飛行控制。
+- 地表未載入時阻止開始，比猜一個高度後讓無人機浮空或埋地更可靠；代價是網路圖磚尚未完成時，玩家需要稍候後再按一次開始。
+- Play Mode 驗證直接呼叫與 `T`／Quest／手把共用的啟動方法，尚未替代 Quest 3 實機按鍵與舒適性驗收。既有 Cesium 大三角形網格與圖磚請求警告不屬於本次修正。
+- 使用者尚未確認下一項功能；下一步只等待在 `CesiumPreview` 手動驗收「出生腳架貼地 → 按 T 槳葉啟動 → 自動升高 1.5 公尺 → 正常操控／按 G 降落」，不自行開始其他改動。
+
+## 隱蔽航線、10 公尺半徑與自由得分檢查點（2026-09-10）
+
+### 本次目標與成功標準
+
+- 目前整合場景維持 `CesiumPreview`，每回合仍產生固定 10 個光圈。
+- 航線需要朝敵人前進，同時盡量利用目前已載入且具有 Collider 的建築遮蔽，降低進入敵人初始視野的機會；較隱蔽的候選相近時優先較短路線。
+- 使用者所說的「半徑 10 公尺」按字面實作，因此每個光圈半徑為 10 公尺、直徑為 20 公尺。
+- 光圈取消順序限制；每個光圈第一次通過立即加 10 分，同一光圈不能重複計分，並播放得分音效。
+- 新增的 Inspector 可調欄位必須有中文 Tooltip，且不修改無人機飛行、攻擊、敵人計分或 Quest 頭部追蹤規則。
+
+### 實作結果與最終決策原因
+
+- 航線產生器會比較 16 條隨機三次貝茲候選路線，檢查光圈體積與相鄰飛行線段是否碰撞建築，並依總路程、偏離量、敵人初始視野角度與敵人到光圈間的遮蔽射線計分，選出當次候選中成本最低的路線。
+- 候選路線從前半段就開始側向繞行，末段優先接近敵人背面；這比接近敵人後才急轉更容易避開大型建築。若 16 條候選都無法形成完整無碰撞路線，才使用較高且接近直線的安全備援。
+- 光圈欄位由舊 `checkpointDiameter` 遷移為 `checkpointRadius`，保留 `FormerlySerializedAs` 以免舊場景資料遺失；`CesiumPreview` 已明確序列化為 10。光圈中心最低高度會自動提升至至少「半徑 + 1 公尺」，避免放大後切入地面。
+- 得分改由光圈本身保存一次性的完成狀態，不再比較光圈索引。完成後該圈變成低透明灰色並關閉 Trigger；結算文字同步由「依序通過光圈」改為「通過光圈」。
+- Mission 可選填自訂得分 `AudioClip` 與音量，兩者都有中文 Tooltip；未指定素材時即時建立 0.18 秒、22.05 kHz 的雙音短提示，透過 2D `AudioSource` 播放，確保 PC 與 Quest 不因玩家位置而聽不到。
+- 初始化 `AudioSource` 採 Unity 明確的 `== null` 檢查，而非 `??`；原因是 Unity 被銷毀物件的假 null 不遵循一般 C# 合併運算子的判定方式。
+
+### 工具調用與驗證結果
+
+| 工具／方式 | 結果 |
+| --- | --- |
+| `rg`、PowerShell、`git diff` | 核對任務控制器、光圈、結算文字與 `CesiumPreview` 序列化值；原有敵人配置、無人機、XR 與其他工作樹修改均保留。 |
+| `apply_patch` | 精準修改三個 Gameplay Runtime 腳本、`CesiumPreview` 的光圈半徑與本檢查點；臨時驗證程式在完成後已刪除。 |
+| Unity 6000.0.60f1 可視化 Play Mode | PASS：`STEALTH ROUTE AND CHECKPOINT VALIDATION PASSED`。固定測試以 36 x 30 x 36 公尺建築阻擋直線，從 16 條候選選出成本 519.2、敵人可見取樣 1 的繞行路線；10 個光圈均為 20 公尺直徑、未切入地面且未碰撞建築。 |
+| Play Mode 計分與音效測試 | PASS：先穿第 8 圈立即得分，再穿第 1 圈仍得分；重穿第 8 圈不重複得分。2D AudioSource 進入播放狀態，內建提示音長度為 0.18 秒。 |
+| Unity 重新匯入／編譯 | PASS：刪除臨時驗證腳本與 `.meta` 後重新編譯完成，Editor 回到正常的 `CesiumPreview`，沒有停在 Safe Mode 或編譯進度。 |
+| `dotnet build Assembly-CSharp-Editor.csproj --no-restore -v:q` | PASS：0 errors、19 warnings；只有既有 Unity／Meta 組件版本衝突、地圖 JSON 欄位未由 C# 直接指派及 Survivalist Editor API 過時警告。 |
+
+### 驗證過程中發現並修正的問題
+
+- 初版將敵人物件視為末段線段障礙，會讓所有朝敵人收束的候選失敗；線段檢查現在只忽略任務本身的無人機、敵人與光圈，仍保留建築碰撞。
+- 初版用一般 C# `??` 取得 AudioSource，在 Unity 假 null 情況會觸發 `MissingComponentException`；改成明確 `== null` 後通過 Play Mode。
+- 初版側向偏移開始得太晚，無法繞過測試建築；把第一控制點也套用完整側向偏移後，確定能在前半程提前繞行。
+
+### 已知限制與使用者已確認的下一步
+
+- 「最佳航線」表示本回合 16 條候選中依上述成本最低者，不是全地圖導航網格上的數學全域最短路徑；敵人開始移動或轉身後也不會動態重算光圈。
+- 遮蔽與碰撞判斷只依航線產生當下已載入且具 Collider 的 Cesium／場景幾何；遠方圖磚尚未載入時，無法預先把該幾何當成掩體。
+- 本輪已在 Unity Editor Play Mode 驗證流程與音效狀態，但尚未在 Quest 3 實機驗收音量、空間負載與舒適性；不把 Editor PASS 視為頭戴裝置實機 PASS。
+- 本輪只更新目前使用的 `CesiumPreview`，沒有修改舊 `QuestDev` 場景覆寫。下一步等待使用者在 `CesiumPreview` 實際飛行確認光圈大小、路線隱蔽程度與提示音手感；未經確認不擴增動態重規或其他玩法。

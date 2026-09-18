@@ -79,6 +79,13 @@ namespace MR2FLY.Geospatial.Editor
             GameObject flowRoot = new GameObject(FlowRootName);
             MR2FLYMapSelectionPanel mapPanel = flowRoot.AddComponent<MR2FLYMapSelectionPanel>();
             MR2FLYGlobalScenarioFlowController flow = flowRoot.AddComponent<MR2FLYGlobalScenarioFlowController>();
+            MR2FLYEnemyPlacementEditor placement = flowRoot.AddComponent<MR2FLYEnemyPlacementEditor>();
+            SerializedObject serializedPlacement = new SerializedObject(placement);
+            SerializedProperty types = serializedPlacement.FindProperty("enemyTypes");
+            types.arraySize = 1;
+            types.GetArrayElementAtIndex(0).objectReferenceValue = AssetDatabase.LoadAssetAtPath<MR2FLYEnemyDefinition>(
+                "Assets/MR2FLY/Gameplay/Prefabs/MR2FLY_SurvivalistDefinition.asset");
+            serializedPlacement.ApplyModifiedPropertiesWithoutUndo();
             SerializedObject serializedFlow = new SerializedObject(flow);
             serializedFlow.FindProperty("mapSelectionPanel").objectReferenceValue = mapPanel;
             serializedFlow.FindProperty("georeference").objectReferenceValue = georeference;
