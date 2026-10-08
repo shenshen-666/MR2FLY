@@ -2,13 +2,26 @@
 
 ## 目前檢查點
 
-- 檢查點：`敵人配置後鏡頭引導 — 功能完成，65 項 Play Mode 斷言通過`
-- 日期：2026-09-09（Asia/Taipei）
-- 使用者確認：配置功能測試尚可；觀看改為按住中鍵，開始後移近敵人停留 3 秒，再沿路徑返回並進入無人機第一人稱，最後才開放遊玩。
+- 檢查點：`光圈通過音效與敵人驚嘆號 — 已完成，15 項執行檢查通過`
+- 日期：2026-09-23（Asia/Taipei）
+- 使用者確認：新增經過光圈時的音效，並將敵人發現玩家時的驚嘆號放大一些。
 - 用途：這是上下文壓縮後的專案現況來源。後續開始工作前先讀本檔，再讀相關專門文件。
 - 版本狀態：`D:\UNITY\MR2FLY` 已是 Git Repository；本檢查點保存目前執行結果與決策，但本次沒有建立 Commit。
 
-## 本輪執行狀態（2026-09-09）
+## 本輪執行狀態（2026-09-23）
+
+- 唯讀盤點確認 Git 起始工作樹乾淨；現況已有每個光圈只完成一次、任意順序通過及 `PlayCheckpointScoreSound`。沿用既有判定，避免另加觸發器造成重複播放或改變計分。
+- 新增自行合成的 `Assets/MR2FLY/Gameplay/Audio/Checkpoint_Pass.wav`：0.48 秒、44.1 kHz、單聲道 16-bit PCM、雙音上行提示，波形最高振幅 0.8，首尾漸入／漸出。Unity 使用預載 PCM，首次經過無須臨時解壓縮音效。
+- `CesiumPreview` 與 `QuestDev` 的 Mission 均引用新音效，音量 0.65；沿用原 2D AudioSource，不因無人機離地圖原點很遠而變小聲。重新安裝任務的 Editor 工具同步設定新音效。
+- 新增 Mission 的 `Enemy Alert Scale`，預設 1.6，附中文 Tooltip；傳入敵人產生驚嘆號，提示中心由 2.35 公尺提高到 2.56 公尺。紅色、出現時機及持續時間沿用原本設定。
+- 工具紀錄：`rg`／PowerShell／`git` 盤點，`apply_patch` 精準修改，PowerShell `BinaryWriter` 合成 WAV，`computer-use` 檢視及刷新既有 Unity；確認原場景無未保存變更後載入本輪更新，不啟動第二個 Editor。
+- Unity 6000.0.60f1 已編譯，Play Mode 共 15 項檢查通過，見 `Logs/CheckpointFeedback-Probe.txt`。檢查正式場景引用與 PCM 非靜音資料、引導期間不播放、呼叫光圈原有 OnTriggerEnter 後 AudioSource 實際播放、同一光圈不重播／不重複計分、其他光圈仍可播放，以及敵人偵測後的驚嘆號。
+- `view_image` 已比較 `Logs/EnemyAlert-Original.png` 與 `Logs/EnemyAlert-Larger.png`，相同鏡頭下可見放大效果且不遮住頭部。圖中使用正式 Survivalist Prefab、停用圖磚，沒有把測試姿態保存到場景。
+- 臨時檢查腳本已移出 Assets，原始檢查內容保存在 `.scratch/checkpoint-feedback/MR2FLYFeedbackProbe.cs.txt`；Unity 回到原本的 `CesiumPreview` Edit Mode。清理後 Editor 組件於 12:29 重新編譯，Editor.log 無 C# 編譯錯誤，`git diff --check` 通過。硬體喇叭／耳機及 Quest 的聽感沒有由執行狀態推定為已驗證。
+- 可調整入口：Hierarchy 的 `MR2FLY Mission` → `Checkpoint Score Clip`、`Checkpoint Score Volume`、`Enemy Alert Scale`，欄位均有中文 Tooltip。
+- 使用者已確認的下一步僅限完成本輪音效與提示大小；沒有確認新增其他玩法。Quest 實際聽感尚待裝置驗收；本輪不建立 APK 或 Commit。
+
+## 前次執行狀態（2026-09-09）
 
 - 中鍵觀看已同步到配置輸入、Tooltip 與遊戲說明文字。
 - 任務拆成準備與啟動：先生成正式敵人及 10 個光圈，引導期間敵人 AI、計分、攻擊與計時暫停，無人機留在出生點。

@@ -64,6 +64,8 @@ namespace MR2FLY
         [SerializeField] private float enemyFleeDistance = 100f;
         [Tooltip("同一次持續目視不會重複扣分；失去視線後至少等待此秒數才能再次計為被發現。")]
         [SerializeField] private float detectionCooldown = 4f;
+        [Tooltip("敵人發現無人機時，頭頂驚嘆號相對原尺寸的倍率；1 為原尺寸，預設 1.6 倍。提示位置會隨尺寸略微提高，避免遮住頭部。")]
+        [Min(0.1f)] [SerializeField] private float enemyAlertScale = 1.6f;
 
         [Header("俯衝與爆炸")]
         [Tooltip("按住 Left Shift 或 Quest 右手食指扳機時的攻擊俯衝速度；目前為每小時 140 公里（每秒 38.89 公尺）。放開按鍵便回到一般飛行模式。")]
@@ -236,7 +238,7 @@ namespace MR2FLY
             enemyObject.name = selectedPrefab != null ? $"MR2FLY Enemy - {selectedPrefab.name}" : "MR2FLY Enemy - Placeholder";
             enemy = enemyObject.GetComponent<MR2FLYEnemySoldier>() ?? enemyObject.AddComponent<MR2FLYEnemySoldier>();
             enemy.Configure(this, drone.transform, campusGround, enemyWalkSpeed, enemyRunSpeed, enemyPatrolRadius,
-                enemyVisionDistance, enemyVisionAngle, enemyFleeDistance, detectionCooldown);
+                enemyVisionDistance, enemyVisionAngle, enemyFleeDistance, detectionCooldown, enemyAlertScale);
 
             GenerateRoute(drone.transform.position, enemyPosition, enemyObject.transform.forward);
             completedCheckpoints = 0;

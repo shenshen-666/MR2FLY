@@ -41,6 +41,13 @@
 
 PC 使用平滑觀看方向。Quest 只移動整個 Rig，不強迫眼睛或 Rig 自動旋轉、不改 FOV；頭部追蹤保持即時。回程速度與移動舒適性仍須實機確認。
 
+## 遊玩中的音效與驚嘆號（2026-09-23）
+
+- 首次通過尚未完成的光圈，播放 0.48 秒的雙音提示；同一光圈只播放及計分一次，仍可任意順序通過光圈。開場鏡頭引導期間不觸發。
+- 敵人發現無人機時，頭頂紅色驚嘆號預設為原本的 1.6 倍，並略微提高位置；出現時機及持續時間沿用原設定。
+- 在 Hierarchy 選取 `MR2FLY Mission`，可調整 `Checkpoint Score Clip`（音效）、`Checkpoint Score Volume`（預設 0.65）、`Enemy Alert Scale`（預設 1.6）。這些欄位均有中文 Tooltip；音效留空仍使用原本的內建備援音。
+- 正式音效資產：`Assets/MR2FLY/Gameplay/Audio/Checkpoint_Pass.wav`。`CesiumPreview` 與 `QuestDev` 均已接好。
+
 ## 在 Unity 擴充種類
 
 1. 準備啟用中的敵人 Prefab：根節點原點放在腳底、本地 +Z 為正前方、模型比例以公尺計。

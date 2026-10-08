@@ -4326,6 +4326,8 @@ MonoBehaviour:
   minimumCheckpointHeight: 8
   maximumCheckpointHeight: 28
   routeSideOffset: 55
+  checkpointScoreClip: {fileID: 8300000, guid: 84d9fa6090bc4db2932e040ceb8530e8, type: 3}
+  checkpointScoreVolume: 0.65
   enemyWalkSpeed: 2
   enemyRunSpeed: 7
   enemyPatrolRadius: 30
@@ -4333,6 +4335,7 @@ MonoBehaviour:
   enemyVisionAngle: 100
   enemyFleeDistance: 100
   detectionCooldown: 4
+  enemyAlertScale: 1.6
   strikeSpeed: 27.7778
   strikeAcceleration: 18
   strikeTurnResponsiveness: 1.2

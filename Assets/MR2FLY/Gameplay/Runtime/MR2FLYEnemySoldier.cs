@@ -44,7 +44,8 @@ namespace MR2FLY
             float sightDistance,
             float sightAngle,
             float escapeDistance,
-            float sightCooldown)
+            float sightCooldown,
+            float alertScale = 1.6f)
         {
             mission = owner;
             drone = droneTarget;
@@ -58,7 +59,7 @@ namespace MR2FLY
             detectionCooldown = sightCooldown;
             animator = GetComponentInChildren<Animator>();
             EnsureCollisionBody();
-            CreateAlertMark();
+            CreateAlertMark(alertScale);
             EnterIdle();
         }
 
@@ -264,11 +265,13 @@ namespace MR2FLY
             SetAnimationSpeed(0f);
         }
 
-        private void CreateAlertMark()
+        private void CreateAlertMark(float scale)
         {
+            scale = Mathf.Max(0.1f, scale);
             GameObject mark = new GameObject("Enemy Alert Mark");
             mark.transform.SetParent(transform, false);
-            mark.transform.localPosition = new Vector3(0f, 2.35f, 0f);
+            mark.transform.localPosition = new Vector3(0f, 2f + 0.35f * scale, 0f);
+            mark.transform.localScale = Vector3.one * scale;
             TextMesh text = mark.AddComponent<TextMesh>();
             text.text = "!";
             text.fontSize = 96;
