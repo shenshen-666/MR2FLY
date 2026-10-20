@@ -83772,13 +83772,13 @@ MonoBehaviour:
   regenerationDistance: 5
   drawInEditMode: 1
   bladeHeight: 0.86
-  bladeWidth: 0.052
-  bladeVariation: 0.34
+  bladeWidth: 0.058
+  bladeVariation: 0.603
   bottomColor: {r: 0.12, g: 0.28, b: 0.055, a: 1}
   topColor: {r: 0.38, g: 0.62, b: 0.16, a: 1}
   dryColor: {r: 0.48, g: 0.43, b: 0.16, a: 1}
   windDirection: {x: 0.82, y: 0.42}
-  windSpeed: 0.72
+  windSpeed: 0.84
   windStrength: 0.46
   interactionRadius: 4.2
   interactionHeight: 3.2
