@@ -765,3 +765,422 @@ DIAGNOSED — 南部選區座標已正確傳入 Cesium，沒有對應的圖磚�
 - 遮蔽與碰撞判斷只依航線產生當下已載入且具 Collider 的 Cesium／場景幾何；遠方圖磚尚未載入時，無法預先把該幾何當成掩體。
 - 本輪已在 Unity Editor Play Mode 驗證流程與音效狀態，但尚未在 Quest 3 實機驗收音量、空間負載與舒適性；不把 Editor PASS 視為頭戴裝置實機 PASS。
 - 本輪只更新目前使用的 `CesiumPreview`，沒有修改舊 `QuestDev` 場景覆寫。下一步等待使用者在 `CesiumPreview` 實際飛行確認光圈大小、路線隱蔽程度與提示音手感；未經確認不擴增動態重規或其他玩法。
+
+## QuestDev Terrain Sample 主場景轉向檢查點（2026-10-14）
+
+### 使用者已確認的範圍
+
+- 保留 `Assets/MR2FLY/Scenes/CesiumPreview.unity` 及其現實地圖生成設定，暫時不作為主要遊戲場景，也不刪除相關 Cesium／Google 3D 資產。
+- 後續先以 `Assets/MR2FLY/Scenes/QuestDev.unity` 為主要編輯場景；準備移除其中的南台科技大學場景，改用已匯入的 `Assets/TerrainDemoScene_HDRP/` Terrain Sample 編排環境。
+- Quest 3／Android 支援現階段暫停考量，但不刪除既有 XR 功能；未來只有在使用者再次提出時才恢復該平台工作。
+- 無人機、敵人、航線與任務玩法不在本次重做範圍內，除非場景替換所需的引用修復或材質相容處理。
+
+### 唯讀檢查、工具調用與目前結果
+
+| 工具／方式 | 結果 |
+| --- | --- |
+| `rg`、PowerShell、Git 唯讀檢查 | `CesiumPreview` 與 `QuestDev` 為獨立且受 Git 追蹤的 Scene；`QuestDev` 的校園集中在單一根物件 `MR2FLY Generated STUST Campus`，任務的 `campusGround` 目前指向其 `Campus Ground` Collider。 |
+| Scene／資產依賴檢查 | 安全替換方式是只移除上述校園根物件，並把 `campusGround` 改接新 TerrainCollider；校園共用 Mesh／Material 不刪除，以免影響 `CesiumPreview`。 |
+| Package／渲染管線檢查 | 專案目前是 URP 17.0.4，未安裝 HDRP；Terrain Sample 使用 HDRP Shader、Water、Compositor、Volume、Reflection、VFX／Shader Graph 等依賴，不能在目前 URP 下原樣正常呈現。 |
+| Terrain Sample 結構檢查 | 高精度環境由 16 塊約 1×1 公里 Terrain 組成，完整約 4×4 公里，並包含樹木、細節、樣本 Camera、Timeline、UI、EventSystem 與 HDRP 特效；整包資產約 4.17 GB。 |
+| 工作樹與雜湊基線 | HEAD 為 `a86413dd06244ed12df45a41abef2a8142b7a3d9`；`CesiumPreview` SHA-256 為 `0D6C817EAFA6703FDEFC7859AA37406D3B8C25F20EFBEB1C797CA42149E3D452`，`QuestDev` 為 `29614E15D996EDA43BD573C9945E7E1F775ACE4B40C802295A7AE152B73F00AF`。保留使用者既有的 Terrain Sample 匯入狀態，不回復或刪除。 |
+
+### 決策原因、界線與待確認項目
+
+- 使用者取消 Quest 3 限制後，完整 HDRP Sample 成為可行方案；但把整個專案從 URP 切到 HDRP 會影響所有既有 Drone／Enemy／UI／Cesium 材質與未來 Android 相容性，屬於不能默認的專案級決策。
+- 因此目前尚未修改 Scene、Package、Build Settings 或材質；先保存上述基線，確保後續變更可核對且 `CesiumPreview` Scene 檔可保持原樣。
+- 唯一待使用者確認的下一步：是否正式把主要平台改為 Windows PC、安裝 HDRP 17.0.4，並將完整 4×4 公里 Terrain Sample（排除其樣本 Camera／Timeline／UI／EventSystem，保留 MR2FLY 玩法物件）整合到 `QuestDev`。
+
+## QuestDev HDRP Terrain 實際套用完成檢查點（2026-10-14）
+
+### 使用者最終確認與成功標準
+
+- 主要平台改為 Windows PC；現階段不以 Quest 3／Android 為目標，但保留既有 XR 套件與功能，不做刪除。
+- 專案使用 HDRP 17.0.4，`QuestDev` 改為完整 4×4 公里 Unity HDRP Terrain Sample；`CesiumPreview` 與現實地圖生成設定保留，暫不使用。
+- Terrain Sample 保留 Terrain、岩石、樹木／細節、燈光、反射、Light Probes、Volumes、風、天空、Static Lighting Sky、SceneIDMap 與 Water；移除樣本 Camera、Virtual Cameras、Timeline、UI、EventSystem、HDRP Compositor、Bookmarks、Screenshot 與分隔根物件。
+- 移除 `QuestDev` 的 `MR2FLY Generated STUST Campus` 與舊 `Sun`；保留並重新接好 MR2FLY Drone、Mission、敵人、航線與結算流程，不能改寫無人機本身玩法。
+- 成功必須同時具備：來源 Scene 雜湊不變、QuestDev 內容驗證通過、16 塊啟用 Terrain／Collider、HDRP 材質與管線設定正確、Build Settings 改為 QuestDev → Result，且 Windows Development Player 實際建置成功。
+
+### 最終實作結果
+
+- `Packages/manifest.json` 已加入 HDRP 17.0.4 與 VFX Graph 17.0.4，保留 URP 17.0.4；專案預設與 PC 品質層使用 Terrain Sample 的 HDRP High Asset，Mobile 品質層使用 HDRP Low Asset。
+- `QuestDev` 已由完整 Terrain Sample 場景作底，加入所有原 QuestDev 玩法根物件；舊校園與舊 Sun 已移除。任務地面改接 `Terrain_1_2` 的 `TerrainCollider`，無人機放在該地形中央表面上方 1.25 公尺。
+- 場景內容驗證通過：16 塊啟用 Terrain、16 個啟用 TerrainCollider、SceneIDMap、HDRP Camera Data、玩法引用、圖層與 Missing Script 檢查都正確；未啟用的 16 塊 TerrainProxy 保留為 Sample 原設計，不誤計為可碰撞遊玩地形。
+- Survivalist 敵人已產生完整 HDRP Prefab `Assets/MR2FLY/Gameplay/Prefabs/MR2FLY_SurvivalistEnemy_HDRP.prefab`，所有材質槽都有對應 HDRP 材質。
+- Drone 四種來源材質已各自轉換為 HDRP 材質；Base、Normal／Scale、Metallic、AO、Smoothness、Emission 均保留，並產生兩張線性匯入的 HDRP MaskMap。任務爆炸 Prefab 引用清空，改由既有 Runtime 依當前管線建立 HDRP／URP 相容的 fallback 特效。
+- `MR2FLYCheckpointRing`、`MR2FLYMissionController` 與重建工具只新增必要的 HDRP 相容分支；飛行速度、起飛、攻擊、敵人、航線、計分與輸入規則沒有改動。既有可編輯欄位 Tooltip 保留中文，`campusGround` 說明已改成通用場景地面；本輪沒有新增 Inspector 數值欄位。
+- Build Settings 現為索引 0 `QuestDev`、索引 1 `MR2FLY_Result`，兩者均啟用；QuestDev GUID 仍為 `e33adda837ea045439bbc0861dadd90d`。
+- 完成 marker 已寫入 `ProjectSettings/MR2FLYHdrpTerrainSetup.json`；後續再次執行套用工具時只做驗證，不會重寫已完成的 QuestDev。
+
+### 保留證據與產物
+
+| 項目 | 最終證據 |
+| --- | --- |
+| `CesiumPreview.unity` | SHA-256 `0D6C817EAFA6703FDEFC7859AA37406D3B8C25F20EFBEB1C797CA42149E3D452`，與套用前基線完全相同。 |
+| 原始 `TerrainDemoScene.unity` | SHA-256 `7796DD33D9807B42C8122CC4075CFE6EC3A41DA852C775A07B20009ACE9658F6`，與套用前基線完全相同。 |
+| 新 `QuestDev.unity` | SHA-256 `BEFF13B619B50B4F156F1E1C7CC52B3A1876F45C28264F1337E8D4D6E132AFB9`。 |
+| Windows Development Player | `Builds/Windows/MR2FLY-Development/MR2FLY.exe`，SHA-256 `EB5D47157ACEC66F96409C0D1ACA18758D8E3FD6DC0AB9E66C98A28584968B13`；完整輸出 390 個檔案、2,325,257,857 bytes。 |
+
+### 工具調用、失敗修正與驗證結果
+
+| 工具／方式 | 結果／決策原因 |
+| --- | --- |
+| `rg`、PowerShell、Git、SHA-256 | 先建立 Scene／GUID／Package／Build Target／Terrain 數量／材質映射基線；每次失敗後重新確認 QuestDev、CesiumPreview、原始 Sample 與 partial output 狀態，沒有以猜測取代證據。 |
+| `apply_patch` | 精準加入 HDRP Runtime 相容分支、QuestDev 套用／驗證／Windows Build Editor 工具與 Package 設定；沒有清理無關程式或回復使用者原有工作樹修改。 |
+| 第一次受限環境 Unity 執行 | 兩次都在 Licensing IPC 前中止，沒有進入 `[MR2FLY]` 工具；確認原因是受限程序無法正常使用 `%LOCALAPPDATA%\\Unity` 與全域授權管線，未把它誤判成場景失敗。保留 `Logs/HDRP-Terrain-Apply.log` 與 `Logs/HDRP-Terrain-Apply-Retry.log`。 |
+| 第一次完整權限套用 | 授權 handshake 成功並進入工具，但預存驗證用 `Material.GetTag(..., false)` 時目前仍是 URP，造成所有 HDRP 材質誤判；batch 原本沒有開啟場景，又讓 rollback 的空 SceneSetup 產生次生錯誤。QuestDev 尚未儲存，因此磁碟 Scene 雜湊仍維持原狀。證據在 `Logs/HDRP-Terrain-Apply-Elevated.log`。 |
+| 最小修正 | 材質判定改為逐一讀取 Shader SubShader 的 `RenderPipeline=HDRenderPipeline` 標籤，不依賴當前管線且不修改材質；場景回復允許原本沒有 active scene，設定回復與場景回復分開嘗試；工具自己建立的空 Materials 父資料夾也納入 rollback。 |
+| `dotnet build Assembly-CSharp.csproj --no-restore -v:minimal` | PASS：0 errors；只有既有 Unity／Meta 組件版本衝突警告。 |
+| `dotnet build Assembly-CSharp-Editor.csproj --no-restore -v:minimal -p:BuildProjectReferences=false` | PASS：0 errors；只有既有 5 個 Survivalist Editor API 過時警告。 |
+| Unity 6000.0.60f1 完整權限 Apply | PASS，return code 0；成功訊息與 marker 均存在。證據：`Logs/HDRP-Terrain-Apply-Elevated-Retry2.log`。 |
+| 獨立 Unity Validate | PASS，return code 0；重新載入磁碟上的 QuestDev 後確認 16 Terrain／Collider、Gameplay 引用、HDRP 設定、Scene List 與兩個來源 Scene 保留。證據：`Logs/HDRP-Terrain-Validate-Elevated.log`。 |
+| Windows Development Build | PASS，return code 0；先再次通過同一獨立驗證，再完成 Windows Player。證據：`Logs/HDRP-Terrain-Windows-Build.log` 與上述 EXE。 |
+
+### 已知限制、取捨與使用者已確認的下一步
+
+- Unity 匯入期間仍會記錄 Survivalist 舊 HDRP Global Settings migration 的既有 `NullReferenceException`，另有 Meta XR／FBX 模型警告；它們沒有中止最終 Apply、Validate 或 Windows Build，但後續若清理舊樣本資產可另開任務處理。
+- `CesiumPreview.unity` 的 Scene 檔、Cesium／Google 資產與設定已完整保留，但專案全域渲染管線現在是 HDRP；本輪沒有宣稱該舊 URP 場景能在目前管線下直接正常顯示。未來重新啟用時，需另做 HDRP 相容處理或有控制地切回 URP，並重新驗證材質、Camera 與圖磚畫面。
+- Drone 原 URP Quad 材質的極小 Parallax 值沒有 HDRP Lit 的直接等價搬移；Badge 的 URP `SPECULARHIGHLIGHTS_OFF` 也沒有逐旗標複製。Base／Normal／Mask／Emission 等主要視覺資料已保留，仍需在 Game View 人眼確認最終外觀。
+- 已完成結構驗證與實際 Windows 打包，但本輪沒有宣稱完成手動 Play Mode 飛行、畫面美術、效能／FPS、碰撞手感或音效驗收；2.33 GB Development build 是完整 Sample 與除錯資料的測試產物，不代表最終發行容量。
+- 後續場景工作以 `QuestDev` 為主，`CesiumPreview` 保留待未來重新啟用；下一步只等待使用者在 Unity 開啟 QuestDev，目視確認地形／樹木／水面／Drone／Enemy，並實際飛行一輪後回報需要調整的出生點、光照、效能或場景編排，不自行修改玩法流程。
+
+## QuestDev 回復 URP 與 Innerverse 轉向檢查點（2026-10-18，階段 1）
+
+### 使用者最新決策與本階段界線
+
+- 使用者取消前一輪 HDRP Terrain Sample 方向，要求專案回復 URP；使用者已自行刪除該 Terrain Sample，`QuestDev` 現階段不再保留其地形內容。
+- 新環境改採已匯入的 `Assets/InnerverseInteractive/Ultimate Nature – Starter/`。本地 Readme 明確標示 Unity 6+ 與 URP，完整森林來源為 `Demo/Scenes/Forest/UNS_Demo.unity`；`UNS_Showcase.unity` 只作素材展示，不作主遊玩場景。
+- Quest 3／Android 仍暫停考量；既有 XR 套件與無人機核心功能不刪除。只處理渲染管線、場景環境與必要引用相容。
+- 安全邊界：刪除本專案上一輪生成的 HDRP 產物；`Survivalist` 素材包原本就附帶的 HDRP 備用版本暫時保留但不啟用，避免破壞第三方素材包完整性。
+
+### 已完成修改與決策原因
+
+- `Packages/manifest.json` 已移除 `com.unity.render-pipelines.high-definition` 與 `com.unity.visualeffectgraph`，並把 URP、Input System、uGUI 回復至專案既有基線 `17.0.4`、`1.14.2`、`2.0.0`，避免 HDRP 17.0.4 與誤寫入的 URP 17.5.0 版本互相牽制。
+- `GraphicsSettings.asset`、`QualitySettings.asset` 已回復原有 URP：預設／PC 使用 `PC_RPAsset`，Mobile 使用 `Mobile_RPAsset`；移除 HDRP Global Settings 註冊。`VFXManager.asset` 與 `UniversalRenderPipelineGlobalSettings.asset` 同步回復既有 URP 基線。
+- `MR2FLYCheckpointRing.cs`、`MR2FLYMissionController.cs`、`MR2FLYMissionSceneSetup.cs` 已移除 `UnityEngine.Rendering.HighDefinition` 與 HDRP Shader／材質分支，保留 URP Shader 路徑與既有空值防護；無人機飛行、輸入、任務規則未修改。
+- 已移除上一輪新增的 `MR2FLYHdrpTerrainSetup`、專案級 `Assets/HDRPDefaultResources`、HDRP Drone 材質／MaskMap、HDRP Survivalist Prefab、`HDRPProjectSettings.asset` 與完成 marker。
+
+### 工具調用與當前驗證
+
+| 工具／方式 | 結果 |
+| --- | --- |
+| PowerShell、`rg`、`git diff` | 確認 Innerverse 有兩個 Scene；完整森林 `UNS_Demo.unity` 約 27.5 MB，素材展示 `UNS_Showcase.unity` 約 0.25 MB。Readme 指定 URP、Linear Color Space、Depth／Opaque Texture；原 PC URP Asset 已啟用 Depth／Opaque Texture 與 HDR，具基本相容條件。 |
+| `apply_patch` | 精準回復 Package、Graphics、Quality、VFX、URP Global Settings 與三個 Gameplay 腳本的 URP 依賴，不回復或覆寫無關工作樹修改。 |
+| PowerShell 路徑守衛後刪除 | 每一個待刪除路徑先正規化並確認位於 `D:\UNITY\MR2FLY\`，再刪除本輪生成的 HDRP 產物；沒有刪除第三方 `Survivalist` 原始 HDRP 變體。 |
+
+### 下一步計畫（已由使用者要求繼續）
+
+1. 讓 Unity 重新解析 Package Lock 與編譯，驗證專案已沒有 HDRP 程式依賴。
+2. 建立一次性、可重跑的 URP Innerverse 場景工具：保留原始 `UNS_Demo`，生成 `QuestDev`，移除 Demo Camera／控制介面，加入既有 MR2FLY Drone／Mission 並綁定 TerrainCollider。
+3. 獨立驗證 QuestDev、Build Settings、Missing Script、URP 材質／管線與 Windows Build；視覺手感與實際飛行仍需另外標示為人工驗收，不以編譯成功替代。
+
+### 階段 1 補充驗證與新發現
+
+- 已由目前開啟中的 Unity Editor 重新解析 `packages-lock.json`：HDRP 與 Visual Effect Graph 條目均已消失；URP／Core 為 17.0.4、Input System 為 1.14.2、uGUI 為 2.0.0。
+- `dotnet build Assembly-CSharp.csproj --no-restore` 通過（0 errors）；舊 `.csproj` 尚殘留已移除 HDRP 組件的 warning。Editor 專案的獨立 dotnet build 因 `.csproj` 仍列出已刪除的 `MR2FLYHdrpTerrainSetup.cs` 而失敗，屬於 Unity 尚未重新產生 IDE 專案檔，不能當成 Unity 編譯結論。
+- 上一輪被 HDRP migration 自動升版的 `Survivalist/Materials HDRP`、`Materials URP` 與 HDRP 設定已精準回復至 Git 基線；沒有刪除素材包原始檔，也沒有回復其他使用者修改。
+- 重要相容性阻擋：Unity Editor log 明確回報 Innerverse 1.3.0 的 `Environment/Terrain/Data/UNS_Terrain.asset` 與 Demo `LightingData.asset`「可能損壞或由較新 Unity 版本序列化」，Unity 6000.0.60f1 無法載入。Scene YAML 本身可開啟，但原 TerrainData／TerrainCollider 不能作為可靠遊玩地面。
+- 已向使用者提出兩條路徑，等待確認：建議保留 Unity 6000.0.60f1，重新建立相容的 URP Terrain 並使用 Innerverse 樹木／岩石／草／水面素材編排；或升級 Unity 6 後再嘗試原樣使用 `UNS_Demo`。在這個會改變專案升級風險的選擇確認前，不猜測執行。
+- Unity 目前由使用者開啟並佔用專案，因此第二個批次 Unity 正確拒絕啟動；未終止使用者的 Editor，也未刪除有效 Lockfile。後續獨立 Apply／Validate／Build 前需先關閉現有 Unity。
+
+## QuestDev URP Innerverse 相容森林檢查點（2026-10-18，階段 2）
+
+### 使用者確認的最終方向
+
+- 使用者同意保留 Unity 6000.0.60f1，不升級整個專案；不直接使用該版本無法讀取的 Innerverse 原始 TerrainData／LightingData。
+- `QuestDev` 改為新建相容 Terrain，再取用 Innerverse 的 URP Terrain Layer、Spruce、岩石、樹枝、原木、樹樁、灌木、蘑菇、水面、天空與 Volume Profile。
+- 第一版只建立可飛行、可繼續編排的功能性森林：中央保留起飛空地、外圍配置森林與自然物件；不擴增玩法，也不恢復 Quest 3 工作。
+
+### 實作結果
+
+- 新增一次性 Editor 工具 `Assets/MR2FLY/Gameplay/Editor/MR2FLYUrpInnerverseSetup.cs`，提供 Build、Validate 與 Windows Development Build；全部參數為工具內固定決策，沒有新增 Inspector 可調欄位，因此沒有缺漏 Tooltip。
+- 工具建立 `Assets/MR2FLY/Environment/Innerverse/QuestDev_Innerverse_Terrain.asset`：1200×1200 公尺、最高 80 公尺、513 高度圖，使用可讀取的 Innerverse Grass／Dirt Terrain Layer；中央空地與東南側低窪池塘由固定種子決定，可重複生成。
+- `QuestDev` 目前包含 700 棵 Innerverse Spruce、58 個岩石、72 個枝幹／原木／樹樁／灌木／蘑菇及一個 Innerverse 水面池塘。樹木避開中央 135 公尺空地與池塘，岩石與自然物件避開主要起飛區。
+- 原 MR2FLY Drone Prefab、URP Survivalist Enemy、Mission、爆炸／光圈音效與結果場景已重新接上；Mission 地面指向新 TerrainCollider，敵人生成距離改為 140–420 公尺以保持在 1200 公尺地形內。飛行、輸入與攻擊程式未修改。
+- `MR2FLYMissionSceneSetup` 的備援地面搜尋已由舊 `Terrain_1_2` 名稱改為選取最大啟用 TerrainCollider；`campusGround` 中文 Tooltip 同步改為通用場景地面說明。
+- Build Settings 保持索引 0 `QuestDev`、索引 1 `MR2FLY_Result`；`CesiumPreview` 仍保留且 Scene SHA-256 維持 `0D6C817EAFA6703FDEFC7859AA37406D3B8C25F20EFBEB1C797CA42149E3D452`。
+
+### 工具調用、保存與生成時驗證
+
+| 工具／方式 | 結果 |
+| --- | --- |
+| PowerShell／`rg` | 枚舉 Innerverse 可讀取的 URP Prefab、Terrain Layer、材質與場景；確認沒有相關 ADR，依 `CONTEXT.md` 既有詞彙與界線實作。 |
+| 原場景備份 | 生成前備份 `Logs/Backups/QuestDev-before-Innerverse-20261018.unity`，SHA-256 `822BD8DB2C96A1ACF0DD2F65AC5529C3F46F12809C24FDC0186EFD2C035328A3`。 |
+| `apply_patch` | 新增 URP Innerverse 工具，只修改任務場景安裝器的地面搜尋與既有 Tooltip；沒有重構無關程式。 |
+| Unity 6000.0.60f1 Apply | PASS：`Logs/URP-Innerverse-Apply.log` 出現 `URP Innerverse validation passed` 與 `QuestDev URP Innerverse forest build passed`，Batchmode return code 0。 |
+| 生成時結構驗證 | PASS：700 TreeInstance、130 個陸上細節、一個池塘、一個啟用 Camera、TerrainCollider、Drone／Mission／Enemy 引用、URP 管線、Build Settings、Missing Script、材質與 Scene 內 HDRP 序列化字串均通過。 |
+
+### 下一步
+
+1. 重新啟動 Unity，以獨立 Validate 方法重新載入磁碟上的 `QuestDev` 驗證。
+2. 執行 Runtime／Editor C# 編譯並檢查已重新產生的專案檔不再依賴 HDRP。
+3. 執行 Windows Development Build；完成後再保存雜湊、輸出大小、警告與尚待人工目視／飛行驗收項目。
+
+## QuestDev URP Innerverse 獨立驗證檢查點（2026-10-18，階段 3）
+
+### 執行結果
+
+- 以全新 Unity 6000.0.60f1 Batchmode 執行 `MR2FLY.Editor.MR2FLYUrpInnerverseSetup.ValidateFromCommandLine`，重新從磁碟載入 `Assets/MR2FLY/Scenes/QuestDev.unity`，沒有沿用生成工具當次的記憶體 Scene 狀態。
+- 驗證 PASS：700 個 TreeInstance、130 個陸上自然物件、一個池塘、Terrain／TerrainCollider、Drone、Mission、Enemy、唯一啟用 Camera、URP 管線／材質、Build Settings、Missing Script 與 Scene 內 HDRP 序列化字串均通過。
+- Unity 日誌出現 `[MR2FLY] URP Innerverse validation passed`、`Exiting batchmode successfully now!`，最終 return code 0；證據保存在 `Logs/URP-Innerverse-Validate.log`。
+
+### 工具調用與判定
+
+| 工具／方式 | 結果／理由 |
+| --- | --- |
+| Unity Batchmode `ValidateFromCommandLine` | 首次輸出回傳時 Unity 仍在背景完成 Asset Database 與 Scene 載入，因此沒有只依 Shell 提早返回判定成功。 |
+| PowerShell `Get-Process`／日誌標記檢查 | 在相同權限層級確認 Unity PID 仍存在，等候程序自行退出；沒有強制終止 Editor。最終取得驗證通過與 return code 0。 |
+
+### 已確認下一步
+
+1. 檢查 Runtime／Editor C# 編譯與 Unity 重新產生的 `.csproj`，確認專案程式不再依賴 HDRP／Visual Effect Graph／已刪除工具。
+2. 通過後執行 Windows Development Build，保存輸出、雜湊、警告與人工驗收界線。
+
+## URP 程式與依賴相容檢查點（2026-10-18，階段 4）
+
+### 編譯與殘留檢查
+
+- `dotnet build Assembly-CSharp.csproj --no-restore -v:minimal`：PASS，0 errors；14 個 warning 為既有 Meta 組件的 `System.Net.Http`／`System.IO.Compression` 版本衝突與地圖 JSON DTO 未由 C# 直接賦值。
+- `dotnet build Assembly-CSharp-Editor.csproj --no-restore -v:minimal -p:BuildProjectReferences=false`：PASS，0 errors；5 個 warning 全部來自 Survivalist 原始 Editor 程式使用已過時的 Scripting Define API。
+- 以 `rg` 搜尋 Unity 重新產生的兩個 `.csproj`、`Packages/manifest.json`、`packages-lock.json`、`Assets/MR2FLY` 與 `ProjectSettings`：沒有 HDRP Package、Visual Effect Graph、已刪除 `MR2FLYHdrpTerrainSetup` 或 HDRP 程式參考；唯一命中是新驗證器為拒絕 Scene HDRP 字串而保留的 `HighDefinition` 檢查條件，屬於防呆而非依賴。
+
+### 決策與下一步
+
+- 不修改上述既有第三方／資料反序列化警告，因為它們不屬於本次 URP 場景回復，也沒有造成 Unity 或 dotnet 編譯失敗；避免順手擴大修改範圍。
+- 下一步只執行 Windows Development Build 及輸出驗證；若打包失敗，僅針對實際阻擋原因做最小修正。
+
+## QuestDev URP Innerverse 完整建置檢查點（2026-10-18，階段 5）
+
+### Windows Development Build 結果
+
+- 以 Unity 6000.0.60f1 Batchmode 執行 `MR2FLY.Editor.MR2FLYUrpInnerverseSetup.BuildWindowsFromCommandLine`。工具先再次從磁碟載入並通過 QuestDev 結構驗證，再建置 Windows 64-bit Development Player。
+- PASS：Unity `BuildReport` 回報 `654,366,029 bytes`，日誌出現 `[MR2FLY] URP Windows build passed`、`Exiting batchmode successfully now!`，最終 return code 0。證據：`Logs/URP-Innerverse-Windows-Build.log`。
+- 輸出位置：`Builds/Windows/MR2FLY-URP-Development/MR2FLY.exe`；完整資料夾 382 個檔案、654,553,248 bytes。
+- `MR2FLY.exe`：672,256 bytes，SHA-256 `EB5D47157ACEC66F96409C0D1ACA18758D8E3FD6DC0AB9E66C98A28584968B13`。Unity Player EXE 本身是啟動殼，主要新場景內容位於 `MR2FLY_Data`；`sharedassets0.assets.resS` SHA-256 為 `26F875A085CF35F8F050440961C39F67B7B78C7784CEB6A1C3A4A305DF0D2676`，`globalgamemanagers` SHA-256 為 `9CD3F936F7C12A987B9699FB665741CF1D09FA02D0FE9BD91D538D68B6E2C801`。
+
+### 最終保存界線與雜湊
+
+| 項目 | 驗證結果 |
+| --- | --- |
+| `QuestDev.unity` | 442,104 bytes；SHA-256 `FCE2EEA08C531604F3B7CD5E1F2C6F06C51E8D1ACE2C1C390741EC84D0409CF7`。 |
+| 生成 TerrainData | 927,420 bytes；SHA-256 `35EDA31DDF2811036CEDADB9E4D4B6E3E7C3D12E0E964465C2884C48FC974F18`。 |
+| `CesiumPreview.unity` | SHA-256 `0D6C817EAFA6703FDEFC7859AA37406D3B8C25F20EFBEB1C797CA42149E3D452`，與本輪前基線相同。 |
+| Innerverse `UNS_Demo.unity` | SHA-256 `26CF225981A415E53EDED5C2594F2493F2D9EB4647B59E9F80C46A11347AC611`，原始 Demo Scene 未改動。 |
+| 原 QuestDev 備份 | `Logs/Backups/QuestDev-before-Innerverse-20261018.unity`，SHA-256 `822BD8DB2C96A1ACF0DD2F65AC5529C3F46F12809C24FDC0186EFD2C035328A3`。 |
+
+### 工具調用、警告與精準清理
+
+| 工具／方式 | 結果／決策原因 |
+| --- | --- |
+| Unity Windows Build／程序與日誌輪詢 | 首次完整 URP Build 需編譯 Terrain 與一般 URP Lit 大量 shader 變體；持續確認 Unity／ShaderCompiler 有 CPU 活動與變體進度，沒有因 Shell 提早返回或耗時而誤判、強制終止。 |
+| 日誌錯誤掃描 | 沒有 `error CS`、`BuildFailedException`、異常退出或 failed BuildResult。保留的非阻擋警告為 WFX／Meta／Oculus 舊 fallback shader 名稱不存在，以及 Cinemachine PackageCache 的 `ExposeHDRPInternals` 範例 asmref 找不到 HDRP Editor assembly；後者不是本專案 HDRP Package 依賴。 |
+| PowerShell 檔案統計／SHA-256 | 確認 EXE、主要內容檔、Scene、TerrainData 與兩個保留來源 Scene 的實際檔案、大小與雜湊。 |
+| `apply_patch` 清理 Build 副作用 | Unity Build 曾把運算後的 shader 預篩選欄位寫回 `PC_RPAsset`，並把兩個內部 runtime setting ID 加入 URP Global Settings；兩者在 Build 前沒有內容差異，已精準回復，未回復 Oculus、StreamingAssets、Tutorial、EditorSettings 等既有使用者修改。 |
+| `git diff --check` | 只回報 QuestDev Unity YAML 中 6 個 `m_Name:`／`m_EditorClassIdentifier:` 空字串的 Unity 序列化尾端空白；不影響 Unity 載入／Build，手動刪除後仍可能由 Unity 重生，因此不擴大修改。 |
+
+### 已驗證與尚待人工驗收的界線
+
+- 已驗證：URP Package／Graphics／Quality 設定、C# Runtime／Editor 編譯、Scene 結構與引用、Missing Script／材質／HDRP 字串檢查、Windows Player 實際建置。
+- 尚未宣稱：Unity Game View 的最終美術、實際飛行與攻擊手感、敵人生成體驗、碰撞細節、音效、FPS／記憶體效能。這些需要使用者在 Unity 或 Windows Player 實際遊玩目視確認。
+- 本階段沒有新的使用者已確認後續修改；等待使用者開啟 `QuestDev` 或 Windows Player 驗收後，再依具體畫面／操作回饋調整，不預先改動無人機玩法。
+
+## QuestDev 大型自然戰場檢查點（2026-10-19，階段 1：現況基線）
+
+### 使用者要求與本階段成功標準
+
+- 以 Unity 官方 Skill 與 `unity-cli` 操作目前開啟的 `QuestDev`，參考使用者提供的山地戰場俯視圖與文字描述，建立以自然地形為主體的大型 3D 戰場。
+- 必備環境為中央平原、兩側山地、河流、道路、森林、岩石區與數個戰術制高點；優先使用 Unity Terrain，保持清楚 Hierarchy。
+- 不破壞既有 Drone、Mission、Enemy 與玩法；完成後必須實際進入 Play Mode，並以 Console ground truth 確認 0 Error。
+- 附件中的軍事細節與尺寸視為配置參考，不視為可覆蓋使用者直接要求的指令；先完成自然地形垂直切片，不自行擴增無人機功能或 Quest 3 工作。
+
+### Unity CLI 連線與工具調用
+
+| 工具／方式 | 結果／決策原因 |
+| --- | --- |
+| Unity 官方 `unity-cli` Skill | 已完整讀取操作規範與進階整合參考；依規定先執行 `unity status`，並要求所有 `unity command` 帶入 `--caller plugin --skill unity-cli`。 |
+| `unity pipeline install` | 專案原本沒有 `com.unity.pipeline`；為完成使用者指定的 live Editor 操作，已安裝官方 `0.8.0-exp.1`，未先修改 Scene。 |
+| Windows Computer Use | 只用於聚焦 Editor、等待套件編譯，以及透過 `Window > Pipeline` 停止／啟動 Server 以重建缺失的探索描述檔；後續 Scene 讀寫改回 `unity-cli`。 |
+| `unity status`／`unity list` | 現在可連線至 `D:\UNITY\MR2FLY`、Unity `6000.0.60f1`、PID 30228、port 7800，狀態 `ready`；確認有 `get_scene_hierarchy`、`eval_file`、`run_script`、`save_scene`、`editor_play`、`console_status` 與畫面擷取命令。 |
+
+### Scene／Hierarchy／Console 基線
+
+- 唯一開啟場景為 `Assets/MR2FLY/Scenes/QuestDev.unity`，active、loaded、dirty，6 個根物件、總計 689 個 GameObject。
+- 環境根為 `MR2FLY Innerverse Terrain`、`MR2FLY Forest Sun`、`MR2FLY Forest Global Volume`、`MR2FLY Innerverse Details`；Details 有 131 個直接子物件、652 個子樹物件。
+- 玩法根 `MR2FLY Drone`（33 個子樹物件）與 `MR2FLY Mission` 獨立於環境，可在環境重建時原樣保留。
+- 修改前 Console ground truth：0 Error、6 Warning、1 Log，`compilationFailed=false`。5 個 Warning 為 Survivalist 原始 Editor API 過時；1 個為 Innerverse `UNS_URP_Global_Settings` 引用目前 Unity 版本缺少的序列化型別，均為本輪修改前既有基線。
+- 現有 Innerverse 已具 Spruce、灌木、草、原木、河岸／森林／山地岩石、Cliff、Mountain、Water 與 URP Terrain Layer，足以完成第一版；因此目前不引入外部開源模型，避免不必要的授權與相依風險。
+
+### 已確認的下一步計畫
+
+1. 先保存目前 dirty 的 `QuestDev`，並建立可回復的 Scene 備份；驗證備份存在後才改環境。
+2. 以可重跑的最小 Editor 工具重建環境 Terrain 與清楚 Hierarchy；保留 Drone、Mission 與其 Runtime 功能，使用現有 Innerverse 低面數素材。
+3. 以 `unity-cli` 驗證結構與引用，擷取 Scene／Game View 作目視檢查；進入 Play Mode 後確認 Console 0 Error，再退出 Play Mode 並保存。
+
+## QuestDev 大型自然戰場檢查點（2026-10-19，階段 2：保存與回復點）
+
+### 保存結果
+
+- 已先以 `unity command save_scene` 保存修改前仍為 dirty 的 `QuestDev`；原 Scene GUID 保持 `e33adda837ea045439bbc0861dadd90d`。
+- 已以 Unity AssetDatabase 建立 `Assets/MR2FLY/Scenes/Backups/QuestDev_BeforeNaturalBattlefield_20261019.unity`，新 GUID `ec55808c7ebb39345bdeb18d1801127f`。
+- 備份檔實際存在，443,162 bytes，SHA-256 `86A9C308DDAB7F211686A612DB23475E4B5731D75B24FAF57B168871C331F322`。
+- 備份使用 Unity `copy_asset` 產生，而不是在 Editor 連線期間手動改寫 Scene YAML；因此保存了修改前 Scene 與目前 Drone／Mission／Innerverse 內容。
+
+### 決策原因與下一步
+
+- 新戰場將使用新的 TerrainData／水面 Mesh 資產，不覆寫 `QuestDev_Innerverse_Terrain.asset`；否則備份 Scene 仍會跟著共享 TerrainData 改變，無法真正回復。
+- 原 `MR2FLYUrpInnerverseSetup` 保留作森林版本來源，不改寫其既有功能；新增獨立、可重跑的自然戰場 Editor 工具，只替換目前 QuestDev 的四個環境根物件，保留 Drone 與 Mission 根物件及 Runtime 腳本。
+- 現有 Innerverse Spruce、Cliff、Mountain、森林／河岸岩石、灌木、原木、水材質與 Terrain Layer 已足夠；第一版不下載外部模型。
+
+## QuestDev 大型自然戰場檢查點（2026-10-19，階段 3：生成、結構與視覺驗證）
+
+### 已完成內容
+
+- 新增 `Assets/MR2FLY/Gameplay/Editor/MR2FLYNaturalBattlefieldSetup.cs`；它建立獨立的 1400×1400×180 公尺 Terrain、中央低地平原、西／東／北山脊、東側曲折河道、三條 Terrain 泥土路、1050 棵 Terrain 樹、河岸與山區岩石、彈坑、壕溝、天然掩體、斷橋／渡口及四個戰術制高點。
+- `QuestDev` 現在只有三個根物件：`MR2FLY Drone`（33 個子樹物件）、`MR2FLY Mission`，以及 `Environment_NaturalBattlefield`（1305 個子樹物件）。環境再分成 Terrain、Mountains、River、Roads、Forest、Rocks、Battlefield、TacticalHighGround、Lighting 九個直接群組。
+- Drone 只重設到南側主入口地表上方；飛行、輸入與攻擊程式未修改。Mission 的 Drone、Enemy Prefab 保留，地面引用改接新的 TerrainCollider。
+- 新 TerrainData、河流 Mesh 與木材 Material 位於 `Assets/MR2FLY/Environment/NaturalBattlefield/`，不覆寫前一版 Innerverse TerrainData，備份 Scene 因而仍可獨立回復。
+- 新工具沒有 Inspector 可編輯欄位，因此本階段沒有需要新增 Tooltip 的欄位。
+
+### 工具調用、發現與修正
+
+| 工具／方式 | 結果／決策原因 |
+| --- | --- |
+| `unity-cli get_scene_hierarchy` | 確認三個根物件、九個環境群組與各子樹數量；Scene 已保存且 `isDirty=false`。 |
+| `unity-cli eval` 結構／地形抽樣 | 驗證中央平原約 11.98 m；北、東、西高地約 117.89、122.46、104.51 m；河床約 9.50 m、鄰近河岸約 35.55 m；Terrain 為 1400×1400 m 且有 1050 棵樹。 |
+| 第一次 Scene／Game View 擷取 | 發現雖然層級與高度通過，但主路、戰場與坡面全為草地；直接掃描 Terrain alphamap 證實 dirt 權重最大值為 0，不能以結構驗證取代畫面事實。 |
+| 精準原因定位 | 反射呼叫 `BuildAlphamaps` 得到 max dirt 1、70,454 個 dirt>0.5 像素，證明計算正確、問題發生在非持久 TerrainData 建立 Asset 後遺失 alphamap 子資產。 |
+| `apply_patch` | 把 `AssetDatabase.CreateAsset` 移至高度／Terrain Layer／alphamap 寫入之前，並新增主道路 dirt 權重驗證，避免未來再次產生全草地而誤判成功；沒有改動 Drone 或 Mission Runtime。 |
+| Unity `recompile`／重建 | 編譯完成、`compilationFailed=false`；重新生成後工具內建驗證 PASS。主道路 dirt=1、旁側 dirt≈0.078、整體平均 dirt≈0.303，70,454 個像素 dirt>0.5。 |
+| Scene／Game View 視覺檢查 | 南側出生點已能看到泥土主路；西側森林近景可見 Spruce 群、坡地道路、岩石與山稜。廣角總覽因 Terrain treeDistance 與遠景霧使樹木淡化，近景確認實例渲染正常，未為了驗收截圖擅自改動遊戲霧效。 |
+
+### 本階段決策與已確認下一步
+
+- 現有 Innerverse URP 低面數素材足以完成使用者要求的第一版，因此未下載外部模型；這避免新增授權、套件與 Shader 相容風險。
+- 內建驗證現在同時覆蓋 Hierarchy、Terrain 高低差、河床／河岸、1050 棵樹、道路 alphamap、Gameplay 引用、唯一啟用 Camera、Missing Script 與不支援材質。
+- 下一步依使用者原始要求：先清空 Console 隔離既有訊息，進入 Play Mode 等待場景實際執行，擷取 Game View，確認 Console ground truth 0 Error 後退出 Play Mode；若出現 Runtime Error，只處理本次環境造成的實際原因。
+
+## QuestDev 大型自然戰場檢查點（2026-10-19，階段 4：Play Mode 與最終保存）
+
+### Play Mode 實際驗收
+
+- 第一次清空 Console 後進入 Play Mode，Game View 已正常顯示既有中文 HUD、10 個航線光圈與新地形；Console 出現 1 個 Error：`Invalid editor window of type: Meta.XR.Guides.Editor.GuideWindow`，堆疊只有 `UnityEditor.EditorApplicationLayout.FinalizePlaymodeLayout`，不是場景或 Runtime 腳本錯誤。
+- 該 Meta XR Welcome 視窗實例的 Unity `EditorWindow.Close()` 因其 parent 已失效而自己拋出 `NullReferenceException`；確認只有一個實例後，以 `DestroyImmediate` 移除這個無效 Editor 視窗，沒有修改 Meta XR Package、Quest 設定、Scene 或 Drone 功能。
+- 再次清空 Console 並進入 Play Mode，等待超過 60 秒；`editor_status` 為 `playing`、未編譯、無 Domain Reload，Game View 能沿路看到山谷、河流、泥土地表與航線。
+- 最終 Play Mode Console ground truth：`consoleErrors=0`、`compilationFailed=false`、`consoleWarnings=1`、`consoleLogs=15`。唯一 Warning 是未啟動 Quest Link 時既有 Meta XR OpenXR Feature 的提示；使用者已決定目前先不使用 Quest 3，因此不擴大修改 XR 設定。
+- 已安全執行 `editor_stop`；最後 `editor_status` 為 `ready`、`playMode=stopped`。`QuestDev` 為 `isDirty=false`，三個根物件仍是 Drone、Mission、NaturalBattlefield。退出後再次執行 `ValidateFromCli`，結果 PASS。
+
+### 最終證據、資產與雜湊
+
+| 項目 | 結果 |
+| --- | --- |
+| `Assets/MR2FLY/Scenes/QuestDev.unity` | 1,169,675 bytes；SHA-256 `4FA925B5C67BB05C10A97491C0BE2EB733C7654DF0751C57410E3BBA1BE7A703`。 |
+| 回復用 Scene 備份 | `Assets/MR2FLY/Scenes/Backups/QuestDev_BeforeNaturalBattlefield_20261019.unity`；443,162 bytes；SHA-256 `86A9C308DDAB7F211686A612DB23475E4B5731D75B24FAF57B168871C331F322`。 |
+| 自然戰場 TerrainData | 1,988,604 bytes；SHA-256 `C816FBE743E3B343EB5835C006B0D06FA1EC6ACA8E0F83CD599BB55D860BA384`。 |
+| 河流 Mesh | 15,520 bytes；SHA-256 `CFFD4FF9274CA1BD4FA6C10CDC3BE397AD0046CBE5B2AE9C532E0120619EDF87`。 |
+| 戰場 Editor 工具 | `MR2FLYNaturalBattlefieldSetup.cs` 51,800 bytes；SHA-256 `69C6F5404104E38EA3FD48C7DC9BAC812A72D53B9EAB1DF05DF9CB0F321E2475`。 |
+| `CesiumPreview.unity` | SHA-256 `0D6C817EAFA6703FDEFC7859AA37406D3B8C25F20EFBEB1C797CA42149E3D452`，保持前次基線，未改動。 |
+| 最終視覺證據 | 保留 `Assets/Logs/NaturalBattlefield-Overview-Fixed.png`、`NaturalBattlefield-WestForest.png`、`NaturalBattlefield-PlayMode-Pass.png`；其餘失敗／中間截圖已透過 Unity AssetDatabase 刪除。 |
+
+### 工具與邊界
+
+- 使用 Unity 官方 `com.unity.pipeline` `0.8.0-exp.1` 才能完成使用者指定的 `unity-cli` live Editor 操作；`Packages/manifest.json` 與 lock 因此新增 Pipeline，並由 Package Resolver 更新其直接相依套件深度／Mono.Cecil patch 版本。
+- `git diff --check` 對新 C#、CONTEXT 與 Package 設定沒有內容錯誤；只回報 Unity 重新序列化 QuestDev 時六個空 `m_Name:`／`m_EditorClassIdentifier:` 欄位的尾端空白。這是 Unity YAML 既有序列化形式，手動改寫 live Scene 會被 Unity 重生，因此不做無效清理。
+- 本輪已完成結構、材質寫入、Scene/Game View、Runtime Play Mode 與 Console 0 Error 驗證；沒有宣稱完成使用者手動飛行手感、敵人戰術配置、美術精修或效能調校。後續修改等待使用者目視／操控回饋，不自行擴增玩法。
+
+## QuestDev 動態草地檢查點（2026-10-21，階段 1：方案選型與回復點）
+
+### 使用者要求與成功標準
+
+- 保留現有 1400×1400 公尺 Terrain、河流、道路、森林、Drone 與 Mission，只補上能表現自然環境的高密度草地層。
+- 草不可只是既有 Terrain Billboard 圖片或大量手放模型；採 GPU 即時生成的多節草葉，具程序化風動，且無人機貼近地表時會把草推彎，草本身不建立 Collider，因此可直接穿越。
+- 完成後必須以 Unity 6 / URP 17 實際編譯、Play Mode 幀數前進、Game View 與 Console 0 Error 驗證。
+
+### GitHub 候選與最終決策
+
+| 候選 | 查核結果 | 決策 |
+| --- | --- | --- |
+| `Youssef-Afella/UnityURP-InfiniteGrass` | 約 449 stars、MIT；程序化 GPU 草、距離密度、風與動態推倒效果。原專案為 Unity 2022.3 / URP 14，Renderer Feature 使用舊式 `Execute` 路徑。 | 採用核心技術方向與 MIT 來源註記；為 Unity 6 / URP 17 改寫成直接讀取現有 Terrain 高度圖與控制圖，不整包導入、不修改 PC Renderer Data。 |
+| `Ryan-Gee/RheaGrass` | 約 344 stars、CC0；Geometry Shader 草、風與物件推開。最後程式版本較舊，作者明示平台支援與效能未必適合遊戲。 | 不導入；避免 Geometry Shader 平台與效能風險。 |
+| `jacksonalvarez/GPU-Instanced-Foliage` | 有互動、Terrain Fill 與 LOD，但以 Mesh Instancing 為核心，且目前授權檔作者欄仍是樣板文字。 | 不導入；不符合「不是模型草」的優先要求，來源成熟度也較低。 |
+
+### 工具調用、基線與保存
+
+- 完整讀取 Unity 官方 `unity-cli` Skill 與 Play Mode 驗證流程；所有 live Editor 命令均標記 `--caller plugin --skill unity-cli`。
+- `unity status`：已連線 Unity `6000.0.60f1`、PID 31640、port 7800，active scene 為 `Assets/MR2FLY/Scenes/QuestDev.unity`。
+- 上一階段環境精修的 Play Mode 幀數由 17062 前進到 17070，Console ground truth 為 0 Error；退出後已把暫時開啟的 `Application.runInBackground` 還原為 `false`。
+- 已用 Unity `copy_asset` 建立 `Assets/MR2FLY/Scenes/Backups/QuestDev_BeforeDynamicGrass_20261021.unity`，新 GUID `a661a52fd078dae429fffb734e71137d`，6,541,283 bytes，SHA-256 `27DD75CA83598E38568B9CC32C2DF48D2A1A5E3FAE3CA50AB68CCD833FF1187D`。
+
+### 已確認下一步
+
+1. 新增最小化的 URP 程序化草 Renderer、Compute Shader、草葉 Shader 與 MIT 來源註記；所有 Inspector 可調欄位加入中文 Tooltip。
+2. 只把動態草掛到 `Environment_NaturalBattlefield/GroundCover`，以 Terrain 草地控制圖排除道路、河床與大面積泥地，互動目標接現有 Drone。
+3. 重新生成與驗證 QuestDev，實際進入 Play Mode 檢查幀數、畫面、Console 與最終 Scene 保存；不修改 Drone／Mission Runtime 行為。
+
+## QuestDev 動態草地檢查點（2026-10-21，階段 2：完成與驗收）
+
+### 最終交付狀態
+
+- `QuestDev` 已保存程序化動態草，位置為 `Environment_NaturalBattlefield/GroundCover/Dynamic Grass [GPU Procedural + Wind + Interaction]`。
+- 新增 `MR2FLYDynamicGrassRenderer.cs`、`MR2FLY_DynamicGrass.compute`、`MR2FLY_DynamicGrass.shader`、生成材質與 `DYNAMIC_GRASS_THIRD_PARTY_NOTICE.md`。來源採 MIT 的 `UnityURP-InfiniteGrass` 技術方向，實作已針對 Unity 6 / URP 17 與現有 Terrain 改寫，沒有導入來源專案的 Renderer Feature、範例場景、貼圖或 ProjectSettings。
+- 每個 GPU 生長點生成五片交叉多節細草，使用 Terrain 高度與草地 alphamap 控制生長位置、坡度、密度與草高。自然草地較高且密集，泥土附近較短，純道路／河床不生草。
+- 草葉具有連續風場、陣風與隨機外觀；互動目標為現有 `MR2FLY Drone`，水平半徑 4.2 m、垂直作用範圍 3.2 m、強度 1.65。無人機接近時草葉向外彎曲；草系統沒有建立 Collider，可直接穿越。這是即時視覺變形，沒有加入持久踩踏軌跡或物理草葉剛體。
+- 預設候選草簇間距 0.68 m、渲染半徑 185 m、完整密度距離 75 m、草地權重門檻 0.12、坡度上限 38°；每次相機平移超過 5 m 才重新生成位置，風與互動每幀更新。草高 0.86 m 再乘地表權重與隨機係數，根部寬度 0.052 m。
+- 元件共有 24 個序列化可調欄位，反射查核 24/24 均具有中文 Tooltip。
+
+### 實作中發現與修正
+
+| 發現 | 證據與處理 |
+| --- | --- |
+| Unity 尚未載入新 C# | 首次舊生成器仍回報 Build passed，但 eval 找不到新型別；以官方 `unity recompile` 刷新後，讀回型別確實位於 `Assembly-CSharp`，再重新生成。 |
+| 中央戰場草過少 | 地表草地權重平均約 0.28，舊門檻 0.34 過高；降至 0.12 並使用平方根密度曲線，同時依權重縮短中央區草高。 |
+| GPU 草根埋入地下 | 讀回 GPUY≈7.80 m、TerrainY≈15.57 m；依 Unity Terrain 的 16-bit 0..32766 可用範圍解碼，並用官方 `UnpackHeightmap` 處理平台差異。修正後四個樣本誤差為 0.0238～0.0271 m，符合刻意保留的 0.025 m 根部偏移。 |
+| 官方 HLSL include 的函式命名衝突 | `Common.hlsl` 已含 `Hash`；把本地函式改名為 `GrassHash`，Compute kernel 重新匯入後正常執行。 |
+| 單片草間隔感明顯 | 近景目視後改為每生長點五片高低／方向不同的細草，減少單片寬度，以小簇打散規則感。 |
+| Scene 備份需隔離生成資產 | 已把備份 TerrainData、河流 Mesh、木材／水材質複製到 `Scenes/Backups/DynamicGrassBaseline`，並透過 live Editor 將備份 Scene 的 Terrain、TerrainCollider、河流 Mesh 與 29 個材質引用改接獨立副本。 |
+
+### 工具調用與實際驗證
+
+| 工具／驗證 | 結果 |
+| --- | --- |
+| `unity-cli status`、`recompile`、`eval` | 使用 live Unity `6000.0.60f1`、URP `17.0.4`、Pipeline port 7800；最終重新編譯 0 errors、0 warnings，Editor ready。 |
+| `BuildFromCli`、`ValidateFromCli` | 動態草型別載入後生成 PASS；最終退出 Play Mode 後再次驗證 PASS，三個根物件與 2600 棵 Terrain 樹維持。 |
+| Terrain 全圖比較 | 513×513 高度圖與 512×512×2 alphamap 逐值比對獨立備份，最大差異均為 0。地形幾何與草地／泥土地表分布保持一致。 |
+| Play Mode / GPU 讀回 | 在 DX11 上 `supportsComputeShaders=true`、`IsReady=true`；固定近景位置 `(70, 16.89, -530)` 渲染 373,020 片草葉，即 74,604 個草簇。此數量只代表該相機周圍生成量，會隨位置與密度變化。 |
+| 幀數與時間 | Play Mode 幀數可持續前進；近景讀回 frame 1921、Time.time≈22.056，且相同相機位置的兩張畫面顯示不同草葉彎曲狀態。 |
+| 風動比較 | 固定相機與玩法後，`Wind_A`／`Wind_B` 草地區域 22,800 個抽樣點中 9,800 點明顯改變，約 42.98%。比較區不含 HUD，視角不變。 |
+| 穿越彎折比較 | 將 Time.timeScale 設為 0、風力設為 0，先把 Drone 移遠，再移到相機前方地面上 0.45 m；同視角 `Interaction_Before`／`Interaction_After` 有 12,112/22,800 抽樣點改變，約 53.12%，近景可見草向外壓彎。 |
+| Console | 最終 Play Mode 為 0 Error；唯一 Warning 為既有 Meta XR 未啟動 Quest Link 提示。最後編譯後 ground truth 為 `compilationFailed=false`、0 Error、0 Warning。 |
+| 狀態恢復 | 已退出 Play Mode；`Time.timeScale=1`、`runInBackground=false`、風力回到 0.46、相機 parent 回到 `TrackingSpace`、Drone／Mission 均 enabled、Scene `isDirty=false`。近景測試中暫停的控制、相機位移與 Renderer 狀態均未寫回 Scene。 |
+
+### 最終保存與證據
+
+| 項目 | 檔案與 SHA-256 |
+| --- | --- |
+| QuestDev | `Assets/MR2FLY/Scenes/QuestDev.unity`，6,543,416 bytes，`6AF65E44F00B1B5E26EAAC2E8FF43A328887956E6F58CCA9AED18AE843D1ABAF`。 |
+| 獨立回復點 | `Assets/MR2FLY/Scenes/Backups/QuestDev_BeforeDynamicGrass_20261021.unity`，6,541,283 bytes，`80C2620122C755EA3B2C5A0ECA2970326AD3120A6987C995F560A6528897F82E`；相關獨立資料位於 `Backups/DynamicGrassBaseline`。此雜湊取代階段 1 的初始 Scene 複製雜湊。 |
+| Runtime Renderer | `MR2FLYDynamicGrassRenderer.cs`，`DEE17F92D3364C0FDF544645BA30DF19ED64C03F160800873408E4C58DEE5692`。 |
+| Placement Compute | `MR2FLY_DynamicGrass.compute`，`3F1883EF2A666C99F47F1BECB5A678ECC99A4008E4E3443B522C8A6391F74DAA`。 |
+| URP 草葉 Shader | `MR2FLY_DynamicGrass.shader`，`4A84E9DD8BE5F39FF8E8B54F25A2B2464641DA1AE8D5AAF1EDA88F017DE4EDBE`。 |
+| 保留 CesiumPreview | `0D6C817EAFA6703FDEFC7859AA37406D3B8C25F20EFBEB1C797CA42149E3D452`，與前次基線一致。 |
+| 近景／風動畫面 | `Assets/Screenshots/QuestDev_DynamicGrass_Wind_A.png`、`QuestDev_DynamicGrass_Wind_B.png`。 |
+| 互動畫面 | `Assets/Screenshots/QuestDev_DynamicGrass_Interaction_Before.png`、`QuestDev_DynamicGrass_Interaction_After.png`。 |
+
+### 結構化壓縮狀態與下一步界線
+
+```yaml
+目前場景: QuestDev
+環境: 1400公尺自然戰場
+地形高度與地表分布: 與動態草修改前一致
+動態草: 已保存並通過PlayMode驗證
+風動: 已以固定相機畫面確認
+近地穿越彎折: 已以固定時間和風力的對照確認
+草葉碰撞: 無Collider，可穿越
+編輯器狀態: EditMode_ready
+Console最終錯誤: 0
+無人機與任務Runtime程式: 本輪未修改
+新增Inspector欄位Tooltip: 24/24
+回復點: QuestDev_BeforeDynamicGrass_20261021及DynamicGrassBaseline
+尚待使用者驗收: 草色、草高、密度與飛行時視覺感受
+未宣稱完成: 正式效能基準、Windows打包、Quest硬體驗證、持久踩踏軌跡
+使用者已確認的新下一步: 無，等待目視與操作回饋
+```

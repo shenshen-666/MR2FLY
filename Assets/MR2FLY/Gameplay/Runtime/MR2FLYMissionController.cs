@@ -21,7 +21,7 @@ namespace MR2FLY
         [SerializeField] private MR2FLYDroneController drone;
         [Tooltip("正式敵人士兵 Prefab。匯入 Survivalist 後拖到此欄；留空會使用開發用替身。")]
         [SerializeField] private GameObject enemyPrefab;
-        [Tooltip("校園地面碰撞器，用來尋找合法出生點及讓敵人貼地移動。")]
+        [Tooltip("場景主要地面碰撞器（例如 TerrainCollider），用來尋找合法出生點及讓敵人貼地移動。")]
         [SerializeField] private Collider campusGround;
         [Tooltip("啟用時會在場景開始後立即使用校園地面隨機生成一局；全球地圖流程會關閉此項，等玩家放置敵人後再開始。")]
         [SerializeField] private bool beginRoundOnStart = true;
@@ -132,7 +132,7 @@ namespace MR2FLY
             {
                 if (campusGround == null)
                 {
-                    Debug.LogError("[MR2FLY] Automatic mission start requires the Campus Ground collider.", this);
+                    Debug.LogError("[MR2FLY] Automatic mission start requires a scene ground collider.", this);
                     enabled = false;
                     return;
                 }
@@ -753,14 +753,17 @@ namespace MR2FLY
             rootCollider.height = 2f;
             rootCollider.radius = 0.35f;
 
-            Material material = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
-            material.color = new Color(0.18f, 0.28f, 0.12f);
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material material = shader != null ? new Material(shader) : null;
+            if (material != null)
+                material.color = new Color(0.18f, 0.28f, 0.12f);
             GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "Placeholder Body";
             body.transform.SetParent(root.transform, false);
             body.transform.localPosition = new Vector3(0f, 1f, 0f);
             body.transform.localScale = new Vector3(0.55f, 0.8f, 0.55f);
-            body.GetComponent<Renderer>().sharedMaterial = material;
+            if (material != null)
+                body.GetComponent<Renderer>().sharedMaterial = material;
             body.GetComponent<Collider>().enabled = false;
 
             GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -768,7 +771,8 @@ namespace MR2FLY
             head.transform.SetParent(root.transform, false);
             head.transform.localPosition = new Vector3(0f, 1.95f, 0f);
             head.transform.localScale = Vector3.one * 0.42f;
-            head.GetComponent<Renderer>().sharedMaterial = material;
+            if (material != null)
+                head.GetComponent<Renderer>().sharedMaterial = material;
             head.GetComponent<Collider>().enabled = false;
             return root;
         }

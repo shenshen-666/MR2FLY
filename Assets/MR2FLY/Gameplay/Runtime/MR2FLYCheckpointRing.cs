@@ -50,6 +50,8 @@ namespace MR2FLY
         public void SetCompleted(bool completed)
         {
             IsCompleted = completed;
+            if (trigger != null)
+                trigger.enabled = !completed;
             if (material == null)
                 return;
 
@@ -59,7 +61,8 @@ namespace MR2FLY
             material.color = color;
             if (material.HasProperty("_BaseColor"))
                 material.SetColor("_BaseColor", color);
-            trigger.enabled = !completed;
+            if (material.HasProperty("_UnlitColor"))
+                material.SetColor("_UnlitColor", color);
         }
 
         private void OnTriggerEnter(Collider other)
@@ -126,11 +129,18 @@ namespace MR2FLY
         private static Material CreateTransparentMaterial()
         {
             Shader shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            if (shader == null)
+                return null;
+
             Material result = new Material(shader) { name = "MR2FLY Ring Runtime Material" };
-            result.SetFloat("_Surface", 1f);
-            result.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            result.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            result.SetFloat("_ZWrite", 0f);
+            if (result.HasProperty("_Surface"))
+                result.SetFloat("_Surface", 1f);
+            if (result.HasProperty("_SrcBlend"))
+                result.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            if (result.HasProperty("_DstBlend"))
+                result.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            if (result.HasProperty("_ZWrite"))
+                result.SetFloat("_ZWrite", 0f);
             result.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             result.renderQueue = (int)RenderQueue.Transparent;
             return result;

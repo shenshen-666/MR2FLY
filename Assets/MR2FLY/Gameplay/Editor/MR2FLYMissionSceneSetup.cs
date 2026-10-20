@@ -9,7 +9,6 @@ namespace MR2FLY.Editor
     internal static class MR2FLYMissionSceneSetup
     {
         private const string ScenePath = "Assets/MR2FLY/Scenes/QuestDev.unity";
-        private const string IntegratedScenePath = "Assets/MR2FLY/Scenes/CesiumPreview.unity";
         private const string ResultScenePath = "Assets/MR2FLY/Scenes/MR2FLY_Result.unity";
         private const string ExplosionPrefabPath = "Assets/JMO Assets/WarFX/_Effects (Mobile)/Explosions/WFXMR_Nuke.prefab";
         private const string ExplosionClipPath = "Assets/MR2FLY/Gameplay/Audio/Explosion_Nuke.mp3";
@@ -24,8 +23,23 @@ namespace MR2FLY.Editor
             MR2FLYDroneController drone = Object.FindFirstObjectByType<MR2FLYDroneController>(FindObjectsInactive.Include);
             GameObject groundObject = GameObject.Find("Campus Ground (1 unit = 1 meter)");
             Collider ground = groundObject != null ? groundObject.GetComponent<Collider>() : null;
+            if (ground == null)
+            {
+                float largestArea = 0f;
+                foreach (TerrainCollider terrainCollider in Object.FindObjectsByType<TerrainCollider>(
+                             FindObjectsInactive.Include, FindObjectsSortMode.None))
+                {
+                    float area = terrainCollider.bounds.size.x * terrainCollider.bounds.size.z;
+                    if (terrainCollider.enabled && area > largestArea)
+                    {
+                        ground = terrainCollider;
+                        largestArea = area;
+                    }
+                }
+            }
             if (drone == null || ground == null)
-                throw new System.InvalidOperationException("QuestDev must contain the MR2FLY drone and Campus Ground before installing gameplay.");
+                throw new System.InvalidOperationException(
+                    "QuestDev must contain the MR2FLY drone and either Campus Ground or an enabled TerrainCollider before installing gameplay.");
 
             GameObject missionObject = GameObject.Find("MR2FLY Mission");
             if (missionObject == null)
@@ -70,7 +84,7 @@ namespace MR2FLY.Editor
             EditorSceneManager.SaveScene(resultScene, ResultScenePath);
             EditorBuildSettings.scenes = new[]
             {
-                new EditorBuildSettingsScene(IntegratedScenePath, true),
+                new EditorBuildSettingsScene(ScenePath, true),
                 new EditorBuildSettingsScene(ResultScenePath, true)
             };
 

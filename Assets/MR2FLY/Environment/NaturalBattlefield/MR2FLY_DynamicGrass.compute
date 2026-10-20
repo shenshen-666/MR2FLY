@@ -1,0 +1,118 @@
+#pragma kernel GenerateGrass
+
+#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+
+struct GrassInstance
+{
+    float3 position;
+    float seed;
+    float3 normal;
+    float grassWeight;
+};
+
+Texture2D<float4> _Heightmap;
+Texture2D<float4> _ControlMap;
+SamplerState sampler_linear_clamp;
+AppendStructuredBuffer<GrassInstance> _GrassData;
+
+float3 _TerrainPosition;
+float3 _TerrainSize;
+float4 _HeightmapTexelSize;
+float3 _CameraPosition;
+float _Spacing;
+float _DrawDistance;
+float _FullDensityDistance;
+float _MinimumGrassWeight;
+float _MinimumNormalY;
+int2 _GridMinimum;
+int2 _GridSize;
+int _Thinning;
+
+uint GrassHash(uint value)
+{
+    value ^= value >> 16;
+    value *= 0x7feb352d;
+    value ^= value >> 15;
+    value *= 0x846ca68b;
+    value ^= value >> 16;
+    return value;
+}
+
+uint CellHash(int2 cell, uint salt)
+{
+    return GrassHash(asuint(cell.x) * 73856093u ^ asuint(cell.y) * 19349663u ^ salt);
+}
+
+float Random01(uint value)
+{
+    return (GrassHash(value) & 0x00ffffffu) / 16777215.0;
+}
+
+float SampleHeight(float2 uv)
+{
+    float2 sampleUV = (saturate(uv) * (_HeightmapTexelSize.zw - 1.0) + 0.5) * _HeightmapTexelSize.xy;
+    float packedHeight = UnpackHeightmap(_Heightmap.SampleLevel(sampler_linear_clamp, sampleUV, 0));
+    // Unity Terrain encodes its usable height range in 0..32766 of a 16-bit UNorm texture.
+    return packedHeight * (65535.0 / 32766.0) * _TerrainSize.y + _TerrainPosition.y;
+}
+
+[numthreads(8, 8, 1)]
+void GenerateGrass(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= (uint)_GridSize.x || id.y >= (uint)_GridSize.y)
+        return;
+
+    uint linearIndex = id.y * (uint)_GridSize.x + id.x;
+    if (_Thinning > 1 && linearIndex % (uint)_Thinning != 0u)
+        return;
+
+    int2 cell = _GridMinimum + int2(id.xy);
+    uint seed = CellHash(cell, 0x9e3779b9u);
+    float2 jitter = float2(Random01(seed), Random01(seed ^ 0x68bc21ebu)) - 0.5;
+    float2 worldXZ = (float2(cell) + jitter * 0.86) * _Spacing;
+
+    float2 terrainUV = (worldXZ - _TerrainPosition.xz) / _TerrainSize.xz;
+    if (any(terrainUV <= 0.001) || any(terrainUV >= 0.999))
+        return;
+
+    float distanceFromCamera = distance(worldXZ, _CameraPosition.xz);
+    if (distanceFromCamera > _DrawDistance)
+        return;
+
+    float grassWeight = _ControlMap.SampleLevel(sampler_linear_clamp, terrainUV, 0).r;
+    float surfaceDensity = saturate((grassWeight - _MinimumGrassWeight) /
+                                    max(0.001, 1.0 - _MinimumGrassWeight));
+    surfaceDensity = sqrt(surfaceDensity);
+    if (Random01(seed ^ 0xb5297a4du) > surfaceDensity)
+        return;
+
+    float distanceDensity = 1.0;
+    if (distanceFromCamera > _FullDensityDistance)
+    {
+        distanceDensity = saturate((_DrawDistance - distanceFromCamera) /
+                                   max(0.001, _DrawDistance - _FullDensityDistance));
+        distanceDensity *= distanceDensity;
+    }
+    if (Random01(seed ^ 0x1b56c4e9u) > distanceDensity)
+        return;
+
+    float2 texelX = float2(_HeightmapTexelSize.x, 0.0);
+    float2 texelZ = float2(0.0, _HeightmapTexelSize.y);
+    float heightLeft = SampleHeight(terrainUV - texelX);
+    float heightRight = SampleHeight(terrainUV + texelX);
+    float heightDown = SampleHeight(terrainUV - texelZ);
+    float heightUp = SampleHeight(terrainUV + texelZ);
+    float stepX = max(0.001, _TerrainSize.x * _HeightmapTexelSize.x * 2.0);
+    float stepZ = max(0.001, _TerrainSize.z * _HeightmapTexelSize.y * 2.0);
+    float3 normal = normalize(float3(-(heightRight - heightLeft) / stepX, 1.0,
+                                     -(heightUp - heightDown) / stepZ));
+    if (normal.y < _MinimumNormalY)
+        return;
+
+    GrassInstance grass;
+    grass.position = float3(worldXZ.x, SampleHeight(terrainUV) + 0.025, worldXZ.y);
+    grass.seed = Random01(seed ^ 0x85ebca6bu);
+    grass.normal = normal;
+    grass.grassWeight = grassWeight;
+    _GrassData.Append(grass);
+}

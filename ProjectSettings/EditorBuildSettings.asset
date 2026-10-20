@@ -6,8 +6,8 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/MR2FLY/Scenes/CesiumPreview.unity
-    guid: 86b2815ef4d681b4ca93423299c71168
+    path: Assets/MR2FLY/Scenes/QuestDev.unity
+    guid: e33adda837ea045439bbc0861dadd90d
   - enabled: 1
     path: Assets/MR2FLY/Scenes/MR2FLY_Result.unity
     guid: 2f1b19f4b2bb4b749b23396e85693a53
