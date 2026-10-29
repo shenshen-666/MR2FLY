@@ -1,14 +1,267 @@
 # MR2FLY 結構化專案狀態
 
+## 最新檢查點｜2026-10-29 Windows 建置、實跑與舊版本清理
+
+- 使用者確認目前環境可接受，授權建置、移除先前版本備份／舊Build並推送GitHub；另明確選擇「只推完整Unity專案，Windows成品留本機」，並允許短暫顯示遊戲視窗驗證。沒有授權公開成品、建立Release或更改遠端可見性。
+- 官方Unity CLI技能沿用固定beta.13，使用運行中的Editor原生`build`／`build_status`。`build_7d2fc5fe163f`結果Succeeded：StandaloneWindows64、Development＋DetailedBuildReport、34.523秒、1,321,708,025 bytes、0錯誤／4警告。輸出`Builds/MR2FLY/MR2FLY.exe`；須保留整個MR2FLY輸出資料夾。既有Editor建置選單只統一輸出路徑與報告名稱，沒有改Runtime、場景或遊戲規則。
+- 最終可見視窗Player實跑PASS，測試後自行關閉：部署48固定NPC、任務49人、8車、兩短橋、目標活動／命中、誤殺計分及重新部署。部署／飛行／結算三張實際PNG均逐張目視通過。1920×1080、i5-12500H／RTX4060Laptop、30.008秒2670幀，平均88.97FPS、P95 11.13ms，實際車體最高22.004km/h。這是Editor與其他應用並行的靜態出生視角短測，不是完整車隊往返、戰鬥尖峰、正式Release效能或Quest硬體驗收。
+- 首輪隱藏視窗雖功能PASS，三張PNG全黑，未計為視覺通過；取得使用者顯示授權後重跑才得到上述最終畫面證據。原始兩輪報告皆留在`.scratch/release/2026-10-29/`，沒有用第二輪覆蓋失敗證據。
+- 4項建置警告為Player未配置Pipeline Runtime（開發工具不隨遊戲啟用）、保留Cesium點雲Shader的Vertex初始化、NMSCompute兩處有號／無號比較。保留既有未連接XR的日誌訊息，不為本次Windows交付改XR或套件。
+- 清理已完成：3個舊成品`Builds/Windows`、`NPCBattlefield`、`UIBattlefield`，兩組scratch基線、`Logs/Backups`、`Assets/MR2FLY/Scenes/Backups`及明確的BattlefieldMission場景快照，共41個目標、1989檔、7,048,108,046 bytes（約7.05GB，非磁碟可用空間量測）。Assets備份先核對6個正式Scene／BuildProfile依賴為0，再經AssetDatabase刪除；其餘經PowerShell確認絕對範圍及無reparsepoint後使用LiteralPath刪除。
+- **先前各段所述的舊Build與Scene備份路徑已依本次使用者要求刪除，不能再當作可用回復點。** 正式QuestDev／CesiumPreview／BattlefieldMission／NPCPrototype、來源素材、重建工具實際需要的Terrain輸入、文字紀錄與驗證報告、Git歷史及這次新成品均保留。
+- 收尾Editor仍在BattlefieldMission、Edit Mode、dirty=false、compiling=false；58個保護檔在建置後核對全同。活動Scene SHA為`900DFCD84B99D21220E8CC1924607373995AA9012CFE8C9645179EAA629B50B0`，活動Terrain SHA為`0CE5DD6295940176B63C3494908D93A38B78DE2A5D9E0E1E496B6A3C4761267E`。原三項手動編輯保留；沒有新增Inspector欄位。
+- GitHub目標沿用`https://github.com/shenshen-666/MR2FLY.git`的main。Builds／Logs／Library／.scratch等不提交；推送前檢查大型普通Git blob、LFS及常見金鑰特徵。完整交付與工具紀錄見`Docs/Deliveries/2026-10-29/建置與發佈紀錄.md`；推送完成狀態在本節後續補記，不把已暫存視為已推送。
+
+```yaml
+本輪授權: Windows建置、舊成品與版本備份清理、完整專案推送GitHub
+目前場景: BattlefieldMission，已保存，Edit Mode
+CLI固定版本: 1.0.0-beta.13
+Windows成品: Builds/MR2FLY/MR2FLY.exe
+成品類型: Windows x64 Development測試版
+建置: Succeeded，0錯誤，4警告
+可見Player驗證: PASS，三張實際畫面已檢視，測試程序已自行退出
+舊成品與指定備份清理: 完成，約7.05GB
+GitHub交付範圍: Unity專案來源，不含Build
+下一步_已確認: 完成本輪commit、push與遠端hash核對；沒有新增功能計畫
+```
+
+## 最新完成｜2026-10-29 原路網、草地保留、中央戰損與坡面戰壕修正
+
+- 目前完成場景為 `Assets/MR2FLY/Scenes/BattlefieldMission.unity`；本輪沒有重建QuestDev／CesiumPreview，也沒有改UI腳本、Resources、無人機、NPC行為或Quest設定。Unity CLI依使用者要求固定 **1.0.0-beta.13**，Editor／URP／Pipeline／套件不升級。
+- 操作交接：UI聊天已明確釋放PID7192／port7800後才開始實作。先以SaveScene(saveAsCopy)保存當時記憶體；before_apply／before_resume副本SHA均為`C286509BB208332459AC9B5933A2EF94D2227DA913DF8FC5C4278376E96B7DE5`，與交接快照一致。原三項手動編輯已保存並最終精確核對：Supply Truck localY14.58、Supply Truck Wheels inactive、Stacked Small Crate localY118.475；不是本輪新增設計。
+- 最新明確決策優先於早期方案：使用者要求保留草色地塊、移除場景plant_flatTall、換更有層次的中央戰火／硝煙；之後否決道路被混色壓低辨識度，並確認只恢復原主路／西包抄／東高地／渡口／河岸五線，不恢復後加粗車隊泥帶。另授權局部修不合理坡面戰壕與非戰爭尖突；這取代早期「高度完全不改」限制，但不准全圖抹平或填掉彈坑。
+- 活動Terrain改為本輪獨立 `Environment/BattlefieldNaturalization/MilitaryLogistics_CorrectedTerrain.asset`，1400×1400m。原MilitaryTerrain、共享V2、完整保草版NaturalTerrain及前一局部戰損版皆保留；兩個導航Surface只烘焙到本輪Navigation資料夾。原48固定NPC、12持槍守衛、17功能車（8調度＋9停放）、四雙車隊、四對聊天及南北36×8.7m通行面不改。
+- 診斷與修正：同一採樣口徑原路網1948個非水下中心，泥土權重不足.65的採樣1338→0，修正後最低約.769；活動坡面戰壕擺件103→0，停用保留、低地166件仍啟用。局部回填格點3105（最大2.1m）及尖突平滑71格（限幅.6m）；實際資產讀回4198401格中3215格高度差>.001m、最大2.099m。兩種格點數門檻不同，不混稱。8個彈坑及1.45倍半徑保護圈逐點高度差 **0**，河道／橋頭與整體山勢保護。
+- 草地與布景：原草層貼圖／顏色保留；868944個原草權重≥20%的像素中，776021個六層完全相同（89.31%），其餘集中於確認的原道路、中央荒涼過渡與坡面修復。原6000棵Terrain樹逐筆完全一致，追加1200棵；林下360、河岸144、路肩180、四營地周邊48物件。指定`KenneyNature_plant_flatTall`場景170實例已移除、來源Prefab保留。
+- 中央戰損：12處燃燒／悶燒、12主次煙柱＋3低處漂煙、24火粒子系統（12組2×2火焰動畫）、52焦黑實體碎片與3台靜態燒毀車體；原17功能車不減少。舊BattlefieldVFX的Smoke／Fire及另一Battlefield Damage Expansion的24個無碰撞煙火根停用保留，Dust與其他布景不刪。河水沿用原動態Shader，只調本輪獨立材質色彩／泡沫反差與流速。
+- 新煙霧取自MirzaBeig/GPU-Fog-Particles，固定提交`324e6ce9444b997293644d3b049f891365999743`，Unlicense；僅引入URP Shader與授權。3處冗餘深度紋理uniform移除後編譯及實際使用無錯誤；沒有外部執行腳本／Packages／ProjectSettings匯入。火焰沿用既有WarFX Natural／Natural Broad及動畫，植被沿用現有Innerverse／Kenney，原素材不改。煙霧是粒子近似體積，不是真流體或AI遮蔽／傷害功能。
+- 最終回歸：48人／8車841路段PathComplete；8車完整往返、兩橋各2車完整跨越且單車預約，逐幀實際最高22.01538km/h，扣除正常35度坡面位移後額外高度差最大.015m。停讓PASS（擋車3秒位移.290m、移開5秒恢復22.080m）；雙人交談12項PASS（互相指定、距離／面向、Talk／Listen與骨架、恢復職務、冷卻重聊、威脅／死亡中斷）。
+- 真實動態與畫面：最終探針幀19125→19200，同一46顆煙粒子最大位移7.768m、可見火焰循環時間變化、GPU草緩衝區有效。首個探針選到視野外PauseAndCatchup火點而失敗，原報告保留；改面向被測火點及循環時間判斷後PASS，沒改特效迎合驗證。另修本輪scratch驗證器退出Play後才重載Scene的時機；未改Runtime。
+- 保護與Console：最終完整性核對、三個原手動欄位、來源Prefab、7200樹、無臨時相機、TimeScale1、Scene dirty=false均PASS。58保護檔SHA全同；最後Console錯誤增量0、即時錯誤0，未清除歷史紀錄。保留既有MetaXR未連Link、第三方過時API及Mission未指定AgentType查路警告，不越界改Mission／XR；截圖API改寫輸出到Assets/Logs所留孤立meta已清理，其警告保留為工具歷史。
+- 證據與工具：官方unity-cli／AI Navigation技能、diagnose的同口徑失敗→通過採樣、PowerShell／rg／SHA、Unity原生Scene／Terrain／NavMesh API、run_script／eval／recompile_status／console／原生Game View。報告`Logs/EnvironmentNaturalization-*.txt`，最終圖`Final-Road`／Warzone／TrenchSlope／四營地／RiverWater／BurntWreck；完整紀錄 `.scratch/environment-naturalization/2026-10-29/`，素材與重建／回復說明在生成資料夾`README.zh-TW.md`。新工具只在Editor，沒有新增Runtime Inspector欄位；未來新增可編輯欄位仍須中文Tooltip。
+- 本輪Scene已保存，Editor回Edit Mode；原UI及NPC Windows成品保留，**這次沒有重建exe或做獨立Player效能／Quest硬體驗收**。低面數風格仍保留，不宣稱與主參考051207藝術圖1:1／GIS或已達寫實品質。未Commit／推送；本輪範圍完成，沒有新增未確認的後續工作。
+
+```yaml
+環境工作狀態: 本輪已完成並保存，等待使用者試玩回饋
+目前場景: BattlefieldMission
+活動Terrain: BattlefieldNaturalization/MilitaryLogistics_CorrectedTerrain.asset
+CLI固定版本: 1.0.0-beta.13
+原五路網: 已恢復，非水下1948中心採樣PASS
+坡面活動戰壕: 0，不合理擺件停用保留
+戰爭彈坑: 8區及保護外圈高度差0
+原草綠區六層完全保留比例: 89.31%
+Terrain樹: 原6000全同，新增1200
+人車: 48固定NPC，17功能車，8車往返及南北橋PASS
+停讓與聊天: PASS
+保護檔SHA: 58項全同
+場景保存: true，dirty=false
+測試模式收尾: Edit Mode，TimeScale1，無臨時QA物件
+本輪未做: Windows重建、Player效能基準、Quest驗收、無人機或UI改動、commit或push
+下一步_已確認: 無新增計畫；等使用者試玩意見
+```
+
+## 最新完成｜2026-10-29 UI 套用、HUD 與地名動畫
+
+- 使用者已正式授權將原概念稿套用，包含部署、飛行HUD、成功／未完成結算，地名出場及滑鼠移入輕跳，選區圈代表實際部署範圍；之後要求更貼近原稿比例、標誌與裝飾，並指定使用重新繪製的森林／道路／河流地圖質感。
+- 已實作：`MR2FLYBattlefieldUI.cs`、新增 `MR2FLYTacticalGraphic.cs` 與 `MR2FLYMapLocationLabel.cs`；Mission僅新增三個唯讀UI資料屬性；Resources/MR2FLY/UI有藝術地圖與原稿靜態品牌／裝飾／按鈕來源。可調欄位均有中文Tooltip。沒有改無人機、NPC、人車與地形規則。
+- 驗證：`Logs/UI-Integration-PlayMode.txt` 最終120項UI／文字高度PASS；含真正逐幀動畫、暫停仍跳動、固定命中框、地名點擊傳遞、實際選區直徑、4卡片、正式開始、49人交接、照片／特徵、HUD計時、準星、成功／未完成及分數；正式重新部署按鈕亦驗證回48人。
+- Windows：獨立輸出 `Builds/UIBattlefield/MR2FLY_UI.exe`，原NPCBattlefield保留；最終Succeeded、0錯誤／4警告、1,319,967,385 bytes。2026-10-29 06:10最終版1920×1080實跑PASS：49人／8車30秒、誤殺計分／重新部署、車體最高22.00km/h；2677幀、約89.23FPS／P95 11.14ms。Editor同時存在，短測不作版本效能比較、Quest或戰鬥尖峰驗收。
+- 畫面：已依使用者原稿修正寬地圖、右卡比例、原稿標誌與主按鈕、地名無底框及結算狀態圖示；結算改不透明底，消除前張HUD透出。**更正先前缺字判讀**：同回呼舊圖、前次圖及延後.6秒的新圖SHA-256完全相同（493E185D…），目視覆核文字完整，沒有證據證實字型缺字故障或延後截圖修復了它；延後僅保留為開發驗證取穩定畫面的安排。
+- 原生截圖與報告：`Logs/UI-PCPlayer-Deployment.png`／Flight／Result、`UI-PCPlayer-Probe.txt`／json，最終三圖均已目視檢查。詳細紀錄 `Docs/UI_Design/2026-10-29/執行紀錄.md`、使用交接文件及 `.scratch/ui-integration/2026-10-29/`。
+- 原場景有三個未保存差異：Supply Truck局部Y14.58、Supply Truck Wheels停用、Stacked Small Crate局部Y118.475，開工snapshot保存。BuildPipeline會詢問／保存場景；曾在建置後還原磁碟基線，並用GlobalObjectId精確恢復三個記憶體差異，全文快照比對相同。僅MarkSceneDirty不足，之後Import可能重載，應使用scratch中的 `MR2FLYRestoreUnsavedScene.cs` 實際全文驗證。41保護檔在已完成的還原核對時全同。
+- 對話框已解除：使用者回覆誤按Save，最後建置完成後又按Ignore保留Editor內容。`MR2FLYRestoreUnsavedScene.cs`全文核對PASS：記憶體等於開工未保存快照、磁碟等於原磁碟版、dirty=true；41保護檔SHA全同，證據 `unsaved-restoration-proof.json`／`protection-final.json`。未執行遭拒的Don't Save，沒有殺Editor。
+- 另一工作：使用者明確授權傳訊指派「規劃地圖場景生成」聊天 `019f5132-6d93-7ae2-b0cc-0a17e63ca222` 補環境並修粗大道路；最終主要參考為 `C:/Users/user/OneDrive/圖片/Screenshots/螢幕擷取畫面 2026-10-29 051207.png`。UI收尾已透過send_message_to_thread明確釋放Editor，wait_threads確認對方已active。交接時BattlefieldMission、Edit Mode、compiling=false、dirty=true；已要求其先另存副本、保留原三個未保存差異、不碰UI腳本／Resources。環境尚在另一聊天執行，不能把指派／交接當成環境已完成。
+- 本輪UI範圍已完成，沒有新增未確認的UI功能。已授權的後續工作為另一聊天的環境補強與粗路修正；Quest尚未驗收，未Commit／推送。
+
+## 最新完成｜2026-10-29 人車多樣化、聊天與短橋修正
+
+- 使用者範圍：增加NPC／坦克種類與人口，替換方塊樹，依營地任務調度車隊，增加跨河通道；追加NPC雙人聊天。原無人機核心與Quest仍延後。
+- 使用者已確認：保留現有約兩倍坦克尺寸、優先有份量。Stuart量測約4.46m寬／9.59m長，不按實車1:1縮小。
+- 使用者最新否決：200×32m灰色方橋與為此新增的粗泥土路過度突兀。該版路寬／整坡決策已撤回，不能拿舊橋圖片當交付。
+- 已保存場景：48名固定NPC（四營地各12、四職務各3），12持槍守衛；一般人員服裝／帽型／背包等完整組合超過20種。17款WW2車型各一台，8台分四支雙車隊、9台停放；保留實際來源貼圖的18份URP車身／履帶材質。
+- 短橋決策：採用EmaceArt免費Roadside Tales橋模組，南北各36m長、9.5m總寬／8.7m通行面，補連續木板、縱樑與落河床支柱。預約單車通行；不是原大灰板橋。原作者允許免費個人／商業遊戲使用，非CC0。來源SHA與清單保存scratch。
+- 地形保護：MilitaryTerrain是獨立副本；GetHeights與GetAlphamaps全點比對原資料完全相同，原6000棵Terrain針葉樹恢復；Unity場景API恢復168個被寬路移除的植被。原方塊樹改為既有UNS針葉樹，不額外為道路清林。
+- 路網：主營地↔北部山腳集結點↔東營地↔南入口↔主營地；北部在自然平地交接，東部繞緩坡，不挖寬路。22km/h行軍／12橋面／8營地、24秒交接；這些是遊戲值。大車導航半徑3.6／高7／坡30／台階.8，按放大車體半寬設定，原Humanoid與舊車型設定保留。
+- 南橋斷點已定位：原11顆Ford Stone的NotWalkable碰撞穿進橋面，移至橋旁後PathComplete；不是以加厚隱形河壩或拓寬地形解決。對照過程未保存的厚橋下碰撞已撤回。
+- 聊天已PASS12項（18:18:48）：四對互相面向、Talk／Listen與手臂骨架更新、10秒結束恢復職務、18秒冷卻重聊、威脅／死亡中斷；新增LOS防止隔牆聊天，無新增語音。
+- 車隊測試：前輪八車完成往返及兩橋跨越，但導航重新投影／避讓會把實際車體推移過快，失敗報告保留。現已以逐幀車體位移限速與停讓固定位置，最終43項人車／跨橋檢查PASS；八車各至少兩次營地交接，南北兩橋各兩車完整跨越且無雙車同時入橋，實際最高22.024km/h。NavMeshAgent.velocity內部回報仍會尖峰，不把它當成畫面實際速度已穩定的證據。
+- 工具與驗證：PowerShell／rg／SHA基線、Unity CLI eval／run_script／job／recompile_status，模型剖面與實景PNG檢視；每次來源修改明確Refresh＋RequestScriptCompilation，避免載入舊DLL。62個NPC Runtime可編輯欄位均有中文Tooltip，12保護檔與開工基線相同。
+- 清理：WW2來源FBX／貼圖89檔SHA相同；18來源材質經Unity格式回存／既有URP轉換不作位元相同宣稱。已清除本輪重複解包270,255,046 bytes，官方快取與已匯入來源保留。未用橋模型及解包／重複包已清理，合計274,858,525 bytes（約262MiB）。
+- 73項任務回歸與13項3m急閃均PASS。坡面連續性檢查改以水平位移×tan35度扣除正常爬坡，額外高度差最大.010m；先前單用1m／frame不適合五倍模擬，失敗報告保留，沒有改地形來迎合測試。橋資產已比對所有保存場景相依性，清除44個未用模型／Prefab等1,446,093 bytes；模型與色板2/2來源SHA相同。人車停讓亦PASS：擋車3秒位移.0155m，離開後5秒恢復行駛9.71m。最終Windows重建Succeeded／0錯誤／1警告／1,305,867,665 bytes，已實跑PASS（49人、8車、四組聊天、目標活動／誤殺計分／重新部署），車體最高22.003km/h。12個保護檔最終SHA全同。沒有Commit或推送。
+
+- 最終交付：Assets/MR2FLY/Scenes/BattlefieldMission.unity已保存；Builds/NPCBattlefield/MR2FLY_NPC.exe已更新並實跑，需保留整個輸出資料夾。2026-10-29收尾時未偵測到Editor程序，未重新開啟；測試Player已正常退出。
+- 最終PC紀錄：Logs/NPC-Military-PCPlayer-Final.txt／json；1280×720、i5-12500H／RTX4060Laptop、30秒49人／8車背景模擬，平均80.35FPS／P95 14.68ms。此次Editor沒有程序；Probe JSON的通用note仍寫Editor同時運行，以實際程序盤點為準。不作同環境效能比較、戰鬥尖峰或Quest驗收。
+- 建置收尾：首輪Succeeded但Meta XR複製舊RuntimeActionBindings.json報已存在；已備份並移除單一舊輸出檔後重建，0錯誤／1警告。未修改XR套件、輸入設定或無人機。首輪Windows及最終Windows皆PASS，但不是宣稱相同建置連跑兩輪。
+- 保護核對例外：原共享Terrain二進位SHA與16:15紀錄不同（目前65BBDA09…，檔案17:26寫入），沒有原二進位副本，無法定位內部差異；未擅自覆寫，不列為完整位元未改。18:11高度與道路貼圖逐點比對新場景副本和目前原Terrain完全相同。詳見Logs/NPC-Military-OriginalTerrain-Protection.txt。其他12項SHA全同。
+- 已完成使用者這輪授權範圍；未新增下一階段承諾。可接續依使用者試玩意見調整橋風格與配置，無人機核心／受損與Quest仍延後。
+## 最新補充｜2026-10-28 UI 視覺提案與 Holopix 提示詞
+
+- 使用者要求：參考兩張黑灰黃情報介面／軍事準星圖片，製作符合本專案的 UI 提示詞與圖片，交給 Holopix 製作。本輪範圍是設計素材，不是 Unity 實裝。
+- 已交付：`Docs/UI_Design/2026-10-28/` 內有部署、飛行 HUD、結算三張概念 PNG（各 1672×941），以及無字透明元件參考板（2023×777 RGBA）、`Holopix提示詞與製作指南.md`、`執行紀錄.md`。
+- 提案決策：霧黑／暖白／戰術黃、少量紅色扣分、原色人物縮圖；保留外貌與大概區域部署、照片與兩項特徵辨認、現有準星及結算。飛行中央留白，不加入血量、彈藥、電池、雷達、透視與自動鎖定。
+- 工具與驗證：PowerShell／rg／Git／view_image 核對現況；內建 image_gen 生成四張並修整一次元件板；web 查核 Holopix 官方首頁，app 頁未能讀取，未登入或消耗 Holopix 點數。System.Drawing 唯讀確認 PNG 尺寸及元件板 Alpha；41 個 Runtime／場景／Packages／ProjectSettings 保護檔 SHA-256 相同，證據 `.scratch/ui-art-direction/2026-10-28/verification.json`。
+- 界線：AI 圖內地形、角色、比例尺、部署圈及示例文字不是正式遊戲資料；後續須以現有地圖／Portrait 與 Unity 文字取代。元件板未切片，不是完成的 Sprite Atlas；1920×1080 是製作基準，非本輪生成尺寸。未修改 Unity 場景／腳本，未驗證新 UI Runtime 或 Quest。
+- 下一步確認：本輪提示詞與圖片製作已完成；使用者尚未確認最終配色／版面或實裝，不將整合、新功能或 Quest 改版列為已授權下一階段。原玩法與建置檢查點如下，仍然有效。
+
 ## 目前檢查點
 
-- 檢查點：`光圈通過音效與敵人驚嘆號 — 已完成，15 項執行檢查通過`
-- 日期：2026-09-23（Asia/Taipei）
-- 使用者確認：新增經過光圈時的音效，並將敵人發現玩家時的驚嘆號放大一些。
+- 檢查點：`32 人／8 坦克／大型煙火與 3m 急閃已交付；42 項擴充、13 項急閃、72 項任務、人車停讓及同版 Windows 兩輪 PASS`
+- 日期：2026-10-28（Asia/Taipei）
+- 使用者確認：先以 PC 完成自主戰場 NPC 與搜尋擊殺玩法，玩家選外貌及區域後隨機部署目標；誤殺扣分，反擊受損留到下一階段；2026-10-28 改用較寫實免費角色，取代先前嚴格 CC0／低面數人物限制；不調整無人機。
 - 用途：這是上下文壓縮後的專案現況來源。後續開始工作前先讀本檔，再讀相關專門文件。
 - 版本狀態：`D:\UNITY\MR2FLY` 已是 Git Repository；本檢查點保存目前執行結果與決策，但本次沒有建立 Commit。
 
-## 本輪執行狀態（2026-09-23）
+## 本輪最終交付狀態（2026-10-28 14:12）
+
+| 項目 | 保存狀態與驗證 |
+| --- | --- |
+| 場景與入口 | BattlefieldMission 已保存，Editor 停在 Edit Mode、dirty=false；Windows 位於 Builds/NPCBattlefield/MR2FLY_NPC.exe，需保留整個資料夾 |
+| 人口 | 四營地各八人，32 固定 NPC＋1 部署目標，八名持槍守衛；全員導航啟用、動畫控制器引用有效 |
+| 感知與反應 | 45m／90 度目視、14m 聽覺、.6 秒目擊確認；頭身均遮蔽的掩體、抵達蹲伏、近距呼叫最多兩名守衛 |
+| 急閃 | 俯衝進入身體中心 3m，守衛翻滾／其他人滑步；.65 秒、約 2.2m、冷卻 3 秒，受導航與碰撞限制；普通飛行不觸發，沒有無敵 |
+| 載具與煙火 | 四台停放 Sherman＋四台巡邏 Stuart；獨立寬車體導航與人員停讓；新增十二處大型煙火，共 66 組粒子系統 |
+| Editor 證據 | NPC-Camp-Expansion-Final-PlayMode 42 PASS、NPC-Emergency-Dodge-Final-PlayMode 13 PASS、NPC-Camp-Expansion-Mission-PlayMode 72 PASS、NPC-Vehicle-Yield PASS |
+| Windows 證據 | NPC-Camp-Expansion-PCPlayer-Final 與 Repeat 均 PASS；同一 exe 兩輪各 30 秒，33 人及四車實際導航，車輛每輪各行駛約 60–62m；三張可見畫面已檢視 |
+| 建置與粗略效能 | Succeeded、0 錯誤／4 警告、1,030,014,189 bytes；1280×720、i5-12500H／RTX 4060 Laptop，兩輪平均 88.57／88.97 FPS、P95 11.22／11.15ms |
+| 保護與清理 | 十個保護檔 SHA 與開工基線一致；保留原 Humanoid 導航參數；53／53 中文 Tooltip；僅清除本輪解包複本 31,326,109 bytes；未 Commit／推送 |
+
+- 界線：急閃使用現有 Roll／Slide_Start，沒有新增獨立飛撲動畫。3m 的反應時間極短，原 15m 爆炸仍可能擊中閃避中的 NPC；煙火目前只影響畫面，不遮擋 AI 視線。未驗收 Quest、長時間或戰鬥尖峰效能。
+- 已保留問題紀錄：第一輪 Windows 坦克巡邏斷言曾失敗；只加入逐車量測並重新建置後，同版連續兩輪通過，沒有改巡邏邏輯，首次原因尚未重現或確定。不得把重跑通過說成已找到並修復該次原因。
+- 使用者已確認的方向仍是四類職務與戰場反應；坐下起身、交談交接、更細戰術、無人機受損及 Quest 尚未納入本輪完成，沒有新增未經使用者確認的下一階段承諾。
+
+## 營地人口、感知與 WW2 載具：過程與決策紀錄（歷史）
+
+- 使用者要求增加人口、稍縮短發現距離、以視覺／聽覺察覺無人機、尋找視線外掩體、呼叫士兵反擊，並使用已下載 WW2 Armed Forces Demo，在營地均衡擺放或巡邏；原無人機仍不調整。
+- 本輪基準：四營地各 8 人，共 32 名固定 NPC＋1 任務目標；目視 80→45m、視角 110→90 度、聽覺 24→14m，目視累積 .6 秒才確認。這些是試玩用可逆數值，不是使用者已確認的最終難度。
+- 導航盤點（Unity CLI 實際連線）：目前 BattlefieldMission 有 24 NavMeshAgent、1 個有效 1400×400×1400 PhysicsColliders NavMeshSurface，agentTypeID=0、2328 個 Modifier、0 Obstacle／Link。AI Navigation 2.0.9 已安裝，不升級套件。CLI beta.13 現可連上 PID 35688／port7800，直接用 Unity API，不再放臨時檔案指令橋。
+- 場景有未保存編輯，先用 Unity SaveScene(saveAsCopy) 保存 `.scratch/npc-camp-expansion/BattlefieldMission_before_live.unity`；本輪採原場景增量套用，不從舊 Prototype 覆蓋。腳本、磁碟場景及保護檔基線保存於同一 scratch 目錄。
+- WW2 來源：使用者快取包 `JonahH/3D ModelsVehiclesLand/WW2 Armed Forces Demo.unitypackage`，284,676,534 bytes；官方包頁 184465，免費／Standard Unity Asset Store EULA，版本與 SHA 見 `ww2-source.json`。包有 18 種坦克、獨立車輪／履帶／砲塔；本輪只匯入 Stuart／Sherman 與履帶的 17 個 FBX／材質／貼圖，約 31MB，未匯入第三方展示腳本、場景、整包其他載具。
+- 調度決策：每營地一台停放 Sherman 與一台巡邏 Stuart，共 8 台；停放車有碰撞與人形導航排除，可成為掩體。巡邏車用獨立 2.6m 半徑、3.4m 高、22 度坡度導航，不把寬坦克硬塞進人形路網；沒有新增坦克射擊／血量／玩家操控。
+- 行為實作：目擊後延遲求援、每次最多最近兩名 42m 內守衛，接獲訊息只前往最後已知位置，不繞過遮擋直接開火；非武裝目擊者會播 UAL 電話／求援姿態。躲避候選須通過頭／身體遮擋與完整路徑檢查；沒有掩體時向遠離威脅的方向撤離。感知與新增載具 Inspector 欄位附中文 Tooltip。
+- 工具紀錄：rg／Git／SHA 快照、官方 Asset Store 查核、tar 只取所需來源、Unity CLI status／命令 schema／eval／run_script 盤點及場景快照、apply_patch 程式。正在 recompile；尚未宣稱 32 人、求援、躲避與坦克巡邏已實測通過。
+- 場景套用已成功，`Logs/NPC-Camp-Expansion-Setup.txt`：32 人、八名持槍哨兵、四台停放 Sherman、四台巡邏 Stuart；西岸有跨營地路線，東營地保持本岸巡邏。北營地固定方形車路初次不連通，改選附近實際連通的寬車道路點後成功，不降低導航半徑來硬過障礙。
+- 新導航型別需將全域設定物件標記 Dirty 並 AssetDatabase.SaveAssets 才會寫回 NavMeshAreas.asset；只更新記憶體或 SaveToSerializedFileAndForget 不足。已確認持久檔包含新型別；原 Humanoid 半徑／坡度未改。原設定備份於 baseline/NavMeshAreas.asset。
+- 使用者追加要求更多、更大的戰場煙霧與火花。新增 `MR2FLYBattlefieldDamageSetup`，複用已轉 URP 的 WarFX 實例，營地外圍增加十二處大型煙柱／餘火／火花，設定循環、逐系統上限與自動剔除，不修改原地形、光照、後製或無人機。
+- 新驗證將實測 60m 不警戒、30m 確認後反擊、背後 10m 聲音只調查、牆壁遮擋、掩體頭身遮蔽與實際到達、附近守衛求援與失去威脅恢復職務，以及坦克車輪／導航與大型煙火畫面。目前尚未完成這輪 Play Mode／PC 驗收。
+- 已編譯成功並產生新畫面：`NPC-Expansion-TankPatrol.png`、`NPC-Expansion-CampAndSmoke.png`。初輪實際模擬確認 33 人合法導航、至少 29 人移動、四車各行駛約 58–63m、車輪轉動、60m 不警戒與確認時間生效；畫面已檢視，更多煙火可見。全場粒子由 18→66 組，新增十二處大煙火。
+- 測試重複 ResetForRound 時，原控制器的 lastTakeoff 需要一個真實放開按鍵幀；已只修測試為放開兩幀再按 T，沒有改無人機。另一輪遇到原單次隨機部署挑中小導航島，BeginMission 改為在所選區域最多重選八次、每次均需兩個連通路點；合法區域與出生距離限制保留，正在重驗。
+- `.scratch/npc-camp-expansion/tooltips-check.json`：49 個 Runtime SerializeField、49 個中文 Tooltip。十個既有保護檔目前無差異；新增載具型別僅改 NavMeshAreas.asset，原 Humanoid 設定保留。
+- 核心擴充行為已完整 PASS，封存 `Logs/NPC-Camp-Expansion-Core-PASS.txt`：32＋1 人、四車實際巡邏、貼地、遠近目視確認、視線遮擋、背後聽覺只調查、近距求援、不透視射擊、掩體實際遮蔽與威脅消失恢復職務。掩體檢查改在目標狀態達成時判定，避免等到 12 秒記憶已到期才檢查舊狀態。
+- 圖片與量測發現 AddComponent<NavMeshAgent> 自動依模型設了 baseOffset=1.7246m，造成坦克漂浮；生成器明設 0，Runtime 依 Terrain 修正偏移，四車離地已量測為 0.00m。沒有降低車輛烘焙半徑或讓坦克穿障。
+- 使用者追問「有躲避的動作嗎」：已說明一般 NPC 為跑向掩體→蹲伏，另有抬手求援；守衛為趕往支援／瞄準／反擊，翻滾／飛撲尚未接入。正在追加「抵達後實際 Crouch 狀態」與近距圖片驗證，隨後仍須原任務 72 項回歸與新版 Windows 測試，不因這個追問取消原擴充目標。
+- 追加蹲伏檢查已完成：`Logs/NPC-Camp-Expansion-Final-PlayMode.txt` 共 **42 項 PASS**，包含實際到達掩體目的地（距離 0）、Crouch 動畫與 `NPC-Expansion-CrouchCloseup.png`；圖片已檢視為單膝蹲低姿態。
+- 使用者再指定：翻滾／飛撲類瞬間急閃，在無人機俯衝靠近約 3m 時發生。已接入逐物理幀／畫面幀近距判定及移動線段檢查，普通飛行不觸發；守衛用 UAL1 Roll，一般人員用 UAL2 Slide_Start，兩者加速至 .65 秒，最多沿合法無障礙路線移動 2.2m、冷卻 3 秒。現有來源沒有另稱真正飛撲的新動畫，不以滑步冒充飛撲。
+- 急閃不改無人機、不瞬移、不加無敵，仍按 15m 原爆炸判定；3m 在原俯衝速度下反應時間極短，動作不保證避過爆炸。Runtime Inspector 新增四欄均有中文 Tooltip，預計共 53 欄。正在 `MR2FLYEmergencyDodgeValidation` 驗證，尚未把新急閃列為已通過。
+- 原任務回歸遇到目擊確認延遲後，固定 2.5 秒檢查恰在首次開火當幀，Shoot 進度為 0；已讓測試最多多等至 4.5 秒以觀察實際動畫，不取消射擊進度要求。接續仍須完整三輪回歸與新版 Windows 程式驗證。
+- 後續 Console 證據修正上述初步判斷：主要原因是人物生成工具 DeleteAsset／重建控制器更換 GUID，部分守衛的 runtimeAnimatorController 變成 null；延長測試窗口並不是修復。這也使急閃設了計時後在讀取動畫清單時 NullReference，計數未完成。
+- 已修生成工具：重用既有 AnimatorController、按名稱更新狀態，Combat 動畫以 CopySerialized 保留 GUID；Prefab 保存後同步匯入，場景守衛明確接回控制器並記錄 Prefab override。32 人控制器引用已逐一讀取全部為 true；新測試追加引用檢查，正在重驗急閃與原任務射擊。
+- 急閃最終 **13 項 PASS**，`Logs/NPC-Emergency-Dodge-Final-PlayMode.txt`，含普通飛行 2.8m 不觸發、俯衝 4.5m 不觸發、進入 3m 觸發翻滾／滑步、合法連續位移、冷卻不連發、閃避中照原爆炸受傷；Roll／Slide 圖片已目視檢查。求援不再打斷正在進行的急閃。
+- 原任務三輪 **72 項 PASS**，`Logs/NPC-Camp-Expansion-Mission-PlayMode.txt`，實際 Shoot 正規化進度 1.316；真實 T／Shift 碰撞、單獨誤殺、目標加旁人、重新部署均通過。Pipeline 背景幀要保持在同一 Editor session 跨重載推進；若命令仍執行要保留 exec sessionId 並等完成，不丟棄中間工作狀態。
+- 人車停讓額外實測 PASS：`Logs/NPC-Vehicle-Yield.txt`，在正行駛且路點未到的車前 5m 放置測試人員，車速降至 0／isStopped=true；移開後繼續行駛 85m。中間曾誤在未進入 Play Mode 的第 4 幀觀察，已排除並重新用正式 editor_play 及幀數驗證；最後捨棄臨時未保存變動，重新載入已保存場景，確認 32 人導航全啟用、控制器全有效、四車巡邏、Scene dirty=false。
+- `tooltips-check.json` 已更新 **53／53 中文 Tooltip**。本輪 PC 建置前已備份並清除輸出目錄舊 RuntimeActionBindings.json，避免前版 Meta XR 因 CopyTo 不覆寫而報錯，沒有修改 XR 套件或輸入設定。
+- 首輪 Windows 建置成功（0 錯誤、4 警告、1,030,014,073 bytes），但獨立程式的四車巡邏斷言失敗；32／33 人、控制器與部署已通過。失敗證據保存 `player-patrol-first-failure`，沒有把它列為完成。重新進入保存場景的 Editor 模擬，四車各移動約 45–56m 且均掛接導航；正在為 Player 增加逐車啟用／導航／位移量測以找出差異。
+- 建置後 Pipeline 仍監聽 7800，但 CLI 登錄檔消失；使用 cua_repl 在既有 Project Settings > Pipeline > Editor 按 Restart 後恢復，未升級或修改 Pipeline 套件設定。
+- 加入逐車診斷後重新建置（0 錯誤／4 警告、47.97 秒），Windows 14:10:25 全流程 PASS：33 人、八哨兵控制器引用、四車各 61.6–62.2m、導航、目標行走、誤殺及重新部署；三張可見畫面已目視檢查。這次只增加驗證資訊，沒有改巡邏邏輯，因此首次失敗原因仍未知，正在同一 exe 再跑一輪確認。
+- 新 Windows 粗略基線為 1280×720、33 人／四台動態車及大型煙火、30 秒背景模擬：平均 88.57 FPS、P95 11.22ms、Unity 配置約 534.33MiB；不是戰鬥尖峰、Quest 或長時間效能驗收。
+- WW2 解包複本已核對後清除 31,326,109 bytes；14 個模型／貼圖與來源一致，三個材質為必要 URP 轉換，來源17檔均與原包清單相符。保留使用者的官方壓縮包及實際使用的 Assets。
+- 建置自動回存的兩個 URP 設定先備份至 build-generated-settings 再限定還原，十個保護檔 SHA-256 全部與本輪最初基線一致（protected-final.csv）；NavMeshAreas.asset 的車輛型別為本輪必要變更，原 Humanoid 參數未改。
+- 同一 exe 第二輪於 14:12:04 PASS，四車各 60.2–62.3m，33 人導航、目標活動、結算與重新部署再次通過；首次巡邏失敗未重現，原因未定。最終 Inspector／場景檢查確認 BattlefieldMission、32 人引用全有效、四車、dirty=false／playing=false；交付時保護檔再核對仍為 10／10 相同。
+
+## 追加 Low Poly Soldiers Demo（2026-10-28，已完成）
+
+- 使用者提供官方網址並要求評估添加到專案：`https://assetstore.unity.com/packages/3d/characters/low-poly-soldiers-demo-73611`。這是追加軍人種類，既有 Survivalist 版本保留，不把上一個已完成里程碑撤回。
+- 官方頁／展開後說明已核對：Polygon Blacksmith，免費、Standard Unity Asset Store EULA、2.5MB、v1.1（2026-08-26）；Demo 實際僅一個士兵模型、一把附掛武器、一張 50% 解析度迷彩貼圖及 combat idle／combat run／shoot 三段動畫，不是完整士兵包。
+- 官方目前以 Unity 6000.5.0f1／URP 標示相容；本專案仍為 6000.0.60f1／URP 17.0.4。待取得原始包後檢查 FBX 骨架、Humanoid 轉換與材質，優先沿用現有 URP，不自行升級 Editor／套件，不先宣稱已相容。
+- 使用者回覆已自行關閉 Windows 網路權限提示；已從 Editor 的 My Assets 找到既有資產（取得日期 2023-10-05）並下載。沒有處理帳密、接受新 EULA 或更動 Windows 網路權限。
+- 實際取得的 Package Manager 與包內 AssetOrigin 版本為 **1.0**，公開頁顯示 1.1；以實際下載版本為整合證據，不把頁面版本當作包內版本。官方快取 2,578,482 bytes，SHA-256 `8D914D9A541E8B8B7017CA1B10085FE3F4AABFDEBD0D5FA67682B99B0A20CEDA`。
+- 已檢查包內無額外程式碼，只匯入 4 個 FBX、2 張貼圖、2 個材質與來源 GUID；略過展示場景、展示地板及原展示 Prefab。來源保存在 `Assets/LowPolySoldiers_demo`。
+- Unity API 匯入證據 `Logs/NPC-Soldier-Import.txt`：士兵模型及三段動畫均為有效 Humanoid；待機 3.333 秒、跑步 1.667 秒、射擊 0.5 秒；兩個材質已是 URP/Lit。沒有升級 Editor／套件。
+- 實作決策：六名普通 Guard 使用持槍 Demo 模型，其餘職務與四個辨識目標保留 Survivalist。Demo 無持槍步行，先放慢原生跑步動作保持雙手持槍；工作／死亡沿用 UAL，需完成實測。生成工具在建立四個目標後才替換 Guard，避免四個目標意外變成相同 Demo 士兵。
+- 工具紀錄：官方頁核對、cua_repl 操作 My Assets 下載、PowerShell／tar 內容及雜湊盤點、Unity API Humanoid 匯入、apply_patch 新增局部生成工具。當前仍需動作畫面、任務回歸及 PC 建置驗證。
+- 關鍵步驟：`Logs/NPC-Soldier-Apply.txt` 確認六名哨兵完成替換；`Logs/NPC-Soldier-PlayMode.txt` 的 25 項導航／有效骨架／貼圖／五種狀態與無 Root Motion 位移檢查通過，五張姿態 PNG 已產生，待機／跑步／死亡已目視檢視。拍攝階段起初受其他 NPC 避讓推動，已只在測試中停用拍攝對象的 NavMeshAgent，正式角色導航未更動。
+- 生成工具初次使用了此版本未提供的 AnimationClipSettings 根鎖定欄位，已移除並重新編譯；正式人物沿用 `applyRootMotion=false`。這不是 Editor 相容性升級，最終須以新編譯／Play Mode 結果為準。
+- 十個保護檔案在新士兵套用後 SHA-256 仍一致：`.scratch/npc-additional-soldier/protected-before-build.csv`。沒有更改無人機控制器、舊任務、原 QuestDev／CesiumPreview、Packages 或 TimeManager。
+- 任務回歸新增「實際射擊動畫進度」後重現原有反擊邏輯問題：ShotsFired 已增加，但每次射擊下一幀就 CrossFade 回 Aim，Shoot 播放進度為 0。失敗證據 `.scratch/npc-additional-soldier/mission-shoot-repro.txt`；只調整 NPC Awareness：目前／轉換中的 Shoot 播完前不切回 Aim，射速與警戒判斷不變，正在回歸確認。
+- 修正後完整三輪任務回歸 **72 項 PASS**，`Logs/NPC-Soldier-Mission-PlayMode.txt`。實際反擊中的 Shoot 正規化進度達 1.529，遮擋後停止射擊、恢復職務、目標加附帶傷亡、僅誤殺、真實 T／Shift 俯衝及 Editor 重新部署均通過。接續 Windows 建置與獨立程式驗證，尚未把上一版 exe 當成本輪結果。
+- 八個匯入素材內容與官方包逐一 SHA-256 相符（`imported-payloads.csv`），只改 ModelImporter 的 Humanoid 設定；已清除本輪解包暫存複本，保留官方壓縮快取與清單，避免重複占空間。
+- Windows 最終：`Logs/NPC-Soldier-PCPlayer-Final.txt`／JSON，2026-10-28 04:49:32 PASS。實際可見視窗的部署、搜尋、成功結算三張 PNG 已目視檢查；六名有效新骨架哨兵、25 人 30 秒模擬、導航、目標活動、逐人誤殺計分及重新部署均通過。
+- 本輪 PC 粗略基線：1280×720、i5-12500H／RTX 4060 Laptop、開發版、靜態出生點與背景職務 30 秒，平均 89.7 FPS、P95 11.13ms、Unity 配置約 546.7MiB。這不是戰鬥尖峰、Quest 或長時間性能驗收。首次隱藏視窗測試雖功能 PASS，但三張擷取為黑圖，已排除並保存至 scratch；最終採可見視窗的新圖，未以黑圖通過目視驗收。
+- Windows 建置 `Succeeded`，988,420,637 bytes，3 分 30 秒，1 個錯誤紀錄／6 個警告。這次的錯誤是 **Meta XR OnPostprocessBuild 複製既有 RuntimeActionBindings.json 的 IOException**，不同於上一版 Cesium 取消請求；沒有最終 C# 編譯錯誤，獨立程式流程 PASS。不為追加人物修改既有 XR 套件或輸入設定。
+- 建置自動回存的兩個 URP 快取設定已先備份再還原，十個保護檔 SHA-256 全部與基線相同，見 `.scratch/npc-additional-soldier/protected-final.csv`。臨時入口移出 Assets 保存為 `.scratch/npc-additional-soldier/MR2FLYSoldierImportBridge.cs.txt`；正式生成／驗證選單保留，沒有 Commit／推送。
+- 本輪決策已落實：普通哨兵使用附槍迷彩士兵，任務目標保留四種 Survivalist 外貌，原無人機／舊場景／Packages 保持原狀；略過展示資產，另清除本輪解包暫存 6,578,821 bytes。使用者確認的後續仍為依四種職務表逐項補齊坐下起身、交談交接與戰場反應，不把新增素材等同完整 GTA 行為系統。
+
+## 寫實人物替換（2026-10-28，已完成本輪交付）
+
+- 本輪完成：常駐 24 人與四個目標外貌改用免費 Survivalist 蒙皮軍人；照片、配件與軍綠／沙色長褲已更新；未使用卡通人物及舊材質完成無引用檢查後刪除，連同重複下載檔共 35.17 MiB。
+- 驗證：人物動作 32 項、完整任務 65 項 Play Mode 檢查及 Windows 獨立程式最終 PASS。PC 三張截圖已檢視，部署版面無裁切，飛行簡報及成功／誤殺扣分結算可見；重新部署回到 24 人初始畫面。
+- 可試玩入口：`Assets/MR2FLY/Scenes/BattlefieldMission.unity`；選單 `MR2FLY > NPC > Open Battlefield Mission`；Windows `Builds/NPCBattlefield/MR2FLY_NPC.exe`，需保留整個輸出資料夾。Unity 已回到 BattlefieldMission Edit Mode，原 Build Settings 仍保持 QuestDev／MR2FLY_Result。
+- 最終 PC 證據：`Logs/NPC-Realistic-PCPlayer-Final.txt`／JSON，於 03:31:23 完成；1280×720、25 人、30 秒，平均約 86.3 FPS、P95 12.84ms。這是 i5-12500H／RTX 4060 Laptop、靜態出生點及背景職務模擬，不能宣稱戰鬥尖峰、Quest 或長時間效能已驗收。
+- 建置成功，約 986MB；報告的 1 個錯誤訊息是 Cesium 在 AppDomain 重載時取消 ion profile 請求，另有 4 個警告，沒有最新 C# 編譯錯誤；離線 PC 流程已驗證。保留此限制，不為換人物擴大修正既有套件。
+- Windows 測試版曾觸發網路權限提示；沒有代替使用者操作 Windows 安全性／允許網路連線。使用者已於追加士兵素材續作時回覆自行關閉提示；原測試流程及截圖已在不接受此權限下完成。
+- 臨時指令入口已移出 Assets，原始碼與 meta 保存在 `.scratch/npc-stage1/MR2FLYNpcStageBridge_20261028.cs.txt`；正式建置、開場景與驗證選單保留。39 個新增 Runtime 可編輯欄位均有中文 Tooltip。
+- 最終保護檔核對：八個既有無人機／任務／場景／套件／TimeManager 檔與兩個還原後的顯示設定共十個 SHA-256 全部一致，見 `.scratch/npc-stage1/protected-final.csv`。Survivalist 原素材、原 Build Settings 無新差異；保留使用者原有環境／場景／TimeManager 未提交變更，沒有建立 Commit 或推送。
+- 工具紀錄：官方 Marketplace／Unity EULA 查核、Unity API 重建角色／動畫／場景及相依性清理、PowerShell／Git 雜湊比對、computer-use 刷新與實際視窗觀察、Windows 開發版自動流程及三張 PNG 目視檢查；沒有操作網路權限提示。
+- 使用者確認的後續方向：沿用提供的四類職務表逐項補齊動作及互動；目前已接入站哨／巡邏／補給／等待及警戒反應，坐下起身、交談交接與更細掩體戰術仍待後續表現。無人機核心、受損及 Quest 仍維持延後，不把這些列為本輪完成項。
+
+### 本輪過程與決策紀錄
+
+- 使用者檢視人物後認為過於卡通，明確改用較寫實免費角色；職務與反應仍依提供的哨兵、巡邏兵、補給兵、休息／聯絡人員表。授權刪除已不用的人物素材以節省空間。
+- 決策：沿用專案已匯入並轉換 URP 的 Slayver Survivalist 模組軍人。2026-10-28 官方 Marketplace 頁仍標 FREE／Standard Unity Asset Store EULA；不重新下載相同 204.4MB 套件，不把標準授權稱作 CC0。CC0 UAL 動畫仍保留並做 Humanoid 重定向。
+- 本輪替換只修改 NPC 新場景／生成工具與外貌資料，不修改原 Survivalist 來源、原 QuestDev 或無人機控制器。原型方塊帽、方塊背包及方塊背心會改成角色原有的蒙皮軍裝配件。
+- 寫實軍人已成功接入 24 名常駐 NPC 及四個目標 Prefab，原有 Humanoid 骨架有效。完整任務 65 項 Play Mode 檢查通過（含新增 Editor 重新部署案例）；最終軍綠／沙色長褲材質與照片已重建，正在相依性清理及人物動作重驗。
+- 最新四外貌為深帽黑背包、棕帽沙色褲、無帽大背包、綠帽輕裝；不再使用卡通人物的幾何軍帽、方塊背包／背心。照片已實際檢視，來源材質保留 PBR 貼圖。
+- 使用者貼出的職務表保留為發展基準。目前驗證的是站哨、巡邏、補給、等待與局部警戒／撤離／反擊；完整坐下起身、交談交接、更細掩體戰術仍待後續表現，不把表列所有動作誤稱全部完成。
+- 已對所有保留 Assets 檔案做 Unity 相依性檢查，確認本輪 Kenney 人物與 12 個舊生成材質已無引用後刪除；另清除三個已匯入素材的重複下載 ZIP。共刪除來源檔案 36,877,670 bytes（35.17 MiB），未把 Unity Library 延後快取回收算入。報告：`Logs/NPC-Realistic-Cleanup.txt`，PASS。
+- 清理保留 Survivalist 人物、UAL1／UAL2 原始 FBX、License／README、目前生成動畫與環境中仍使用的 Kenney 素材。沒有對整個 Assets 執行廣泛瘦身或刪除仍有引用的檔案。
+- 清理後人物動作檢查 32 項再次通過，確認 12 人實際移動與腿部骨架持續更新，守衛／補給／休息工作循環完成。另存 `Logs/NPC-Realistic-Animation-PlayMode.txt`、`NPC-Realistic-Mission-PlayMode.txt` 及 Guard／Logistics 圖片，與舊卡通版本證據區分。
+- 本機一般檔案讀取曾看到舊時間戳；改以直接讀取 Unity 本機輸出核對，確認動作報告時間為 2026-10-28 03:18:56，沒有重複把舊 PASS 當新結果。
+- 首次測試建置於 2026-10-27 21:27:29 自動回存兩個 URP 內部變體快取檔，沒有改動使用者顯示選項；已先備份後還原本輪自動變更。嘗試在建置工具內直接還原時，GlobalSettings 仍被 Unity 映射而出現 IO 1224；已移除這段收尾，改在建置結束後以受控檔案還原，避免成功建置被收尾例外遮蔽。
+- 寫實人物 Windows Player 首輪流程驗證 PASS：24 人部署、25 人模擬 30 秒、導航、目標活動、目標與誤殺結算、重新部署。原相對路徑截圖未落在指定 Logs，已改用絕對路徑並將截圖存在列為驗證條件；首輪不當作最終畫面證據。開發版驗證程式的新增檢查曾多一個括號，已修正後重新建置；只影響測試入口，不改人物／任務玩法。
+- 先前首次 Windows 建置已成功，0 錯誤、6 警告、約 959MB、耗時 13 分 05 秒；它是卡通人物版本，不能當成寫實人物交付或新版本驗證。需重新建置並實際執行後才提供。
+- 續作時確認沒有 Unity 程序，再啟動單一 Editor PID 31908，紀錄 `Logs/NPC-Realistic-Editor.log`。一般受限程序啟動未持續，改用允許的本機 Editor 啟動方式成功；沒有同時開第二個 Editor。
+
+## NPC 實作進度（2026-10-27，歷史紀錄）
+
+- 使用者授權依規劃順序繼續，已接續製作部署 UI、外貌資料、全場景導航、局部警戒與全名冊爆炸結算；這些程式正在 Unity 驗證，不把寫好程式等同已可玩。
+- 完整任務的第二輪 64 項 Play Mode 檢查已通過：真實地圖點擊、選區隨機部署、唯一目標名冊、24＋1 人導航及移動、直接切回無人機、T 起飛、士兵目視反擊、牆壁遮擋停止射擊、補給兵撤離、失去線索恢復職務，以及目標／誤殺各種結算。另以原有 Shift 輸入實際俯衝撞地觸發 StrikeImpact，確認不是只呼叫結算函式的測試。
+- 測試首次錯把兩秒內必須移動當作要求，但 NPC 原本有 0–3 秒錯開工作時間；已修正測試等待五秒，沒有為了通過測試移除角色錯開時間。驗證腳本 Key 常數曾遮蔽 InputSystem.Key，已更名並重新編譯。
+- UI 截圖發現窄／寬視窗裁切，已改成整體容納的 CanvasScaler Expand 並讓背景填滿；Windows Player 將再檢查可見文字是否均在畫面內。第一份 Editor 部署截圖的裁切不能作為最終 UI 驗收。
+- `MR2FLY > NPC > Build Windows Battlefield Playtest` 使用明確場景清單建置，輸出到 `Builds/NPCBattlefield`，不改原 Build Settings。開發建置中只有明確加上 `-npc-smoke` 才啟用 PC 驗證入口；一般啟動仍由玩家自行部署。
+- 原 Drone Controller、舊 Mission／Enemy Runtime、QuestDev、CesiumPreview、Packages 與 TimeManager 八個保護檔案，2026-10-27 21:29 再次與執行前 SHA-256 比對全部一致。
+- 新任務預計保存為獨立 `BattlefieldMission.unity`，不覆蓋原 QuestDev。新模式不啟用舊 Mission，因此不產生光圈或展示目標的開場鏡頭；仍沿用無人機及原俯衝設定。
+- 外貌以 ScriptableObject＋Prefab＋實際拍攝照片保存，初版四種帽型／顏色及背包組合。角色為 CC0 Kenney 人物＋CC0 UAL 動作，帽包仍是幾何原型；未宣稱寫實軍人美術。
+- 計分暫定目標 +100、每名附帶傷亡 −30，可在 Inspector 調整，這是可逆的初版數值而非使用者已確認的最終平衡。指定目標死亡即成功，僅非目標死亡不算成功。
+- 河道第一版標記不可行走，避免尚未驗證的渡口／斷橋成為 AI 跨岸捷徑；渡河行為仍待後續切片。固定人口先由營地 12 人延伸北／東／南哨站各四人，尚待全場景驗證及效能量測。
+
+## NPC 第一階段執行紀錄（2026-10-27）
+
+- 使用者已正式確認：捨棄展示敵人的開場鏡頭及指向敵人的光圈；目標須有兩項可辨識特徵；指定目標擊殺成功即完成主要目標，附帶誤殺扣分，僅誤殺而目標存活不算成功；授權後續依規劃順序實作。無人機控制器及受損系統不在本階段調整。
+- 第一階段建立獨立 `Assets/MR2FLY/Scenes/QuestDev_NPCPrototype.unity`，複用現有自然戰場。原 QuestDev、Build Settings 與無人機控制器維持原狀；驗證場景暫停舊任務及無人機物件，改用獨立 NPC 觀察相機。
+- 素材已匯入 `Assets/MR2FLY/NPC/SourceAssets`，Kenney 模型／原生參考動作與 UAL1／UAL2 均成功建立有效 Humanoid Avatar；授權檔與來源註記保留。
+- 已建立 200×220m 營地導航範圍、12 名 NPC、四類職務與無 Root Motion 動畫控制器。職務循環獨立於舊 Mission.RoundIsActive，使用可到達的 NavMesh 路徑。
+- 首輪 40 秒 Play Mode 的 32 項檢查通過，包含全員移動、實際腿部骨架姿態變化、唯一身份、有效導航，以及守衛／補給／休息人員完成到點工作。長距離巡邏已移動但此輪未走完整圈，不宣稱完整巡邏循環皆已驗收。
+- 目視檢查發現 FBX 骨架繼承人物身高正規化約 45.43 倍，初次配件被放大；已改為世界公尺尺寸掛接，並拆成每人的職務站位。修正後第二輪 32 項通過且四職務截圖已檢視；後續再把低矮道具標成不可步行並成功重建，正在重跑導航細節驗證。
+- 工具：維持 Unity CLI beta.13，啟動前確認無其他 Unity，啟動單一 Editor PID 32912。Pipeline 雖回報服務在 port 7800，探索檔案未出現，CLI 無法連線；未更新工具／套件，改用本輪臨時 Editor 固定指令入口及 computer-use 刷新，場景／資產仍由 Unity API 產生，不手改 YAML。
+- 首次工具把 Unity 的預覽動畫也納入尾碼匹配造成多筆結果，修正為精確動畫名稱後已成功建立；沒有為此修改來源動畫或第三方套件。
+- 執行證據：`Logs/NPC-Stage1-Import.txt`、`NPC-Stage1-Build.txt`、`NPC-Stage1-PlayMode.txt` 及 Guard／Patrol／Logistics／Rest 圖片。臨時 `MR2FLYNpcStageBridge.cs` 待驗證完成移出 Assets；保留正式重建及驗證選單。
+
+## 先前規劃快照（2026-10-27，以下保留當時尚未實作的紀錄）
+
+- 本輪是玩法重新規劃與素材調查，尚未改動 NPC Runtime、場景或無人機。完整設計：`Docs/NPC_WORLD_REPLAN.md`；素材與授權證據：`Docs/NPC_ASSET_CANDIDATES.md`。
+- 已核對較新檢查點與實際 Build Settings：主場景是 `QuestDev`，已有 1400×1400m 自然戰場 V2；新需求缺的是部署用平面地圖及自主 NPC 名冊，不是從零缺少地形。以實際場景俯視圖建立部署地圖，避免沿用舊 Google 選區流程。
+- 使用者四項回答已記錄：PC 優先、玩家選外貌及區域後在區域內隨機部署、誤殺扣分且無人機受損之後再做、嚴格開放授權且接受低面數。新人物不採 Mixamo／Asset Store 免費素材來冒充開放授權；既有 Survivalist 保留原授權。
+- 現有 Mission 只保存一名敵人且爆炸只判定這名敵人；現有士兵只有待機／巡邏／逃跑。規劃將普通 NPC 名冊與本局目標身份分開；每人依職務、局部感知、最後已知位置與少量性格參數選擇反應。
+- AI Navigation 2.0.9 已安裝。依 Unity `initialize-ai-navigation` 技能盤點保存的 QuestDev：NavMeshSurface、Agent、Obstacle、Link、Modifier 均未發現，m_NavMeshData 為空；下一個實作切片先處理可走區、斷橋／壕溝／渡口與一個角色的導航。
+- 舊開場直接展示敵人及通往目標的光圈與新搜尋玩法有衝突；文件建議新任務改成照片／特徵／大概區域簡報。這是建議，尚未刪除或更動舊流程。單次俯衝後是否立即結算、目標離區距離與計分數值亦列為待定。
+- 建議製作順序：素材＋導航切片 → 平面部署／目標名冊 → 職務與事件反應 → 接回辨識擊殺／誤殺結算 → 擴展哨站人口及 Windows Player 效能驗證。首切片約 12 名普通 NPC＋1 目標，之後約 24–32 名僅為規劃數值，不代表使用者已確認人數或效能已通過。
+- 素材盤點結果：Kenney Animated Characters Survivors 已下載並核對 CC0；實際只有人形模型及待機／跑步／跳躍等少量動作。Quaternius UAL1、UAL2 免費 Standard 亦已下載，包內授權均明確 CC0，各自 FBX 實際為 43 個 AnimationStack（含 T-pose），可供走跑、蹲伏、坐下、交談、修理、搬運、受擊、死亡與手槍動作的重定向測試。未宣稱具備完整雙手步槍戰鬥動畫。
+- 模組士兵外觀包仍為候選：部分 Quaternius 素材頁的 CC0 與現行網站 QAL 文字不同，未取得明確包內授權的模型不匯入。已下載且 License 明確的動畫包與候選人物包分開記錄，不能互相推論授權。
+- 工具與證據：`rg`／PowerShell／Git 盤點、官方網站搜尋／開啟、`Invoke-WebRequest` 官方免費包下載、ZIP License／README／清單核對、唯讀 FBX 節點解析、`apply_patch` 保存中文規劃。素材、SHA-256、License 與動作清單保存在 `.scratch/npc-world-planning/`；沒有執行第三方程式、沒有匯入 Assets。
+- 驗證界線：8 個無人機／任務／敵人 Runtime、QuestDev／CesiumPreview、Packages 與 TimeManager 保護檔案前後 SHA-256 一致。保留既有環境與場景未提交變更。本輪不啟動 Editor、不執行編譯／Play Mode、不宣稱新 AI 已可玩。CLI 維持先前明確指定的 beta.13，未更新工具。
+- 文件檢查：本輪文件範圍的 `git diff --check` 通過；全工作樹檢查另見既有 QuestDev 場景尾端空白，未為文件規劃清理或重寫該場景。最終比對紀錄保存於 `.scratch/npc-world-planning/verification.txt`。
+- 已確認下一步的範圍：完成這份 NPC 與部署玩法規劃及開放素材調查；建議下一個實作交付是素材／導航切片。尚未將人數、光圈處理或重新派遣等未定規則當成使用者同意，不自動擴大至無人機耐久、車輛 AI 或長期世界存檔。
+
+## 前次執行狀態（2026-09-23）
 
 - 唯讀盤點確認 Git 起始工作樹乾淨；現況已有每個光圈只完成一次、任意順序通過及 `PlayCheckpointScoreSound`。沿用既有判定，避免另加觸發器造成重複播放或改變計分。
 - 新增自行合成的 `Assets/MR2FLY/Gameplay/Audio/Checkpoint_Pass.wav`：0.48 秒、44.1 kHz、單聲道 16-bit PCM、雙音上行提示，波形最高振幅 0.8，首尾漸入／漸出。Unity 使用預載 PCM，首次經過無須臨時解壓縮音效。
@@ -1184,3 +1437,228 @@ Console最終錯誤: 0
 未宣稱完成: 正式效能基準、Windows打包、Quest硬體驗證、持久踩踏軌跡
 使用者已確認的新下一步: 無，等待目視與操作回饋
 ```
+
+## 完整自然戰場續作檢查點（2026-10-21，來源與安全基線）
+
+- 使用者確認以原「大型自然戰場」24 項需求繼續；缺漏素材可搜尋 GitHub 開源熱門候選，但不變更暫停中的無人機核心、任務與計分規則。
+- 已完整重讀需求附件，確認現有 Terrain 佈局保留為基礎；目前缺少真正營地／前哨／觀測哨、窄壕溝內部、斷橋／淺灘、六類地表、闊葉與林下植被，以及實際開啟的相機後處理。
+- 以 Unity 官方 `unity-cli` 連線目前 Editor；Unity 6000.0.60f1、URP 17.0.4。開始時 QuestDev 為已保存 Edit Mode、3 個 root，主相機後處理原為關閉。
+- 已透過 live Editor `copy_asset` 保存 `Scenes/Backups/QuestDev_BeforeCompleteBattlefield_20261021.unity`（GUID `0a0c2b61382318041940b2f164d27b97`）。新可變 Terrain、Mesh、材質與 Prefab 改存 `Environment/NaturalBattlefieldV2`，原 NaturalBattlefield 與備份引用不覆寫。
+- 已查核 GitHub 草地／模型候選及素材作者官方來源。不以鏡像倉庫 stars 冒充素材熱門程度；選擇授權清楚且視覺合適的 Kenney Survival／Car／Nature CC0 原始模型，以及 Poly Haven 六組 CC0 1K PBR 地表。Poly Haven 18 張來源圖已依官方 API MD5 核對；Kenney 保留三份原授權。
+- 新增地表轉換 Editor helper，會生成 URP Terrain 的 Albedo／Normal／Mask，不修改來源圖。三個平行子工作只分別負責構築物、路線細節與氣氛效果；主代理負責 Terrain 與最終 Unity 整合驗證。
+- 下一步（已授權範圍）：完成 V2 地形與六地表、實體戰場佈景、斷橋／淺灘與壕溝；live 編譯、Play Mode 幀數、畫面、Console 與保存驗證。尚未宣稱整體完成或正式效能／打包測試通過。
+
+```yaml
+工作目標: 原24項大型自然戰場
+目前進度: 已備份並查核素材，整合實作中
+保留: CesiumPreview、舊NaturalBattlefield資產、無人機與任務Runtime
+新生成資料夾: NaturalBattlefieldV2
+已確認來源: Kenney_CC0、PolyHaven_CC0
+必驗: 六地表、道路連通、真實淺灘、窄壕溝、營地前哨、動態草、水、PlayMode、Console
+最終驗收: 尚待
+```
+
+## 完整自然戰場續作檢查點（2026-10-23，首次生成與目視修正）
+
+### 已完成與工具證據
+
+- 上次因工具額度中斷後，重新透過 `unity status`／`pipeline list`／Editor log 確認原 Editor 已關閉；使用原 Unity 6000.0.60f1 開啟專案，新 PID 10228、Pipeline port 7800。沒有升級專案套件。
+- CLI 通知 beta.14 更新可用，已詢問使用者；未收到選擇前不執行更新，暫沿用相容 beta.13。Pipeline 0.9 更新亦未套用。
+- `unity recompile`：本輪新 Editor helpers 與主生成器 0 errors、0 warnings。來源專案啟動時另有既有 Survivalist `ScriptingDefineUtils` 5 則 obsolete 警告，未擴大範圍修改。
+- 首次 `BuildFromCli` 與整合驗證 PASS，QuestDev 已保存；實際讀回 Terrain 2049×2049、高度範圍180m、alphamap1024、6層PBR、2600棵Terrain樹、12037個環境Transform、8787個Renderer、18個ParticleSystem。這些是結構數量，不代表目視品質通過。
+- 主相機已開 HDR／Post Processing，Volume Mask=1；獨立 Profile、天空、地表、Mesh、Prefab 都在 NaturalBattlefieldV2，原 NaturalBattlefield／CesiumPreview 與備份保留。
+- Play Mode 讀回幀數1164→4423→13988、遊戲時間13.36→50.73→164.04秒，GPU草 `IsReady=true`；Console 0 Error，唯一 Warning 是既有 Meta XR Quest Link 未啟動。同步 `wait_for` 首次回報0個觀察幀而逾時，不能以該回應宣稱通過；持續執行證據來自多次 live eval，後續將改非同步等待再驗。
+- 透過官方截圖檢查入口、俯視與營地，發現 Nature Kit 原始 `leafsGreen` 確實是青綠色（來源MTL Kd≈0.161/0.788/0.671），不適合本場景。只改生成URP材質為橄欖綠／自然樹皮色，原FBX不動。
+
+### 目視修正決策
+
+- 道路不再依兩端高度大幅削坡，改成沿自然地形，只做最多±1.5m局部整理；斷橋附近另做受限接坡。保留使用者肯定的原山谷形狀。
+- 橋路接點依12.7635°橋軸對齊；壕溝遇主路保留土堤穿越，並停止在未挖深路口生成高支撐；壕溝終點改為北據點南側，不再挖到塔底。
+- 遠景針葉樹消失的實際設定為 `treeMaximumFullLODCount=50`、billboard320m；普通模型沒有適用的遠景Billboard，改為2600全LOD上限、billboard1400m／treeDistance1600m，保留各Prefab本身LOD。正式效能仍須測量。
+- 第二次生成已啟動，仍待完成後的多視角目視、渡口／壕溝測量、Occlusion資料、最終Play Mode與Console、保存及雜湊檢查。
+
+```yaml
+目前狀態: 第二次修正版本生成中
+已保存場景: 首次V2結構完整版本
+最新目視: 發現並修正青綠樹、道路削坡過深、遠景針葉樹消失
+Runtime核心: 無改動
+PlayMode測試臨時設定: 已退出並恢復runInBackground=false，相機與控制未保存
+完成宣告: 尚未
+```
+
+### 2026-10-23 後續驗證進度
+
+- 第二輪重建曾被驗證器攔下：整張 Terrain CPU 高度讀回0，壕溝細節因此被略過。用33×33小樣本確認公式無NaN、中心0.06653／最高0.78254（正規化）；把來源貼圖匯入移到建立TerrainData之前，並於生成後立即 `SaveAssetIfDirty`，避免未保存的原生高度資料被重新匯入覆蓋。失敗版本沒有保存QuestDev Scene；修正後重建與驗證PASS、Scene已保存。
+- 修正後中心高度11.9758m、北山131.1933m；Renderer PostProcessData有效、相機Post=true、Renderer保留既有1個AO Feature。
+- 非同步 `wait_for`／`wait_status` 成功：frame924→933、elapsed112ms、framesObserved2、met=true。後續也持續前進到17679。同步等待曾無法觀察主執行緒，不再以同步等待做驗收。
+- 18個火煙／塵ParticleSystem全部 `isPlaying=true`、`loop=true` 且均有存活粒子；代表性壕溝深度2.1005m。斷橋兩端deck12.5214m、地面12.4223／12.4442m，銜接落差約8–10cm。
+- 多視角Play Mode Console持續0 Error、1個既有Quest Link Warning。
+- 比較官方擷取方式後確認 `source=camera` 離屏圖會漏掉本專案程序化草等排程繪製；`source=screen` 真正Game View有草。最終環境證據改用screen，不以離屏圖判定缺草。
+- 遠景森林仍需修正：2600個TreeInstance高度逐樣本與地表一致，未埋地；來源Prefab最後LOD門檻約0.04693／0.02390，會在大地圖視距內過早隱藏。因此新增V2專用LOD副本生成邏輯，保留原素材；尚待成功套用與目視。
+- Occlusion首次背景烘焙已啟動，log已產生381 tiles／8734 targets的tome，但完成時主執行緒忙碌使短eval逾時；LOD套用那次也被編譯重載中斷。不能僅憑命令發出宣稱已套用，接下來需讀回prototype路徑、Occlusion Volume與PVS大小再決定重試。
+
+## 完整自然戰場 V2 最終交接（2026-10-23）
+
+### 本輪交付
+
+- QuestDev 已保存自然戰場 V2：1400×1400m、Terrain heightmap2049、alphamap1024×1024×6；原山谷／中央低地輪廓保留，窄壕溝、真淺灘與橋接坡已補足。
+- 六類 Poly Haven PBR 地表完成；草仍在layer0供GPU草讀取。最後只增加高處Rock比例並微調草地色調，沒有再次改高度／道路位置。
+- 6000棵Terrain針葉樹、混合闊葉群落、林下與河岸植物、倒木樹樁、岩石群；6000實例的前2600個沿用相同種子序列。V2專用針葉樹LOD末級門檻0.0035／0.002，原Innerverse Prefab不改寫。
+- 完成南入口、5普通＋1指揮帳篷的補給營地（箱桶／車輛／風擋／沙包）、北前哨、東觀測哨、散布野戰工事、3輛戰損車與散件、Z形壕溝木板／支撐／箱燈、38m斷橋與渡口。
+- 午後暖光、ACES／色彩／Bloom／白平衡／Vignette、原有AO、霧與18個持續火煙／塵粒子系統。主相機HDR／PostProcessing／VolumeMask與Renderer PostProcessData皆確認有效。
+- 建立Occlusion Volume與烘焙資料。最後烘焙讀回PVS 6,038,416 bytes；資料資產為 `Assets/MR2FLY/Scenes/QuestDev/OcclusionCullingData.asset`，Scene保留GUID `26f5cc50338723f469962335d7b0d386`引用。`umbraDataSize`在保存／重載後有時顯示0，因此保存驗證同時核對檔案與Scene引用，未宣稱已量測剔除帶來的幀率效益。
+
+### 最終驗證與恢復
+
+- `unity recompile`：本輪腳本0 Error、0 Warning；`ValidateFromCli`於退出Play Mode及最後保存後皆PASS。
+- 最後6000樹版本非同步等待成功：frame359→363、129ms、framesObserved2；後續frame414→1781、Time10.87→51.15秒，GPU草IsReady=true。
+- 多視角Play Mode Console為0 Error、1個既有Quest Link Warning。最後編譯／烘焙後Edit Mode Console仍0 Error；另外有原Survivalist過時API警告5則，以及XR Plug-in Management在Editor忙碌時查詢套件清單逾時1則。未為此擴改XR或第三方套件。
+- 代表壕溝截面深2.1005m、底寬設計2.4m；渡口基準水深0.5705m；橋端deck12.5214m對岸坡12.4223／12.4442m。
+- 中央眼高對北塔、東塔、斷橋、指揮帳篷的Terrain射線均通視；這不代表所有道具／樹木視線都經過完整遮擋測試。
+- 最後狀態：Edit Mode、3個root、Scene isDirty=false、Drone與Mission enabled=true、相機parent回TrackingSpace、Time.timeScale=1、runInBackground=false。測試用俯視相機與暫停控制沒有保存。
+- 無人機／任務Runtime來源沒有Git差異；原動態草Renderer SHA仍為 `DEE17F92D3364C0FDF544645BA30DF19ED64C03F160800873408E4C58DEE5692`。既有24個序列化可調欄位24/24具有Tooltip；本輪新增皆為靜態Editor helper，未新增Runtime Inspector欄位。
+
+### 保存與文件
+
+| 項目 | SHA-256／位置 |
+| --- | --- |
+| QuestDev最終Scene | `F7B3DA2A87D22154C30D6A2F3B2EA6985EACBF8D4DAADE4E3BED9CD7B8E424C7` |
+| 最後OcclusionCullingData | `07AA4D784D144724D1A57919C0E9520B136F0618DDA2DF656CA87799BDAAD389` |
+| 續作前回復Scene | `QuestDev_BeforeCompleteBattlefield_20261021.unity`；`E3A7041A5E7ACD1E37883D12B897662D3F817E2DCC9456E55B2097D0C3A97913` |
+| 保留CesiumPreview | `0D6C817EAFA6703FDEFC7859AA37406D3B8C25F20EFBEB1C797CA42149E3D452`，與基線相同 |
+| 素材來源與授權 | `Environment/SourceAssets/THIRD_PARTY_NOTICES.md`；Kenney與PolyHaven為CC0，既有Innerverse／WarFX保持原授權 |
+| 使用與還原說明 | `Environment/NaturalBattlefieldV2/README.md` |
+| 24項對照驗收 | `.scratch/natural-battlefield-completion/requirements.md` |
+| 最終Game View圖 | `Assets/Screenshots/QuestDev_BattlefieldV2_6000Trees.png`、`QuestDev_BattlefieldV2_FinalCamp.png`、`QuestDev_BattlefieldV2_FinalBridge.png` |
+
+### 明確界線與結構化狀態
+
+```yaml
+本輪操作: 已完成整合與保存，可試玩初版
+場景: QuestDev
+新增環境資產: NaturalBattlefieldV2
+風格: 半寫實地表搭配低面數自然物與野戰設施
+TreeInstances: 6000
+草: 原GPU程序化風動與近地互動保留
+水: 原動態URP河流保留，另有真實淺灘與斷橋接坡
+ConsoleError: 0
+Runtime核心: 無修改
+回復點: 續作前Scene及原NaturalBattlefield資產保留
+未宣稱: 最終寫實美術、穩定60FPS、WindowsPlayer或Quest硬體驗證
+效能觀察: Editor重視角smoothDeltaTime樣本34.85ms，不能當正式benchmark
+尚待使用者驗收: 自然感、草色密度、水感、道具尺度與實際飛行感受
+後續建議但未執行: 專門PC效能Profile與近地飛行視角美術微調
+使用者已確認的新下一步: 無，等待試玩回饋
+```
+
+本輪另外修正的工具陷阱：Unity原生Object不可用C# `??` 判斷缺少元件；OcclusionArea改用Unity的 `== null` 後，已能建立並保存。編譯重載、背景烘焙期間的連線中斷／短逾時均以讀回實際資產狀態後重試處理，沒有把命令發出等同成功。
+
+### 最後原始起點複查
+
+所有內容與最終烘焙保存後，另以原玩家起點進入Play Mode，未停用Drone／Mission、未移動相機：非同步等待frame1104→1108（133ms）通過；讀回frame1159時Drone=true、Mission=true、cameraParent=TrackingSpace、GPU草IsReady=true。此輪Console0 Error／1個既有Quest Link Warning。退出後再次Validate PASS、Scene isDirty=false、runInBackground=false。這次測試對應最後保存的Scene，而非先前的調整中版本。
+
+## 2026-10-23｜僅更新 Unity CLI 至 beta.14
+
+### 使用者確認與範圍
+
+- 使用者已確認「允許更新工具（建議）」：僅將 Unity 官方命令工具從 `1.0.0-beta.13` 更新至 `1.0.0-beta.14`，繼續驗證連線；不升級 Unity Editor、URP 或任何專案套件。
+- 依 Unity 官方 `unity-cli` 技能執行；未重新設定 Codex 整合、未安裝新外掛、未進入 Play Mode，亦未改動場景或 Runtime 程式。
+
+### 工具調用與已驗證結果
+
+1. `unity self-update --target 1.0.0-beta.14 --dry-run --format json`：確認只替換使用者層級的 `AppData/Local/Unity/bin/unity.exe`。
+2. `unity self-update --target 1.0.0-beta.14 --yes --format json`、`unity version --format json`：更新成功，實際版本 `1.0.0-beta.14`，commit `659e85ceeba50968f42615caf8459254bb0da3d3`。
+3. `unity skill refresh --dry-run`、`unity skill list`、`unity skill refresh --yes`：追蹤清單為空，沒有可同步的 CLI 管理技能副本；沒有額外安裝或覆寫 App 外掛的技能文件。
+4. `unity command editor_status` 與唯讀 `eval`：已連到原 Editor PID `10228`／port `7800`，Editor 為 `6000.0.60f1`、ready、未編譯／未重載、Play Mode stopped。有效場景為 `Assets/MR2FLY/Scenes/QuestDev.unity`，3 個根物件、`isDirty=false`。
+5. 更新前後 SHA-256 比對：QuestDev、CesiumPreview、Packages 的 manifest／lock，以及 ProjectSettings 全部檔案，共 33 個檔案完全相同。URP 仍為 `17.0.4`，Pipeline 仍為 `0.8.0-exp.1`。
+
+所有 Editor 命令均明確指定本專案與 `--caller plugin --skill unity-cli`；沒有把連線成功等同遊戲驗證完成。
+
+### 已發現的工具相容性限制與決策
+
+- beta.14 的 `unity status` 會向既有 Pipeline 傳送 `editor status`，但專案 Pipeline 0.8 的命令實際名為 `editor_status`。已重現兩次：雖然 CLI 回報 ready，Unity Console 仍各記錄一次 `No command named 'editor status' is available`。
+- 直接使用 `unity command editor_status` 及 `unity command eval` 均通過。決策：保留使用者指定的 beta.14，後續對此專案使用已驗證的直接狀態查詢，避免一般 `unity status` 再增加錯誤；不為修正工具相容性擅自升級 Pipeline 或修改其原始碼。
+- 本輪末 Console 為 2 Error／1 Warning／18 Log；兩筆 Error 都是上述工具狀態查詢的指令名稱錯誤，`compilationFailed=false`。沒有清空 Console，也不宣稱 Console 零錯誤。
+- CLI 提示可以執行 `unity setup codex`；此項需要額外同意，本次未執行。查詢 eval 說明時曾回報 `INVALID_COMMAND_ARGS`（eval 不接受 `--help`），後續使用既有 `--code` 參數完成唯讀驗證，未造成專案修改。
+
+```yaml
+本輪狀態: 工具更新完成，直接連線與唯讀操作已驗證
+UnityCLI: 1.0.0-beta.14
+UnityEditor: 6000.0.60f1，未升級
+URP: 17.0.4，未升級
+Pipeline: 0.8.0-exp.1，未升級
+場景: QuestDev，已保存且未變更
+本輪專案內容變更: 僅追加本文件檢查點
+已知限制: beta.14 的一般 status 查詢與 Pipeline 0.8 指令名稱不相容
+後續工具查詢: 使用 unity command editor_status 及唯讀 eval
+本輪未測試: Play Mode、遊戲效能、Windows Player、Quest 硬體
+使用者確認的新下一步: 無，未擴大至套件升級或場景調整
+```
+
+## 2026-10-27｜依使用者要求還原 Unity CLI beta.13
+
+### 最新決策與範圍
+
+- 使用者明確要求「還是改回 beta.13 好了」。本節取代 2026-10-23「保留 beta.14」的工具版本決策；後續維持 `1.0.0-beta.13`，除非使用者另行同意，不因新版提示再次升級。
+- 原因：beta.14 與本專案 Pipeline 0.8 的一般狀態查詢有已記錄的指令名稱相容性問題。本次僅復原命令工具，不升級或修改 Unity Editor、URP、Pipeline、場景與無人機／任務功能。
+
+### 執行結果與工具調用
+
+1. 依 Unity 官方 `unity-cli` 技能，以 `unity version --format json` 確認起始版本為 beta.14。
+2. `unity self-update --target 1.0.0-beta.13 --dry-run --format json` 預覽目標，接著執行相同指定版本的 `--yes` 操作，成功只替換使用者層級 `AppData/Local/Unity/bin/unity.exe`。
+3. 重新讀取 `unity version --format json`：實際版本為 `1.0.0-beta.13`，Windows x64，執行環境 `.NET 10.0.12`。工具仍提示 beta.14 可用，但沒有再次更新，也沒有變更全域更新提示設定。
+4. `unity skill list --format json` 清單為空；依官方流程執行 `unity skill refresh --yes`，未新增技能副本或重新設定 Codex 整合。
+5. 還原前後以 SHA-256 比對 QuestDev、CesiumPreview、Packages manifest／lock 與 ProjectSettings 全部檔案，共 33 個檔案完全相同。專案記錄的 Editor 仍為 `6000.0.60f1`、URP `17.0.4`、Pipeline `0.8.0-exp.1`。
+
+### 驗證界線
+
+- 唯讀 `console_status` 回報 `EDITOR_NOT_RUNNING`；還原後 `unity status` 回報 `STATUS_NO_INSTANCES`。外部程序檢查與 Win32_Process 查詢均未找到 Unity.exe，先前 port 7800 也沒有監聽。
+- `unity pipeline list` 雖仍列出專案為 `isRunning=true`，同時明確回報 `isReachable=false`、未偵測到 Safe Mode；因此不把清單中的執行旗標當成可連線證據。此輪沒有啟動或關閉 Editor。
+- beta.13 的實際安裝版本已驗證，但目前沒有可用的 Editor 連線，故尚未重新驗證一般狀態查詢是否不再新增 Console 錯誤，也未驗證 Console 清潔度、Play Mode 或硬體。
+- 查詢 Pipeline 清單時，`--project-path` 不受該子命令支援，已移除該參數後重試成功；被拒絕的參數沒有修改專案。
+
+```yaml
+本輪狀態: 命令工具還原完成
+指定工具版本: 1.0.0-beta.13
+UnityEditor與專案套件: 未修改
+場景與Runtime功能: 未修改
+檔案比對: 33 個完全相同
+即時Editor連線: 本輪不可用，未啟動Editor
+相容性重測: 尚待Editor開啟後驗證，不宣稱已通過
+本輪專案內容變更: 僅追加本文件檢查點
+後續版本原則: 保留beta.13，未經同意不再升級
+使用者確認的新下一步: 無
+```
+
+## 2026-10-29｜自然道路與環境補強準備（未套用）
+
+> 此節是實作前的歷史檢查點。Editor其後已明確釋放，實作與驗證已完成；目前狀態以上方「原路網、草地保留、中央戰損與坡面戰壕修正」為準。
+
+- UI聊天轉達使用者指派本環境聊天，並明確修正「補強是照著這張地圖補強」。已用view_image檢視主要參考 `螢幕擷取畫面 2026-10-29 051207.png`：開闊草地、成片森林／自然林緣、細土路、右側彎曲河流與四營地；不是照黃色UI部署圈改地表，也不宣稱1:1 GIS還原。051551僅為粗道路局部，UI衍生底圖不取代主參考。
+- 已重讀現有NPC／人車／短橋操作紀錄與相關生成器。唯讀確認當前是BattlefieldMission、Play Mode、isDirty=true；Terrain為MilitaryTerrain，1400×1400m、六層、6000棵Terrain樹；48固定NPC、8台行駛車。最大行駛車BoxCollider寬7.50m／長17.09m，導航半徑3.6m；兩座36m橋的有效車行面8.7m保留。
+- 粗色帶已由live alphamap確認：z=300時x=-80至55至少135m連續Dirt=1.00，與目前原始道路著色規則的約6–10m漸變路不同。計畫只在獨立Terrain／圖層副本重建權重、輪痕與自然路肩；不挖平地形、不清林、不移動橋或車隊路點，不把車行安全範圍直接縮為細線。
+- 使用官方unity-cli，CLI仍為使用者指定beta.13。此輪只有editor_status與小範圍唯讀eval，未切換模式、未匯入或重編譯專案、未改場景。17個核心／舊場景／行為與原Terrain保護檔案SHA完全相同。
+- 來源UI聊天 `01a18165-df82-7a03-9e15-bc0ac9cd5ca7` 仍持有共享Editor，正在UI Windows驗證／建置；尚未收到釋放訊息。即使Editor暫時回到Edit Mode，也不能自行視為已釋放。四個UI／Mission檔案、UI Resources與UI文件／檢查點均未碰。
+- 獨立準備稿與中文檢查點在 `.scratch/environment-naturalization/2026-10-29/`：`MR2FLYBattlefieldNaturalization.cs`、`狀態與環境方案.md`、`protected-baseline.json`。工具沒有移入Assets，也沒有編譯／執行。預備地表、群落植被／河岸／營地細節、獨立河水材質及獨立導航副本；所有生成數量與畫面品質仍待實測，不是已完成3D成果。
+- 下一步已授權：等UI聊天明確釋放Editor，重新核對並保存當時Scene副本，才可編譯、分階段套用、目視及48人／17車型／8車調度／雙人聊天／過橋／停讓／Console回歸。原無人機核心與Quest不動；完成後另存道路／地表世界座標範圍與真實俯視證據，交由UI工作核對，這裡不覆寫UI地圖。
+
+```yaml
+環境補強狀態: 準備完成，未編譯或套用
+已套用3D變更: 無
+主要參考: 051207完整地圖
+當前遊戲場景: BattlefieldMission
+共享Editor操作權: UI聊天，未釋放
+道路資料問題: 已唯讀確認寬純泥土帶
+地形高度: 本輪未改，方案亦保留
+保留項目: 48固定NPC、17車型、8車調度、雙人聊天、南北短橋、無人機與Quest
+準備與驗證細節: .scratch/environment-naturalization/2026-10-29/狀態與環境方案.md
+完成宣告: 尚未，等待Editor釋放後實作與驗證
+```
+
+## 即時修正紀錄｜2026-10-28 18:10 橋梁比例與道路撤回
+
+- 使用者否決上一版約200×32m灰色方橋與因橋新增的粗泥土路；該版畫面與路寬決策已撤回，不作為交付。
+- 已用Unity場景API從開工live快照精準恢復168個被寬路清掉的原植被；原6000棵Terrain針葉樹恢復。ShortBridgeProof逐點比較GetHeights及GetAlphamaps皆完全相同，沒有新增整坡或道路塗繪。
+- 改用EmaceArt Roadside Tales Free木橋模組，短橋36m、總寬9.5m／通行面8.7m；加入連續承重板、木樑及河床支柱，橋前單車預約通行。原包官方頁允許免費個人／商業使用，非CC0，僅取模型與貼圖。
+- 北部大車交接改在山腳自然緩坡，東營地繞外坡；導航半徑3.6m配合放大車體半寬，保留實際BoxCollider。未為導航強行拓寬地形。
+- 工具：apply_patch／PowerShell、Unity CLI run_script／eval／recompile_status／job status、原素材MeshCollider剖面及實景PNG檢視。最新短橋路點與支柱程式已修改，仍待重新套用、車隊完整往返及Windows驗證。

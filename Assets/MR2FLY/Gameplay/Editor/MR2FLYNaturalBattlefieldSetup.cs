@@ -13,44 +13,59 @@ namespace MR2FLY.Editor
     public static class MR2FLYNaturalBattlefieldSetup
     {
         private const string QuestDevPath = "Assets/MR2FLY/Scenes/QuestDev.unity";
-        private const string GeneratedFolder = "Assets/MR2FLY/Environment/NaturalBattlefield";
+        private const string GeneratedFolder = "Assets/MR2FLY/Environment/NaturalBattlefieldV2";
+        private const string ShaderSourceFolder = "Assets/MR2FLY/Environment/NaturalBattlefield";
         private const string TerrainDataPath = GeneratedFolder + "/QuestDev_NaturalBattlefield_Terrain.asset";
         private const string RiverMeshPath = GeneratedFolder + "/QuestDev_NaturalBattlefield_River.asset";
-        private const string WoodMaterialPath = GeneratedFolder + "/QuestDev_NaturalBattlefield_Wood.mat";
         private const string WaterMaterialPath = GeneratedFolder + "/QuestDev_NaturalBattlefield_Water.mat";
         private const string DynamicGrassMaterialPath = GeneratedFolder + "/QuestDev_NaturalBattlefield_DynamicGrass.mat";
-        private const string DynamicGrassShaderPath = GeneratedFolder + "/MR2FLY_DynamicGrass.shader";
-        private const string DynamicGrassComputePath = GeneratedFolder + "/MR2FLY_DynamicGrass.compute";
+        private const string DynamicGrassShaderPath = ShaderSourceFolder + "/MR2FLY_DynamicGrass.shader";
+        private const string DynamicGrassComputePath = ShaderSourceFolder + "/MR2FLY_DynamicGrass.compute";
         private const string InnerverseRoot = "Assets/InnerverseInteractive/Ultimate Nature – Starter";
         private const string EnvironmentRootName = "Environment_NaturalBattlefield";
         private const float TerrainSize = 1400f;
         private const float TerrainHeight = 180f;
-        private const int TreeCount = 2600;
+        private const int TreeCount = 6000;
         private const int DetailResolution = 512;
 
         private static readonly Vector2[] MainRoad =
         {
-            new Vector2(-15f, -690f), new Vector2(-5f, -525f), new Vector2(75f, -370f),
-            new Vector2(205f, -235f), new Vector2(135f, -90f), new Vector2(30f, 80f),
-            new Vector2(-35f, 285f), new Vector2(-105f, 475f)
+            new Vector2(-15f, -690f), new Vector2(-15f, -570f), new Vector2(-40f, -535f),
+            new Vector2(-105f, -505f), new Vector2(-40f, -460f), new Vector2(50f, -370f),
+            new Vector2(138f, -280f), new Vector2(157.0946f, -228.3722f), new Vector2(215.612f, -241.6278f),
+            new Vector2(275f, -175f), new Vector2(180f, -80f), new Vector2(55f, 60f),
+            new Vector2(-35f, 285f), new Vector2(-160f, 360f), new Vector2(-195f, 430f),
+            new Vector2(-120f, 475f)
         };
 
         private static readonly Vector2[] WestFlankRoad =
         {
-            new Vector2(-70f, -620f), new Vector2(-335f, -500f), new Vector2(-505f, -300f),
-            new Vector2(-520f, -40f), new Vector2(-435f, 245f), new Vector2(-260f, 430f)
+            new Vector2(-15f, -570f), new Vector2(-335f, -500f), new Vector2(-505f, -300f),
+            new Vector2(-520f, -40f), new Vector2(-435f, 245f), new Vector2(-260f, 430f),
+            new Vector2(-195f, 430f)
         };
 
         private static readonly Vector2[] EastHighlandRoad =
         {
-            new Vector2(285f, -600f), new Vector2(390f, -420f), new Vector2(475f, -205f),
-            new Vector2(505f, 45f), new Vector2(465f, 245f), new Vector2(355f, 405f)
+            new Vector2(275f, -175f), new Vector2(390f, -260f), new Vector2(475f, -205f),
+            new Vector2(505f, 45f), new Vector2(465f, 145f), new Vector2(430f, 250f),
+            new Vector2(285f, 310f), new Vector2(55f, 60f)
         };
+
+        private static readonly Vector2[] FordRoad =
+        {
+            new Vector2(50f, -370f), new Vector2(110f, -320f),
+            new Vector2(132.85f, -305f), new Vector2(192.85f, -305f),
+            new Vector2(310f, -310f), new Vector2(275f, -175f)
+        };
+
+        private static readonly Vector2[] RiverbankRoad = BuildRiverbankRoute();
 
         private static readonly Vector2[] TrenchLine =
         {
             new Vector2(-225f, 115f), new Vector2(-125f, 160f), new Vector2(-205f, 210f),
-            new Vector2(-95f, 260f), new Vector2(20f, 300f), new Vector2(125f, 345f)
+            new Vector2(-95f, 260f), new Vector2(20f, 300f), new Vector2(125f, 345f),
+            new Vector2(25f, 390f), new Vector2(-75f, 395f), new Vector2(-135f, 448f)
         };
 
         private static readonly Vector4[] Craters =
@@ -99,7 +114,6 @@ namespace MR2FLY.Editor
             RemovePreviousEnvironment(scene);
             DeleteGeneratedAsset(TerrainDataPath);
             DeleteGeneratedAsset(RiverMeshPath);
-            DeleteGeneratedAsset(WoodMaterialPath);
             DeleteGeneratedAsset(WaterMaterialPath);
             DeleteGeneratedAsset(DynamicGrassMaterialPath);
 
@@ -112,59 +126,59 @@ namespace MR2FLY.Editor
             Transform groundCoverGroup = NewChild(environment.transform, "GroundCover");
             Transform rocksGroup = NewChild(environment.transform, "Rocks");
             Transform battlefieldGroup = NewChild(environment.transform, "Battlefield");
-            Transform highGroundGroup = NewChild(environment.transform, "TacticalHighGround");
             Transform lightingGroup = NewChild(environment.transform, "Lighting");
 
             Terrain terrain = CreateTerrain(scene, terrainGroup);
-            Material wood = CreateWoodMaterial();
             Material water = CreateWaterMaterial();
             CreateTerrainAnchors(terrain, mountainsGroup);
             CreateRoadHierarchy(terrain, roadsGroup);
-            CreateRiver(scene, terrain, riverGroup, water, wood);
+            CreateRiver(scene, terrain, riverGroup, water);
             CreateForest(scene, terrain, forestGroup);
             CreateGroundCover(scene, terrain, groundCoverGroup);
             CreateRockAreas(scene, terrain, rocksGroup);
             CreateBattlefieldCover(scene, terrain, battlefieldGroup);
-            CreateTacticalHighGround(scene, terrain, highGroundGroup, wood);
+            MR2FLYBattlefieldStructures.Build(scene, terrain, environment.transform, GeneratedFolder);
+            MR2FLYBattlefieldRouteDetails.Build(scene, terrain, environment.transform, GeneratedFolder, TrenchLine);
+            CreateMixedVegetation(scene, terrain, forestGroup);
             CreateLighting(scene, lightingGroup);
+            MR2FLYBattlefieldAtmosphereSetup.Build(scene, terrain, environment.transform, GeneratedFolder);
+            CreateOcclusionVolume(environment.transform);
             LinkGameplayToTerrain(terrain);
 
             EditorSceneManager.MarkSceneDirty(scene);
             AssetDatabase.SaveAssets();
+            Validate(false);
             if (!EditorSceneManager.SaveScene(scene, QuestDevPath))
                 throw new InvalidOperationException("Unity could not save QuestDev.");
 
-            Validate(false);
             FrameSceneView();
-            Debug.Log("[MR2FLY] Natural battlefield polish build passed: preserved 1400 m Terrain layout, added denser forest layers, GPU procedural interactive grass, riverbank dressing and animated URP river water.");
+            Debug.Log("[MR2FLY] Natural battlefield V2 build passed: 1400 m Terrain, six PBR surfaces, camp/outposts/field defenses, connected routes, trench dressing, broken bridge and shallow ford, mixed vegetation, dynamic grass and URP atmosphere.");
         }
 
         private static Terrain CreateTerrain(Scene scene, Transform parent)
         {
+            // Finish source texture reimports before creating mutable native TerrainData.
+            TerrainLayer[] surfaceLayers = MR2FLYBattlefieldSurfaceSetup.Build(GeneratedFolder);
+            TreePrototype[] treePrototypes = BuildTreePrototypes();
             TerrainData data = new TerrainData
             {
                 name = "QuestDev Natural Battlefield Terrain",
-                heightmapResolution = 513,
-                alphamapResolution = 512,
+                heightmapResolution = 2049,
+                alphamapResolution = 1024,
                 baseMapResolution = 1024,
                 size = new Vector3(TerrainSize, TerrainHeight, TerrainSize)
             };
             AssetDatabase.CreateAsset(data, TerrainDataPath);
             data.SetHeights(0, 0, BuildHeights(data.heightmapResolution));
-            data.terrainLayers = new[]
-            {
-                RequireAsset<TerrainLayer>(InnerverseRoot + "/Environment/Terrain/Layers/UNS_Grass.terrainlayer"),
-                RequireAsset<TerrainLayer>(InnerverseRoot + "/Environment/Terrain/Layers/UNS_Dirt.terrainlayer")
-            };
+            data.terrainLayers = surfaceLayers;
             data.SetAlphamaps(0, 0, BuildAlphamaps(data));
             ConfigureTerrainDetails(data);
-            data.treePrototypes = new[]
-            {
-                new TreePrototype { prefab = RequireAsset<GameObject>(InnerverseRoot + "/Environment/Trees/Fir/Prefabs/UNS_Spruce_01.prefab") },
-                new TreePrototype { prefab = RequireAsset<GameObject>(InnerverseRoot + "/Environment/Trees/Fir/Prefabs/UNS_Spruce_02.prefab") }
-            };
+            data.treePrototypes = treePrototypes;
             data.treeInstances = BuildTrees(data);
             EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssetIfDirty(data);
+            if (data.GetInterpolatedHeight(0.5f, 0.5f) < 2f)
+                throw new InvalidOperationException("Terrain height data was not retained after generation.");
 
             GameObject terrainObject = Terrain.CreateTerrainGameObject(data);
             terrainObject.name = "Terrain_Main";
@@ -175,47 +189,77 @@ namespace MR2FLY.Editor
             terrain.drawInstanced = true;
             terrain.heightmapPixelError = 7f;
             terrain.basemapDistance = 900f;
-            terrain.treeDistance = 1200f;
-            terrain.treeBillboardDistance = 320f;
+            terrain.treeDistance = 1600f;
+            terrain.treeBillboardDistance = 1400f;
+            terrain.treeMaximumFullLODCount = TreeCount;
             terrain.detailObjectDistance = 240f;
             terrain.detailObjectDensity = 1f;
             terrain.Flush();
             return terrain;
         }
 
+        private static TreePrototype[] BuildTreePrototypes()
+        {
+            EnsureFolder(GeneratedFolder + "/Prefabs");
+            TreePrototype[] prototypes = new TreePrototype[2];
+            for (int index = 0; index < prototypes.Length; index++)
+            {
+                string name = $"UNS_Spruce_{index + 1:00}";
+                GameObject source = RequireAsset<GameObject>(InnerverseRoot + "/Environment/Trees/Fir/Prefabs/" + name + ".prefab");
+                GameObject copy = UnityEngine.Object.Instantiate(source);
+                try
+                {
+                    copy.name = name + " Battlefield LOD";
+                    LODGroup group = copy.GetComponent<LODGroup>();
+                    LOD[] levels = group.GetLODs();
+                    float[] thresholds = index == 0 ? new[] { .35f, .14f, .04f, .0035f } : new[] { .22f, .08f, .025f, .002f };
+                    for (int level = 0; level < levels.Length; level++)
+                        levels[level].screenRelativeTransitionHeight = thresholds[level];
+                    group.SetLODs(levels);
+                    group.RecalculateBounds();
+                    prototypes[index] = new TreePrototype
+                    {
+                        prefab = PrefabUtility.SaveAsPrefabAsset(copy, GeneratedFolder + "/Prefabs/" + name + "_BattlefieldLOD.prefab")
+                    };
+                }
+                finally { UnityEngine.Object.DestroyImmediate(copy); }
+            }
+            return prototypes;
+        }
+
+        private static void CreateOcclusionVolume(Transform environment)
+        {
+            Transform root = environment.Find("Occlusion Volume");
+            if (root == null) root = NewChild(environment, "Occlusion Volume");
+            OcclusionArea area = root.GetComponent<OcclusionArea>();
+            if (area == null) area = root.gameObject.AddComponent<OcclusionArea>();
+            area.center = new Vector3(0f, 100f, 0f);
+            area.size = new Vector3(TerrainSize, 240f, TerrainSize);
+            Terrain terrain = environment.Find("Terrain/Terrain_Main").GetComponent<Terrain>();
+            MarkStaticRecursive(terrain.gameObject);
+        }
+
         private static float[,] BuildHeights(int resolution)
         {
             float[,] heights = new float[resolution, resolution];
+            float campLevel = NaturalHeight(-105f, -505f);
+            float northLevel = NaturalHeight(-120f, 475f);
+            float eastLevel = NaturalHeight(465f, 145f);
             for (int zIndex = 0; zIndex < resolution; zIndex++)
                 for (int xIndex = 0; xIndex < resolution; xIndex++)
                 {
                     float x = xIndex / (float)(resolution - 1) * TerrainSize - TerrainSize * 0.5f;
                     float z = zIndex / (float)(resolution - 1) * TerrainSize - TerrainSize * 0.5f;
-                    float broadNoise = Mathf.PerlinNoise((x + 940f) * 0.0028f, (z + 610f) * 0.0028f);
-                    float detailNoise = Mathf.PerlinNoise((x + 320f) * 0.011f, (z + 780f) * 0.011f);
-                    float height = 10f + broadNoise * 6f + detailNoise * 2.2f;
-
-                    float westRidge = Gaussian(x, z, -570f, 40f, 250f, 690f);
-                    float eastRidge = Gaussian(x, z, 565f, 80f, 215f, 640f);
-                    float northRidge = Gaussian(x, z, 0f, 610f, 670f, 175f);
-                    height += westRidge * (64f + detailNoise * 18f);
-                    height += eastRidge * (78f + detailNoise * 22f);
-                    height += northRidge * (92f + broadNoise * 34f);
-
-                    float edge = SmoothRange(535f, 700f, Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)));
-                    float southOpening = (1f - SmoothRange(90f, 260f, Mathf.Abs(x))) *
-                                         SmoothRange(-470f, -690f, z);
-                    height += edge * 34f * (1f - southOpening * 0.95f);
-
-                    float centralDistance = new Vector2(x * 1.05f, z * 0.9f).magnitude;
-                    float centralPlain = 1f - SmoothRange(245f, 415f, centralDistance);
-                    float centralTarget = 13.5f + (broadNoise - 0.5f) * 4f + (detailNoise - 0.5f) * 2f;
-                    height = Mathf.Lerp(height, centralTarget, centralPlain * 0.9f);
-
-                    height += Gaussian(x, z, -455f, 120f, 105f, 115f) * 35f;
-                    height += Gaussian(x, z, 465f, 145f, 95f, 105f) * 38f;
-                    height += Gaussian(x, z, -120f, 475f, 120f, 90f) * 42f;
-                    height += Gaussian(x, z, -360f, -360f, 115f, 110f) * 27f;
+                    Vector2 point = new Vector2(x, z);
+                    float height = NaturalHeight(x, z);
+                    height = GradeRoad(point, height, MainRoad, 4.5f);
+                    height = GradeRoad(point, height, WestFlankRoad, 3f);
+                    height = GradeRoad(point, height, EastHighlandRoad, 3f);
+                    height = GradeRoad(point, height, FordRoad, 3.5f);
+                    height = GradeRoad(point, height, RiverbankRoad, 2.8f);
+                    height = FlattenPad(point, height, new Vector2(-105f, -505f), new Vector2(30f, 40f), campLevel);
+                    height = FlattenPad(point, height, new Vector2(-120f, 475f), new Vector2(24f, 22f), northLevel);
+                    height = FlattenPad(point, height, new Vector2(465f, 145f), new Vector2(14f, 15f), eastLevel);
 
                     for (int index = 0; index < Craters.Length; index++)
                     {
@@ -226,7 +270,9 @@ namespace MR2FLY.Editor
                     }
 
                     float trenchDistance = DistanceToPath(new Vector2(x, z), TrenchLine);
-                    height -= (1f - SmoothRange(3.5f, 9f, trenchDistance)) * 2.1f;
+                    // Leave an earthen crossing where the main road passes the trench.
+                    float roadCrossing = SmoothRange(4.5f, 7f, DistanceToPath(point, MainRoad));
+                    height -= (1f - SmoothRange(1.2f, 2.3f, trenchDistance)) * 2.1f * roadCrossing;
 
                     float riverX = RiverCenterX(z);
                     float riverWidth = RiverWidth(z);
@@ -235,17 +281,87 @@ namespace MR2FLY.Editor
                     float valley = 1f - SmoothRange(riverWidth * 0.55f, riverWidth * 2.6f, riverDistance);
                     float channel = 1f - SmoothRange(riverWidth * 0.32f, riverWidth * 0.72f, riverDistance);
                     height = Mathf.Lerp(height, Mathf.Min(height, surface + 7f), valley * 0.82f);
-                    height = Mathf.Lerp(height, surface - 2.5f, channel);
+                    float ford = 1f - SmoothRange(6f, 12f, Mathf.Abs(z + 305f));
+                    height = Mathf.Lerp(height, surface - Mathf.Lerp(2.5f, 0.45f, ford), channel);
+                    // Bridge approaches meet the rotated deck, without filling the flowing channel.
+                    Vector2 bridgeOffset = point - new Vector2(RiverCenterX(-235f), -235f);
+                    const float bridgeAngle = 12.7635f * Mathf.Deg2Rad;
+                    float across = bridgeOffset.x * Mathf.Cos(bridgeAngle) - bridgeOffset.y * Mathf.Sin(bridgeAngle);
+                    float along = bridgeOffset.x * Mathf.Sin(bridgeAngle) + bridgeOffset.y * Mathf.Cos(bridgeAngle);
+                    float bridgeRamp = (1f - SmoothRange(2.8f, 7f, Mathf.Abs(along))) *
+                                       SmoothRange(17f, 18.7f, Mathf.Abs(across)) *
+                                       (1f - SmoothRange(31f, 43f, Mathf.Abs(across)));
+                    height = Mathf.Lerp(height, RiverSurfaceHeight(-235f) + 2.1f, bridgeRamp);
 
                     heights[zIndex, xIndex] = Mathf.Clamp01(Mathf.Clamp(height, 2f, 176f) / TerrainHeight);
                 }
             return heights;
         }
 
+        private static float NaturalHeight(float x, float z)
+        {
+            float broad = Mathf.PerlinNoise((x + 940f) * 0.0028f, (z + 610f) * 0.0028f);
+            float detail = Mathf.PerlinNoise((x + 320f) * 0.011f, (z + 780f) * 0.011f);
+            float height = 10f + broad * 6f + detail * 2.2f;
+            height += Gaussian(x, z, -570f, 40f, 250f, 690f) * (64f + detail * 18f);
+            height += Gaussian(x, z, 565f, 80f, 215f, 640f) * (78f + detail * 22f);
+            height += Gaussian(x, z, 0f, 610f, 670f, 175f) * (92f + broad * 34f);
+            float edge = SmoothRange(535f, 700f, Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)));
+            float opening = (1f - SmoothRange(90f, 260f, Mathf.Abs(x))) * SmoothRange(-470f, -690f, z);
+            height += edge * 34f * (1f - opening * 0.95f);
+            float plain = 1f - SmoothRange(245f, 415f, new Vector2(x * 1.05f, z * 0.9f).magnitude);
+            height = Mathf.Lerp(height, 13.5f + (broad - 0.5f) * 4f + (detail - 0.5f) * 2f, plain * 0.9f);
+            height += Gaussian(x, z, -455f, 120f, 105f, 115f) * 35f;
+            height += Gaussian(x, z, 465f, 145f, 95f, 105f) * 38f;
+            height += Gaussian(x, z, -120f, 475f, 120f, 90f) * 42f;
+            return height + Gaussian(x, z, -360f, -360f, 115f, 110f) * 27f;
+        }
+
+        private static Vector2[] BuildRiverbankRoute()
+        {
+            List<Vector2> route = new List<Vector2> { new Vector2(110f, -320f) };
+            for (float z = -305f; z <= 415f; z += 40f)
+                route.Add(new Vector2(RiverCenterX(z) - 38f, z));
+            route.Add(new Vector2(110f, 430f));
+            route.Add(new Vector2(-120f, 475f));
+            return route.ToArray();
+        }
+
+        private static float GradeRoad(Vector2 point, float height, Vector2[] route, float halfWidth)
+        {
+            float nearest = float.MaxValue;
+            Vector2 nearestPoint = point;
+            float margin = halfWidth + 7f;
+            for (int i = 0; i < route.Length - 1; i++)
+            {
+                if (point.x < Mathf.Min(route[i].x, route[i + 1].x) - margin ||
+                    point.x > Mathf.Max(route[i].x, route[i + 1].x) + margin ||
+                    point.y < Mathf.Min(route[i].y, route[i + 1].y) - margin ||
+                    point.y > Mathf.Max(route[i].y, route[i + 1].y) + margin) continue;
+                Vector2 delta = route[i + 1] - route[i];
+                float t = Mathf.Clamp01(Vector2.Dot(point - route[i], delta) / delta.sqrMagnitude);
+                Vector2 projected = route[i] + delta * t;
+                float distance = Vector2.Distance(point, projected);
+                if (distance >= nearest) continue;
+                nearest = distance;
+                nearestPoint = projected;
+            }
+            if (nearest >= margin) return height;
+            float target = Mathf.Clamp(NaturalHeight(nearestPoint.x, nearestPoint.y), height - 1.5f, height + 1.5f);
+            return Mathf.Lerp(height, target, 1f - SmoothRange(halfWidth, margin, nearest));
+        }
+
+        private static float FlattenPad(Vector2 point, float height, Vector2 center, Vector2 halfSize, float level)
+        {
+            Vector2 offset = point - center;
+            float outside = Mathf.Max(Mathf.Abs(offset.x) - halfSize.x, Mathf.Abs(offset.y) - halfSize.y);
+            return Mathf.Lerp(height, level, 1f - SmoothRange(0f, 15f, outside));
+        }
+
         private static float[,,] BuildAlphamaps(TerrainData data)
         {
             int resolution = data.alphamapResolution;
-            float[,,] maps = new float[resolution, resolution, 2];
+            float[,,] maps = new float[resolution, resolution, 6];
             for (int zIndex = 0; zIndex < resolution; zIndex++)
                 for (int xIndex = 0; xIndex < resolution; xIndex++)
                 {
@@ -255,24 +371,54 @@ namespace MR2FLY.Editor
                         nz * TerrainSize - TerrainSize * 0.5f);
                     float battlefield = 1f - SmoothRange(245f, 390f,
                         new Vector2(world.x * 1.05f, world.y * 0.9f).magnitude);
-                    float mainRoad = 1f - SmoothRange(6f, 15f, DistanceToPath(world, MainRoad));
-                    float westRoad = 1f - SmoothRange(3.5f, 10f, DistanceToPath(world, WestFlankRoad));
-                    float eastRoad = 1f - SmoothRange(3.5f, 10f, DistanceToPath(world, EastHighlandRoad));
-                    float trench = 1f - SmoothRange(3f, 10f, DistanceToPath(world, TrenchLine));
-                    float riverBank = 1f - SmoothRange(RiverWidth(world.y) * 0.55f,
-                        RiverWidth(world.y) * 1.9f, Mathf.Abs(world.x - RiverCenterX(world.y)));
-                    float slope = Mathf.InverseLerp(22f, 46f, data.GetSteepness(nx, nz));
-                    float eastRockField = Gaussian(world.x, world.y, 475f, 80f, 210f, 340f);
                     float variation = Mathf.PerlinNoise((world.x + 500f) * 0.015f, (world.y + 500f) * 0.015f);
-                    float dirt = Mathf.Max(mainRoad, Mathf.Max(westRoad, eastRoad));
-                    dirt = Mathf.Max(dirt, battlefield * Mathf.Lerp(0.56f, 0.82f, variation));
-                    dirt = Mathf.Max(dirt, trench * 0.92f);
-                    dirt = Mathf.Max(dirt, riverBank * 0.72f);
-                    dirt = Mathf.Max(dirt, slope * 0.8f);
-                    dirt = Mathf.Max(dirt, eastRockField * 0.7f);
-                    dirt = Mathf.Clamp01(0.08f + dirt * 0.92f);
-                    maps[zIndex, xIndex, 0] = 1f - dirt;
-                    maps[zIndex, xIndex, 1] = dirt;
+                    float mainDistance = DistanceToPath(world, MainRoad);
+                    float road = 1f - SmoothRange(3.3f, 5.2f, mainDistance);
+                    road = Mathf.Max(road, 1f - SmoothRange(1.8f, 3f, DistanceToPath(world, WestFlankRoad)));
+                    road = Mathf.Max(road, 1f - SmoothRange(1.8f, 3f, DistanceToPath(world, EastHighlandRoad)));
+                    road = Mathf.Max(road, 1f - SmoothRange(2.5f, 4.5f, DistanceToPath(world, FordRoad)));
+                    road = Mathf.Max(road, 1f - SmoothRange(1.8f, 3.2f, DistanceToPath(world, RiverbankRoad)));
+                    float trench = 1f - SmoothRange(1.2f, 3.5f, DistanceToPath(world, TrenchLine));
+                    float riverDistance = Mathf.Abs(world.x - RiverCenterX(world.y));
+                    float riverBank = 1f - SmoothRange(RiverWidth(world.y) * 0.5f,
+                        RiverWidth(world.y) * 1.4f, riverDistance);
+                    float slope = Mathf.InverseLerp(24f, 47f, data.GetSteepness(nx, nz));
+                    float eastRockField = Gaussian(world.x, world.y, 500f, 80f, 160f, 320f);
+                    float forest = Gaussian(world.x, world.y, -475f, 0f, 200f, 570f) * (0.65f + variation * 0.35f);
+                    forest = Mathf.Max(forest, Gaussian(world.x, world.y, -240f, 475f, 270f, 110f) * 0.75f);
+                    float burnt = 0f;
+                    foreach (Vector4 crater in Craters)
+                    {
+                        float distance = Vector2.Distance(world, new Vector2(crater.x, crater.y));
+                        burnt = Mathf.Max(burnt, 1f - SmoothRange(crater.z * 0.4f, crater.z * 1.25f, distance));
+                    }
+                    burnt *= 0.72f + variation * 0.28f;
+                    float grass = (1f - battlefield * (0.45f + variation * 0.18f)) * (1f - forest * 0.8f);
+                    float dirt = 0.09f + battlefield * (0.28f + variation * 0.18f);
+                    float mud = riverBank * 0.8f + battlefield * (1f - variation) * 0.12f;
+                    float rock = Mathf.Max(slope * 2.5f, eastRockField * 0.65f);
+                    float exposedRidge = Mathf.InverseLerp(80f, 132f, data.GetInterpolatedHeight(nx, nz));
+                    rock = Mathf.Max(rock, exposedRidge * (1.3f + variation * 0.5f));
+                    grass *= 1f - exposedRidge * 0.7f;
+                    dirt *= 1f - exposedRidge * 0.75f;
+                    forest *= 1.5f;
+                    grass *= 1f - burnt * 0.9f;
+                    dirt *= 1f - burnt * 0.6f;
+                    float clear = Mathf.Max(road, trench);
+                    grass *= 1f - clear;
+                    rock *= 1f - clear;
+                    forest *= 1f - clear;
+                    burnt *= 1f - road;
+                    dirt = Mathf.Lerp(dirt, 3f, clear);
+                    float wheelRut = 1f - SmoothRange(0.22f, 0.62f, Mathf.Abs(mainDistance - 1.2f));
+                    mud += trench * 0.35f + road * variation * 0.3f + wheelRut * 1.1f;
+                    float total = grass + dirt + mud + rock + forest + burnt;
+                    maps[zIndex, xIndex, 0] = grass / total;
+                    maps[zIndex, xIndex, 1] = dirt / total;
+                    maps[zIndex, xIndex, 2] = mud / total;
+                    maps[zIndex, xIndex, 3] = rock / total;
+                    maps[zIndex, xIndex, 4] = forest / total;
+                    maps[zIndex, xIndex, 5] = burnt / total;
                 }
             return maps;
         }
@@ -329,7 +475,8 @@ namespace MR2FLY.Editor
                     if (slope > (flowers ? 28f : 36f) || riverDistance < RiverWidth(z) * 0.72f)
                         continue;
                     if (DistanceToPath(world, MainRoad) < 13f || DistanceToPath(world, WestFlankRoad) < 9f ||
-                        DistanceToPath(world, EastHighlandRoad) < 9f || DistanceToPath(world, TrenchLine) < 7f)
+                        DistanceToPath(world, EastHighlandRoad) < 9f || DistanceToPath(world, TrenchLine) < 7f ||
+                        DistanceToPath(world, FordRoad) < 6f || DistanceToPath(world, RiverbankRoad) < 4f)
                         continue;
 
                     float radius = new Vector2(x * 1.05f, z * 0.9f).magnitude;
@@ -403,7 +550,9 @@ namespace MR2FLY.Editor
                     if (Mathf.Abs(x - RiverCenterX(z)) < RiverWidth(z) * 1.9f)
                         continue;
                     if (DistanceToPath(world, MainRoad) < 18f || DistanceToPath(world, WestFlankRoad) < 12f ||
-                        DistanceToPath(world, EastHighlandRoad) < 12f)
+                        DistanceToPath(world, EastHighlandRoad) < 12f || DistanceToPath(world, TrenchLine) < 6f ||
+                        DistanceToPath(world, RiverbankRoad) < 6f || DistanceToPath(world, FordRoad) < 7f ||
+                        Vector2.Distance(world, new Vector2(-120f, 475f)) < 35f)
                         continue;
 
                     float scale = UnityEngine.Random.Range(0.78f, 1.34f);
@@ -441,10 +590,11 @@ namespace MR2FLY.Editor
             CreateRouteMarkers(terrain, parent, "Main Road [Terrain Painted]", MainRoad);
             CreateRouteMarkers(terrain, parent, "West Flank Path [Terrain Painted]", WestFlankRoad);
             CreateRouteMarkers(terrain, parent, "East Highland Path [Terrain Painted]", EastHighlandRoad);
+            CreateRouteMarkers(terrain, parent, "Shallow Ford Path [Terrain Painted]", FordRoad);
+            CreateRouteMarkers(terrain, parent, "Riverbank Path [Terrain Painted]", RiverbankRoad);
         }
 
-        private static void CreateRiver(Scene scene, Terrain terrain, Transform parent, Material waterMaterial,
-            Material wood)
+        private static void CreateRiver(Scene scene, Terrain terrain, Transform parent, Material waterMaterial)
         {
             Mesh mesh = BuildRiverMesh();
             AssetDatabase.CreateAsset(mesh, RiverMeshPath);
@@ -502,17 +652,12 @@ namespace MR2FLY.Editor
                 UnityEngine.Random.state = oldState;
             }
 
-            Transform crossing = NewChild(parent, "Broken Bridge And Ford");
-            float crossingZ = -235f;
-            float crossingX = RiverCenterX(crossingZ);
-            crossing.position = new Vector3(crossingX, RiverSurfaceHeight(crossingZ), crossingZ);
-            CreateBridgeRemnants(scene, crossing, wood);
             CreateTerrainAnchor(terrain, parent, "Shallow Ford", RiverCenterX(-305f), -305f);
         }
 
         private static Mesh BuildRiverMesh()
         {
-            const int samples = 121;
+            const int samples = 461;
             const int widthSegments = 6;
             int rowSize = widthSegments + 1;
             Vector3[] vertices = new Vector3[samples * rowSize];
@@ -824,12 +969,19 @@ namespace MR2FLY.Editor
                     PlacePrefab(scene, terrain, mountainCliffs, cliffs[UnityEngine.Random.Range(0, cliffs.Length)],
                         x, z, UnityEngine.Random.Range(1.1f, 2.4f), UnityEngine.Random.Range(0f, 360f), 1.4f);
                 }
-                for (int index = 0; index < 65; index++)
+                for (int clusterIndex = 0; clusterIndex < 18; clusterIndex++)
                 {
-                    float x = UnityEngine.Random.Range(330f, 610f);
-                    float z = UnityEngine.Random.Range(-310f, 360f);
-                    PlacePrefab(scene, terrain, eastRockField, forestRocks[UnityEngine.Random.Range(0, forestRocks.Length)],
-                        x, z, UnityEngine.Random.Range(1.15f, 2.9f), UnityEngine.Random.Range(0f, 360f), 0.55f);
+                    Vector2 center = new Vector2(UnityEngine.Random.Range(350f, 610f), UnityEngine.Random.Range(-310f, 360f));
+                    Transform cluster = NewChild(eastRockField, $"Rock Cluster {clusterIndex + 1:00}");
+                    int count = UnityEngine.Random.Range(3, 11);
+                    for (int i = 0; i < count; i++)
+                    {
+                        Vector2 point = center + UnityEngine.Random.insideUnitCircle * 13f;
+                        if (DistanceToPath(point, EastHighlandRoad) < 6f || Vector2.Distance(point, new Vector2(465f, 145f)) < 20f)
+                            continue;
+                        PlacePrefab(scene, terrain, cluster, forestRocks[UnityEngine.Random.Range(0, forestRocks.Length)],
+                            point.x, point.y, UnityEngine.Random.Range(0.8f, 2.7f), UnityEngine.Random.Range(0f, 360f), 0.55f);
+                    }
                 }
                 for (int index = 0; index < 100; index++)
                 {
@@ -845,6 +997,98 @@ namespace MR2FLY.Editor
             {
                 UnityEngine.Random.state = oldState;
             }
+        }
+
+        private static void CreateMixedVegetation(Scene scene, Terrain terrain, Transform forest)
+        {
+            Transform trees = NewChild(forest, "Broadleaf Trees");
+            Transform undergrowth = NewChild(forest, "Undergrowth Clusters");
+            Transform fallen = NewChild(forest, "Fallen Trees And Stumps");
+            Transform bankPlants = NewChild(GameObject.Find(EnvironmentRootName).transform.Find("River"), "Riparian Plants");
+            string[] treeNames = { "tree_oak", "tree_oak_dark", "tree_detailed", "tree_detailed_dark" };
+            string[] plantNames = { "plant_bushDetailed", "plant_bushLarge", "plant_flatShort", "grass_leafsLarge" };
+            string[] woodNames = { "stump_old", "stump_oldTall", "stump_roundDetailed", "log_large", "log" };
+            GameObject[] treePrefabs = new GameObject[treeNames.Length];
+            GameObject[] plants = new GameObject[plantNames.Length];
+            GameObject[] deadwood = new GameObject[woodNames.Length];
+            for (int i = 0; i < treeNames.Length; i++)
+                treePrefabs[i] = MR2FLYBattlefieldStructures.GetOrCreateKenneyPrefab("KenneyNature", treeNames[i], GeneratedFolder);
+            for (int i = 0; i < plantNames.Length; i++)
+                plants[i] = MR2FLYBattlefieldStructures.GetOrCreateKenneyPrefab("KenneyNature", plantNames[i], GeneratedFolder);
+            for (int i = 0; i < woodNames.Length; i++)
+                deadwood[i] = MR2FLYBattlefieldStructures.GetOrCreateKenneyPrefab("KenneyNature", woodNames[i], GeneratedFolder);
+            UnityEngine.Random.State previous = UnityEngine.Random.state;
+            UnityEngine.Random.InitState(421901);
+            try
+            {
+                for (int cluster = 0; cluster < 65; cluster++)
+                {
+                    Vector2 center = new Vector2(UnityEngine.Random.Range(-610f, -285f), UnityEngine.Random.Range(-560f, 455f));
+                    bool edge = center.x > -370f;
+                    int count = edge ? 3 : 7;
+                    for (int item = 0; item < count; item++)
+                    {
+                        Vector2 point = center + UnityEngine.Random.insideUnitCircle * 22f;
+                        if (!VegetationSite(terrain, point, 35f) || DistanceToPath(point, WestFlankRoad) < 6f) continue;
+                        PlaceUpright(scene, terrain, trees, treePrefabs[UnityEngine.Random.Range(0, treePrefabs.Length)],
+                            point, UnityEngine.Random.Range(edge ? 5.5f : 8f, edge ? 10f : 15f), .12f);
+                    }
+                    for (int item = 0; item < 6; item++)
+                    {
+                        Vector2 point = center + UnityEngine.Random.insideUnitCircle * 18f;
+                        if (!VegetationSite(terrain, point, 35f) || DistanceToPath(point, WestFlankRoad) < 4f) continue;
+                        PlaceUpright(scene, terrain, undergrowth, plants[UnityEngine.Random.Range(0, plants.Length)],
+                            point, UnityEngine.Random.Range(.65f, 1.9f), .04f);
+                    }
+                    Vector2 logPoint = center + UnityEngine.Random.insideUnitCircle * 12f;
+                    if (VegetationSite(terrain, logPoint, 28f) && DistanceToPath(logPoint, WestFlankRoad) > 5f)
+                        PlaceUpright(scene, terrain, fallen, deadwood[cluster % deadwood.Length], logPoint,
+                            UnityEngine.Random.Range(1.3f, 4.2f), .16f);
+                }
+                GameObject riparian = MR2FLYBattlefieldStructures.GetOrCreateKenneyPrefab("KenneyNature", "plant_flatTall", GeneratedFolder);
+                for (int cluster = 0; cluster < 44; cluster++)
+                {
+                    float z = UnityEngine.Random.Range(-580f, 560f);
+                    float sign = cluster % 2 == 0 ? -1f : 1f;
+                    for (int item = 0; item < 5; item++)
+                    {
+                        Vector2 point = new Vector2(RiverCenterX(z) + sign * UnityEngine.Random.Range(RiverWidth(z) * .75f, RiverWidth(z) * 1.35f),
+                            z + UnityEngine.Random.Range(-7f, 7f));
+                        if (!VegetationSite(terrain, point, 32f)) continue;
+                        PlaceUpright(scene, terrain, bankPlants, riparian, point, UnityEngine.Random.Range(.7f, 1.45f), .04f);
+                    }
+                }
+            }
+            finally { UnityEngine.Random.state = previous; }
+        }
+
+        private static bool VegetationSite(Terrain terrain, Vector2 point, float maxSlope)
+        {
+            float nx = Mathf.InverseLerp(-700f, 700f, point.x);
+            float nz = Mathf.InverseLerp(-700f, 700f, point.y);
+            if (terrain.terrainData.GetSteepness(nx, nz) > maxSlope) return false;
+            if (DistanceToPath(point, MainRoad) < 6f || DistanceToPath(point, EastHighlandRoad) < 5f ||
+                DistanceToPath(point, FordRoad) < 5f || DistanceToPath(point, RiverbankRoad) < 4f ||
+                DistanceToPath(point, TrenchLine) < 4f) return false;
+            return TerrainY(terrain, point.x, point.y) > RiverSurfaceHeight(point.y) + .25f;
+        }
+
+        private static void PlaceUpright(Scene scene, Terrain terrain, Transform parent, GameObject prefab,
+            Vector2 point, float size, float embed)
+        {
+            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            instance.transform.SetParent(parent, true);
+            instance.transform.SetPositionAndRotation(new Vector3(point.x, TerrainY(terrain, point.x, point.y) - embed, point.y),
+                Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
+            instance.transform.localScale = Vector3.one * size;
+            LODGroup lod = instance.GetComponent<LODGroup>();
+            if (lod == null)
+            {
+                lod = instance.AddComponent<LODGroup>();
+                lod.SetLODs(new[] { new LOD(.015f, instance.GetComponentsInChildren<Renderer>()) });
+                lod.RecalculateBounds();
+            }
+            MarkStaticRecursive(instance);
         }
 
         private static void CreateBattlefieldCover(Scene scene, Terrain terrain, Transform parent)
@@ -879,46 +1123,6 @@ namespace MR2FLY.Editor
             {
                 UnityEngine.Random.state = oldState;
             }
-        }
-
-        private static void CreateTacticalHighGround(Scene scene, Terrain terrain, Transform parent, Material wood)
-        {
-            CreateObservationPlatform(scene, terrain, parent, wood, "North Ridge Outpost", -120f, 475f);
-            CreateObservationPlatform(scene, terrain, parent, wood, "East Observation Height", 465f, 145f);
-            CreateObservationPlatform(scene, terrain, parent, wood, "West Forest Overlook", -455f, 120f);
-            CreateObservationPlatform(scene, terrain, parent, wood, "Southwest Ridge Position", -360f, -360f);
-        }
-
-        private static void CreateObservationPlatform(Scene scene, Terrain terrain, Transform parent, Material material,
-            string name, float x, float z)
-        {
-            Transform root = NewChild(parent, name);
-            root.position = new Vector3(x, TerrainY(terrain, x, z), z);
-            CreatePrimitive(scene, root, "Platform", PrimitiveType.Cube, new Vector3(0f, 0.35f, 0f),
-                new Vector3(5.5f, 0.55f, 5.5f), material);
-            for (int index = 0; index < 4; index++)
-            {
-                float localX = index % 2 == 0 ? -2.2f : 2.2f;
-                float localZ = index < 2 ? -2.2f : 2.2f;
-                CreatePrimitive(scene, root, $"Support {index + 1:00}", PrimitiveType.Cube,
-                    new Vector3(localX, 2.2f, localZ), new Vector3(0.28f, 4.2f, 0.28f), material);
-            }
-            CreatePrimitive(scene, root, "Lookout Rail", PrimitiveType.Cube, new Vector3(0f, 1.45f, 2.45f),
-                new Vector3(5.2f, 0.25f, 0.25f), material);
-        }
-
-        private static void CreateBridgeRemnants(Scene scene, Transform parent, Material material)
-        {
-            CreatePrimitive(scene, parent, "West Deck Remnant", PrimitiveType.Cube,
-                new Vector3(-8.2f, 0.45f, 0f), new Vector3(7.2f, 0.45f, 4.2f), material);
-            CreatePrimitive(scene, parent, "East Deck Remnant", PrimitiveType.Cube,
-                new Vector3(8.2f, 0.45f, 0f), new Vector3(7.2f, 0.45f, 4.2f), material);
-            CreatePrimitive(scene, parent, "Broken Beam West", PrimitiveType.Cube,
-                new Vector3(-3.8f, 1.1f, 1.5f), new Vector3(5.2f, 0.3f, 0.35f), material,
-                Quaternion.Euler(0f, 0f, 18f));
-            CreatePrimitive(scene, parent, "Broken Beam East", PrimitiveType.Cube,
-                new Vector3(3.8f, 0.9f, -1.4f), new Vector3(4.7f, 0.3f, 0.35f), material,
-                Quaternion.Euler(0f, 0f, -14f));
         }
 
         private static void CreateLighting(Scene scene, Transform parent)
@@ -1051,7 +1255,7 @@ namespace MR2FLY.Editor
                 "River/River Surface",
                 "River/Water Effects [Animated Flow + Fresnel + Shore Foam]",
                 "River/Submerged Stones",
-                "River/Broken Bridge And Ford",
+                "BrokenBridge",
                 "Roads/Main Road [Terrain Painted]",
                 "Roads/West Flank Path [Terrain Painted]",
                 "Roads/East Highland Path [Terrain Painted]",
@@ -1066,16 +1270,17 @@ namespace MR2FLY.Editor
                 "Rocks/Forest Rock Clusters",
                 "Battlefield/Central Plain [Terrain Sculpted]",
                 "Battlefield/Trenches [Terrain Sculpted]",
-                "TacticalHighGround/North Ridge Outpost",
-                "TacticalHighGround/East Observation Height",
-                "TacticalHighGround/West Forest Overlook",
-                "TacticalHighGround/Southwest Ridge Position",
                 "Lighting/Late Afternoon Sun"
             };
             if (environment != null)
+            {
                 foreach (string path in requiredPaths)
                     if (environment.transform.Find(path) == null)
                         errors.Add($"Required hierarchy path is missing: {path}");
+                MR2FLYBattlefieldStructures.Validate(environment.transform, errors);
+                MR2FLYBattlefieldRouteDetails.Validate(environment.transform, errors);
+                MR2FLYBattlefieldAtmosphereSetup.Validate(environment.transform, errors);
+            }
 
             if (GameObject.Find("MR2FLY Innerverse Terrain") != null ||
                 GameObject.Find("MR2FLY Innerverse Details") != null ||
@@ -1134,20 +1339,25 @@ namespace MR2FLY.Editor
                 errors.Add("East or west tactical high ground is not sufficiently elevated.");
             if (riverBank < river + 2f)
                 errors.Add("River channel is not visibly lower than its bank.");
+            float fordDepth = RiverSurfaceHeight(-305f) - TerrainY(terrain, RiverCenterX(-305f), -305f);
+            if (fordDepth < 0.3f || fordDepth > 0.7f)
+                errors.Add($"Ford terrain water depth must be 0.3–0.7 m, found {fordDepth:F2}.");
+            if (terrain.terrainData.heightmapResolution < 2049)
+                errors.Add("Terrain resolution is insufficient for the 2.4 m trench floor.");
         }
 
         private static void ValidateTerrainSurface(Terrain terrain, List<string> errors)
         {
             TerrainData data = terrain.terrainData;
-            if (data.terrainLayers.Length < 2)
+            if (data.terrainLayers.Length != 6)
             {
-                errors.Add("Natural battlefield requires grass and dirt Terrain layers.");
+                errors.Add("Natural battlefield requires Grass, Dirt, Mud, Rock, ForestGround, BurntGround layers.");
                 return;
             }
 
             float roadDirt = TerrainLayerWeight(terrain, -15f, -620f, 1);
             float nearbyGroundDirt = TerrainLayerWeight(terrain, 80f, -620f, 1);
-            if (roadDirt < 0.7f || roadDirt < nearbyGroundDirt + 0.35f)
+            if (roadDirt < 0.65f || roadDirt < nearbyGroundDirt + 0.3f)
                 errors.Add("Main road dirt paint is missing from the Terrain alphamap.");
 
             if (data.detailResolution != DetailResolution || data.detailPrototypes.Length < 2)
@@ -1217,22 +1427,6 @@ namespace MR2FLY.Editor
             MarkStaticRecursive(instance);
         }
 
-        private static void CreatePrimitive(Scene scene, Transform parent, string name, PrimitiveType type,
-            Vector3 localPosition, Vector3 localScale, Material material, Quaternion? localRotation = null)
-        {
-            GameObject instance = GameObject.CreatePrimitive(type);
-            instance.name = name;
-            SceneManager.MoveGameObjectToScene(instance, scene);
-            instance.transform.SetParent(parent, false);
-            instance.transform.localPosition = localPosition;
-            instance.transform.localRotation = localRotation ?? Quaternion.identity;
-            instance.transform.localScale = localScale;
-            Renderer renderer = instance.GetComponent<Renderer>();
-            if (renderer != null)
-                renderer.sharedMaterial = material;
-            MarkStaticRecursive(instance);
-        }
-
         private static void CreateRouteMarkers(Terrain terrain, Transform parent, string name, Vector2[] route)
         {
             Transform routeRoot = NewChild(parent, name);
@@ -1259,20 +1453,6 @@ namespace MR2FLY.Editor
             GameObject gameObject = new GameObject(name);
             SceneManager.MoveGameObjectToScene(gameObject, scene);
             return gameObject;
-        }
-
-        private static Material CreateWoodMaterial()
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null)
-                throw new InvalidOperationException("URP Lit shader is unavailable.");
-            Material material = new Material(shader) { name = "Natural Battlefield Wood", enableInstancing = true };
-            if (material.HasProperty("_BaseColor"))
-                material.SetColor("_BaseColor", new Color(0.24f, 0.14f, 0.075f, 1f));
-            if (material.HasProperty("_Smoothness"))
-                material.SetFloat("_Smoothness", 0.12f);
-            AssetDatabase.CreateAsset(material, WoodMaterialPath);
-            return material;
         }
 
         private static Material CreateWaterMaterial()
@@ -1400,7 +1580,7 @@ namespace MR2FLY.Editor
 
         private static float RiverWidth(float z)
         {
-            return 19f + (Mathf.Sin(z * 0.012f + 1.4f) * 0.5f + 0.5f) * 9f;
+            return 16f + (Mathf.Sin(z * 0.012f + 1.4f) * 0.5f + 0.5f) * 5f;
         }
 
         private static float RiverSurfaceHeight(float z)
@@ -1434,9 +1614,9 @@ namespace MR2FLY.Editor
                 float t = lengthSquared > 0.001f
                     ? Mathf.Clamp01(Vector2.Dot(point - start, segment) / lengthSquared)
                     : 0f;
-                best = Mathf.Min(best, Vector2.Distance(point, start + segment * t));
+                best = Mathf.Min(best, (point - start - segment * t).sqrMagnitude);
             }
-            return best;
+            return Mathf.Sqrt(best);
         }
 
         private static void FrameSceneView()
