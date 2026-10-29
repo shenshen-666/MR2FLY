@@ -10,7 +10,7 @@
 - 清理已完成：3個舊成品`Builds/Windows`、`NPCBattlefield`、`UIBattlefield`，兩組scratch基線、`Logs/Backups`、`Assets/MR2FLY/Scenes/Backups`及明確的BattlefieldMission場景快照，共41個目標、1989檔、7,048,108,046 bytes（約7.05GB，非磁碟可用空間量測）。Assets備份先核對6個正式Scene／BuildProfile依賴為0，再經AssetDatabase刪除；其餘經PowerShell確認絕對範圍及無reparsepoint後使用LiteralPath刪除。
 - **先前各段所述的舊Build與Scene備份路徑已依本次使用者要求刪除，不能再當作可用回復點。** 正式QuestDev／CesiumPreview／BattlefieldMission／NPCPrototype、來源素材、重建工具實際需要的Terrain輸入、文字紀錄與驗證報告、Git歷史及這次新成品均保留。
 - 收尾Editor仍在BattlefieldMission、Edit Mode、dirty=false、compiling=false；58個保護檔在建置後核對全同。活動Scene SHA為`900DFCD84B99D21220E8CC1924607373995AA9012CFE8C9645179EAA629B50B0`，活動Terrain SHA為`0CE5DD6295940176B63C3494908D93A38B78DE2A5D9E0E1E496B6A3C4761267E`。原三項手動編輯保留；沒有新增Inspector欄位。
-- GitHub目標沿用`https://github.com/shenshen-666/MR2FLY.git`的main。Builds／Logs／Library／.scratch等不提交；推送前檢查大型普通Git blob、LFS及常見金鑰特徵。完整交付與工具紀錄見`Docs/Deliveries/2026-10-29/建置與發佈紀錄.md`；推送完成狀態在本節後續補記，不把已暫存視為已推送。
+- GitHub已推送至原`https://github.com/shenshen-666/MR2FLY.git`的main；遊戲內容提交`a1a7e037be5f383f69d68c690e4c7a24829bb2e8`已經ls-remote核對與本機相同、ahead/behind=0/0。106個LFS素材約314MB完成；LFS物件／指標fsck均OK，待推範圍普通Git blob超100MiB為0，常見金鑰／JWT掃描未命中。Builds／Logs／Library／.scratch等沒有提交，未force push或更改遠端權限。完整紀錄見`Docs/Deliveries/2026-10-29/建置與發佈紀錄.md`；這份完成補記以後續純文件提交保存，最終tip與遠端再次核對。
 
 ```yaml
 本輪授權: Windows建置、舊成品與版本備份清理、完整專案推送GitHub
@@ -22,7 +22,8 @@ Windows成品: Builds/MR2FLY/MR2FLY.exe
 可見Player驗證: PASS，三張實際畫面已檢視，測試程序已自行退出
 舊成品與指定備份清理: 完成，約7.05GB
 GitHub交付範圍: Unity專案來源，不含Build
-下一步_已確認: 完成本輪commit、push與遠端hash核對；沒有新增功能計畫
+遊戲內容提交: a1a7e037be5f383f69d68c690e4c7a24829bb2e8，已推送並核對遠端一致
+下一步_已確認: 無新增功能計畫；本輪建置、清理、推送範圍已完成
 ```
 
 ## 最新完成｜2026-10-29 原路網、草地保留、中央戰損與坡面戰壕修正
