@@ -7,7 +7,7 @@ namespace MR2FLY.NPC
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class MR2FLYTacticalGraphic : MaskableGraphic
     {
-        public enum GraphicShape { Panel, Area, Reticle }
+        public enum GraphicShape { Panel, Area, Reticle, FlightReticle }
         [Tooltip("圖形種類：切角面板、部署範圍或開放式準星。")]
         [SerializeField] private GraphicShape shape;
         [Tooltip("邊框顏色；部署無效時可由介面切換警示色。")]
@@ -16,6 +16,12 @@ namespace MR2FLY.NPC
         [Min(.5f)] [SerializeField] private float stroke = 1.5f;
         [Tooltip("面板切角尺寸，單位為介面參考像素。")]
         [Min(0)] [SerializeField] private float corner = 10f;
+        private float focus, motion;
+
+        public void SetFlightAnimation(float contraction,float travel)
+        {
+            focus = Mathf.Clamp01(contraction); motion = travel; SetVerticesDirty();
+        }
 
         public Color BorderColor { get => border; set { border = value; SetVerticesDirty(); } }
         public void Configure(GraphicShape kind,Color fill,Color edge,float line = 1.5f)
@@ -32,6 +38,30 @@ namespace MR2FLY.NPC
         {
             vh.Clear();
             Rect r = GetPixelAdjustedRect();
+            if (shape == GraphicShape.FlightReticle)
+            {
+                Quad(vh,new Rect(-1.5f,-1.5f,3,3),color);
+                float gap = Mathf.Lerp(18,9,focus);
+                for (int side=-1;side<=1;side+=2)
+                {
+                    // 內側菱形括號與外側刻度同步向中心收束。
+                    Segment(vh,new Vector2(side*(gap+7),-8),new Vector2(side*gap,0),color);
+                    Segment(vh,new Vector2(side*gap,0),new Vector2(side*(gap+7),8),color);
+                    Segment(vh,new Vector2(side*(gap+18),0),new Vector2(side*(gap+49),0),color);
+                    for (int i=0;i<4;i++)
+                        Segment(vh,new Vector2(side*(gap+20+i*9),0),new Vector2(side*(gap+20+i*9),4),color);
+                    Segment(vh,new Vector2(0,side*(gap+4)),new Vector2(0,side*(gap+12)),color);
+                    if (focus>.01f)
+                    {
+                        float phase = Mathf.Repeat(motion,1);
+                        float distance = Mathf.Lerp(76,40,phase);
+                        Color streak = color; streak.a *= focus*Mathf.Sin(phase*Mathf.PI)*.65f;
+                        Segment(vh,new Vector2(side*distance,-side*distance*.4f),new Vector2(side*(distance+11),-side*(distance+11)*.4f),streak);
+                        Segment(vh,new Vector2(side*distance,side*distance*.4f),new Vector2(side*(distance+11),side*(distance+11)*.4f),streak);
+                    }
+                }
+                return;
+            }
             if (shape == GraphicShape.Reticle)
             {
                 Quad(vh,new Rect(-1.5f,-1.5f,3,3),color);
@@ -78,6 +108,15 @@ namespace MR2FLY.NPC
                 case 6: return new Vector2(r.xMin,r.yMax-cut);
                 default: return new Vector2(r.xMin,r.yMin+cut);
             }
+        }
+
+        private void Segment(VertexHelper vh,Vector2 a,Vector2 b,Color tint)
+        {
+            Vector2 normal = new Vector2(-(b-a).y,(b-a).x).normalized*stroke*.5f;
+            int n = vh.currentVertCount;
+            vh.AddVert(a-normal,tint,Vector2.zero); vh.AddVert(a+normal,tint,Vector2.zero);
+            vh.AddVert(b+normal,tint,Vector2.zero); vh.AddVert(b-normal,tint,Vector2.zero);
+            vh.AddTriangle(n,n+1,n+2); vh.AddTriangle(n,n+2,n+3);
         }
 
         private static void Quad(VertexHelper vh,Rect r,Color tint)

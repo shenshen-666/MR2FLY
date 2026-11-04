@@ -6,6 +6,19 @@ namespace MR2FLY.NPC
 {
     public sealed class MR2FLYBattlefieldUI : MonoBehaviour
     {
+        [Header("飛行 HUD")]
+        [Tooltip("一般飛行時的準星顏色。")]
+        [SerializeField] private Color normalReticleColor = new Color(.91f,.93f,.91f,1);
+        [Tooltip("真正進入俯衝攻擊時的準星顏色。")]
+        [SerializeField] private Color strikeReticleColor = new Color(.95f,.15f,.2f,1);
+        [Tooltip("準星收束及放鬆的反應速度，數值越大切換越快。")]
+        [Min(.1f)] [SerializeField] private float reticleResponse = 9f;
+        [Tooltip("速度感動畫達到最大強度時的實際飛行速度，單位為公尺／秒；只影響介面。")]
+        [Min(1)] [SerializeField] private float reticleFullSpeed = 40f;
+        [Tooltip("準星的整體放大倍率；不改變瞄準位置與操作靈敏度。")]
+        [Min(.5f)] [SerializeField] private float reticleScale = 1.4f;
+        [Tooltip("俯衝加速時畫面邊緣的放射模糊強度；0為關閉，只影響電腦畫面。")]
+        [Range(0,.08f)] [SerializeField] private float peripheralBlurStrength = .035f;
         private static readonly Color Background = new Color(.055f,.075f,.09f,1);
         private static readonly Color Surface = new Color(.09f,.12f,.135f,.97f);
         private static readonly Color Line = new Color(.36f,.41f,.43f,.8f);
@@ -26,6 +39,18 @@ namespace MR2FLY.NPC
         private UnityEngine.UI.Text flightTraits;
         private UnityEngine.UI.Button begin;
         private MR2FLYTacticalGraphic[] cards;
+        private MR2FLYTacticalGraphic flightReticle;
+        private RectTransform[] compassTicks;
+        private UnityEngine.UI.Text headingValue;
+        private Camera flightCamera;
+        private Rigidbody flightBody;
+        private float heading, reticleFocus, reticleMotion;
+        private Material peripheralBlur;
+        private GameObject peripheralBlurObject;
+        private float blurAmount;
+        private UnityEngine.Rendering.Universal.UniversalAdditionalCameraData flightCameraData;
+        private UnityEngine.Rendering.Universal.CameraOverrideOption originalColorOption;
+        private bool colorCopyEnabled;
 
         public void Build(MR2FLYBattlefieldMission owner,Texture2D map,MR2FLYNpcAppearance[] appearances)
         {
@@ -133,6 +158,12 @@ namespace MR2FLY.NPC
             begin.interactable = false;
 
             flight = Root("Flight Briefing",canvas.transform,Vector2.zero,new Vector2(1920,1080)).gameObject;
+            var blur = Panel("Peripheral Speed Blur",canvas.transform,Vector2.zero,Vector2.zero,Color.white);
+            Stretch(blur); blur.SetAsFirstSibling();
+            peripheralBlurObject = blur.gameObject;
+            peripheralBlur = new Material(Resources.Load<Shader>("MR2FLY/UI/PeripheralSpeedBlur"));
+            blur.GetComponent<UnityEngine.UI.Image>().material = peripheralBlur;
+            peripheralBlurObject.SetActive(false);
             var clock = Frame("Mission Clock",flight.transform,new Vector2(-672,435),new Vector2(480,150),Surface,Line);
             Accent(clock.transform,new Vector2(-226,61),new Vector2(28,3));
             Label("搜尋目標",clock.transform,new Vector2(-125,28),new Vector2(190,50),30).fontStyle = FontStyle.Bold;
@@ -148,8 +179,11 @@ namespace MR2FLY.NPC
             flightTraits = Label("",dossier.transform,new Vector2(85,-25),new Vector2(230,220),24);
             var help = Frame("Flight Controls",flight.transform,new Vector2(-562,-446),new Vector2(700,120),Surface,Line);
             Label("T 起飛  |  WASD 飛行  |  Space / Ctrl 升降\n按住 Shift 俯衝  |  Esc 釋放滑鼠",help.transform,Vector2.zero,new Vector2(650,96),24);
-            var aim = Frame("Flight Reticle",flight.transform,Vector2.zero,new Vector2(40,40),White,Color.clear);
-            aim.Configure(MR2FLYTacticalGraphic.GraphicShape.Reticle,White,Color.clear);
+            BuildCompass();
+            var aim = Frame("Flight Reticle",flight.transform,Vector2.zero,new Vector2(180,90),normalReticleColor,Color.clear);
+            aim.Configure(MR2FLYTacticalGraphic.GraphicShape.FlightReticle,normalReticleColor,Color.clear,1.7f);
+            flightReticle = aim;
+            aim.rectTransform.localScale = Vector3.one*reticleScale;
             crosshair = aim.rectTransform; flight.SetActive(false);
 
             resultPanel = Panel("Result Background",canvas.transform,Vector2.zero,new Vector2(1920,1080),Background).gameObject;
@@ -204,6 +238,11 @@ namespace MR2FLY.NPC
         public void EnterFlight(MR2FLYNpcAppearance appearance)
         {
             planning.SetActive(false); flight.SetActive(true);
+            flightCamera = mission.Drone.GetComponentInChildren<Camera>();
+            flightBody = mission.Drone.GetComponent<Rigidbody>();
+            flightCameraData = flightCamera.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            originalColorOption = flightCameraData.requiresColorOption;
+            reticleFocus = reticleMotion = 0;
             flightPhoto.texture = appearance.Portrait;
             flightTraits.text = appearance.DisplayName+"\n\n"+appearance.VisualTraits.Replace("＋","\n").Replace(" + ","\n");
         }
@@ -211,8 +250,72 @@ namespace MR2FLY.NPC
         {
             timer.text = FormatTime(elapsed); crosshair.anchoredPosition = aim*180;
         }
+        private void BuildCompass()
+        {
+            var compass = Root("Flight Compass",flight.transform,new Vector2(0,490),new Vector2(520,92));
+            compassTicks = new RectTransform[72];
+            string[] directions = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+            for (int i=0;i<72;i++)
+            {
+                bool major = i%9==0;
+                var tick = Root("Bearing " + i*5,compass,Vector2.zero,new Vector2(50,70));
+                Panel("Tick",tick,new Vector2(0,-4),new Vector2(major ? 2 : 1,major ? 17 : i%3==0 ? 12 : 7),White);
+                if (major)
+                {
+                    var text = Label(directions[i/9],tick,new Vector2(0,23),new Vector2(50,28),21);
+                    text.alignment = TextAnchor.MiddleCenter;
+                }
+                compassTicks[i] = tick;
+            }
+            Panel("Heading Index",compass,new Vector2(0,-21),new Vector2(2,10),Yellow);
+            headingValue = Label("000°",compass,new Vector2(0,-36),new Vector2(90,24),17);
+            headingValue.alignment = TextAnchor.MiddleCenter; headingValue.color = Yellow;
+        }
+        private void LateUpdate()
+        {
+            if (flight == null || !flight.activeSelf || flightCamera == null) return;
+            Vector3 forward = flightCamera.transform.forward;
+            // 垂直向下看時保留最近方位，避免微小浮點誤差令羅盤亂轉。
+            if (forward.x*forward.x+forward.z*forward.z>.0001f)
+                heading = Mathf.Repeat(Mathf.Atan2(forward.x,forward.z)*Mathf.Rad2Deg,360);
+            for (int i=0;i<compassTicks.Length;i++)
+            {
+                float delta = Mathf.DeltaAngle(heading,i*5);
+                bool visible = Mathf.Abs(delta)<=60;
+                compassTicks[i].gameObject.SetActive(visible);
+                if (visible) compassTicks[i].anchoredPosition = new Vector2(delta*4,0);
+            }
+            headingValue.text = (Mathf.RoundToInt(heading)%360).ToString("000")+"°";
+            bool strike = mission.Drone.IsStrikeMode;
+            float speed = Mathf.Clamp01(flightBody.linearVelocity.magnitude/reticleFullSpeed);
+            float blend = 1-Mathf.Exp(-reticleResponse*Time.deltaTime);
+            reticleFocus = Mathf.Lerp(reticleFocus,strike ? Mathf.Lerp(.35f,1,speed) : 0,blend);
+            flightReticle.color = Color.Lerp(flightReticle.color,strike ? strikeReticleColor : normalReticleColor,blend);
+            reticleMotion += Time.deltaTime*Mathf.Lerp(1.5f,4.5f,speed);
+            flightReticle.SetFlightAnimation(reticleFocus,reticleMotion);
+            bool desktop = Application.platform != RuntimePlatform.Android && !UnityEngine.XR.XRSettings.isDeviceActive;
+            float targetBlur = desktop && strike ? peripheralBlurStrength*Mathf.SmoothStep(0,1,speed) : 0;
+            blurAmount = Mathf.Lerp(blurAmount,targetBlur,blend);
+            bool showBlur = blurAmount>.0001f;
+            peripheralBlurObject.SetActive(showBlur);
+            peripheralBlur.SetFloat("_Strength",blurAmount);
+            if (showBlur != colorCopyEnabled)
+            {
+                flightCameraData.requiresColorOption = showBlur ? UnityEngine.Rendering.Universal.CameraOverrideOption.On : originalColorOption;
+                colorCopyEnabled = showBlur;
+            }
+        }
+        private void StopPeripheralBlur()
+        {
+            if (colorCopyEnabled && flightCameraData != null) flightCameraData.requiresColorOption = originalColorOption;
+            colorCopyEnabled = false; blurAmount = 0;
+            if (peripheralBlurObject != null) peripheralBlurObject.SetActive(false);
+        }
+        private void OnDisable() { StopPeripheralBlur(); }
+        private void OnDestroy() { StopPeripheralBlur(); if (peripheralBlur != null) Destroy(peripheralBlur); }
         public void ShowResult(bool success,int collateral,int score,float elapsed)
         {
+            StopPeripheralBlur();
             flight.SetActive(false); planning.SetActive(false); resultPanel.SetActive(true);
             resultStatus.text = success ? "任務成功" : "任務未完成";
             resultStatus.color = White;
