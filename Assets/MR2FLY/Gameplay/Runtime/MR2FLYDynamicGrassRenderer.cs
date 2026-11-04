@@ -50,6 +50,33 @@ namespace MR2FLY
         [SerializeField, Tooltip("在非 Play Mode 的 Game View 也顯示草，方便編排與目視檢查。")]
         private bool drawInEditMode = true;
 
+        [SerializeField, Tooltip("局部瓦礫裸地，最多16區。X/Y為世界X/Z中心；Z/W為橢圓X/Z半徑（公尺），外圈自然保留少量草。空陣列不改原草地。")]
+        private Vector4[] rubbleClearings = new Vector4[0];
+
+        private readonly Vector4[] clearingBuffer = new Vector4[16];
+
+        [System.Serializable]
+        public struct FootTrail
+        {
+            [Tooltip("小徑起點的世界X/Z座標（公尺）。")]
+            public Vector2 start;
+
+            [Tooltip("小徑終點的世界X/Z座標（公尺）。")]
+            public Vector2 end;
+
+            [Min(0.2f), Tooltip("小徑半寬（公尺）。中央最稀疏，往兩側邊緣漸回原草量。")]
+            public float halfWidth;
+
+            [Range(0f, 1f), Tooltip("小徑中央保留的草量比例。0=完全裸地；0.3左右像長期踩踏。")]
+            public float keepRatio;
+        }
+
+        [SerializeField, Tooltip("踩踏小徑與工作區踏平帶，最多24段。只讓草變稀疏，不改地形與貼圖；空陣列不改原草地。")]
+        private FootTrail[] footTrails = new FootTrail[0];
+
+        private readonly Vector4[] trailBuffer = new Vector4[24];
+        private readonly Vector4[] trailShapeBuffer = new Vector4[24];
+
         [Header("草葉外觀")]
         [SerializeField, Min(0.1f), Tooltip("單片程序化草葉的平均高度（公尺）。")]
         private float bladeHeight = 0.86f;
@@ -250,6 +277,21 @@ namespace MR2FLY
             placementCompute.SetInts("_GridMinimum", gridMinimum.x, gridMinimum.y);
             placementCompute.SetInts("_GridSize", gridSize, gridSize);
             placementCompute.SetInt("_Thinning", thinning);
+            int clearingCount = Mathf.Min(rubbleClearings.Length, clearingBuffer.Length);
+            for (int i = 0; i < clearingCount; i++)
+                clearingBuffer[i] = rubbleClearings[i];
+            placementCompute.SetInt("_ClearingCount", clearingCount);
+            placementCompute.SetVectorArray("_Clearings", clearingBuffer);
+            int trailCount = Mathf.Min(footTrails.Length, trailBuffer.Length);
+            for (int i = 0; i < trailCount; i++)
+            {
+                FootTrail trail = footTrails[i];
+                trailBuffer[i] = new Vector4(trail.start.x, trail.start.y, trail.end.x, trail.end.y);
+                trailShapeBuffer[i] = new Vector4(Mathf.Max(0.2f, trail.halfWidth), Mathf.Clamp01(trail.keepRatio), 0f, 0f);
+            }
+            placementCompute.SetInt("_TrailCount", trailCount);
+            placementCompute.SetVectorArray("_Trails", trailBuffer);
+            placementCompute.SetVectorArray("_TrailShapes", trailShapeBuffer);
             placementCompute.Dispatch(placementKernel, Mathf.CeilToInt(gridSize / 8f),
                 Mathf.CeilToInt(gridSize / 8f), 1);
 

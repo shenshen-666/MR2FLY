@@ -1,4 +1,82 @@
+## 最新完成｜2026-11-04 南營繼續完成（第二輪）
+
+- 新增草地踩踏小徑功能：`MR2FLYDynamicGrassRenderer.footTrails`（最多24段，中文Tooltip）及compute `_Trails`，只讓草變稀疏，不改地形或貼圖。南營用21段（14段小徑＋7個工作區踏平帶）。
+- 東半部加倉儲大帳、卡車旁裝卸堆；補1頂小帳、東側2段木牆、東北沙包陣地。第二輪27件、拒9件，樣板總計105件／約6.3萬三角形。
+- 導航841 PASS；Play 30秒5張實景，8車位移17.93–181.16m。只有Scene與兩支草地檔變更，其餘保護雜湊相同；Edit Mode、dirty=false。
+- 紀錄：Docs/Environment_Audit/2026-11-04/南營加密樣板.md 第二輪段落；證據在Logs/SouthCampTemplate-2026-11-04/round2/。未建置、未驗Quest、未commit。下一步（三營套用；小徑上限需視情況再提高）待確認。
+## 最新完成｜2026-11-04 南營加密樣板
+
+- 同日驗收整體約61／100、軍營最弱；使用者選先做南營樣板。只用既有Prefab，無新外部素材。
+- 新群組 South Camp Densification Template 共78件：補5頂帳、指揮所、彈藥堆、油料點、維修區與殘車、炊事、朝北沙包機槍陣地／斷續圍界／路障、射界樹樁與打散沙包。2件衝突略過；7件從原土路移到草地。
+- 導航841路段PASS；Play 30秒實景4張，8車位移7.45–165.90m。只有Scene變更，Terrain／HUD／草地／Packages雜湊相同；Edit Mode、dirty=false。新導航存在WarLayout/SouthCampTemplateNavigation。
+- 限制：草地清除上限16已用滿，踩踏小徑未做；高草會遮住小件；沒有偽裝網素材。未建置Windows、未驗證Quest、未commit。
+- 詳細紀錄：Docs/Environment_Audit/2026-11-04/南營加密樣板.md；證據在Logs/SouthCampTemplate-2026-11-04/。下一步（套用其他三營、放寬草地上限）等使用者看過樣板後確認。
+## 最新修正｜2026-11-04 營內物資重排（取代四處外圍陳列）
+
+- 使用者否決過度整齊、泥土圓盤、營外物資，授權重排。四處外圍新增群組與地面貼片已撤除；32件物資改依營內帳棚／掩體／停車位／門哨分組。中央及北側廢墟保留。
+- 新增地面底片0；原草土地表保留，腳下小範圍草地排除。3處疊箱依真實支撐面，間隙約4mm。
+- 48人／8車841路段通過；30.019秒四營實景，8車XZ位移9.81–169.92m。Scene已保存、Edit Mode、dirty=false、臨時相機清除。
+- 詳細決策、工具、座標與限制：Docs/Environment_Audit/2026-11-04/營內物資重排.md；證據Logs/CampRelayout-2026-11-04/。
+- 無新外部素材／Runtime腳本；未建置Windows或驗證Quest。沒有新增已確認的下一步。
+## 最新完成｜2026-11-04 六區環境布局
+
+- 使用者授權擴充其他區域、善用已知素材；新增外部素材須先預覽審核。本輪無新增外部素材。
+- 四營地增加補給／防禦／維修／轉運工作區，中央與北側接近路線增加廢墟。6區、380個Renderer、41,376三角形；使用已修正透明混合的地面材質。
+- 北橋近岸選點經目視修正，最終改置北側接近路線陸地(94.38,222.66)，距北橋約172m；沙包調為0.95m高，箱體貼地。
+- 48人／8車841路段通過；30秒逐幀6張實景，8車實際XZ位移15.78–179.02m。地形／HUD／套件保護雜湊全同。
+- Scene已保存、Edit Mode、dirty=false；新導航獨立WarLayout/Navigation。未建置Windows、Quest硬體驗證、commit或push。
+- 完整工具、決策、限制與座標：Docs/Environment_Audit/2026-11-04/六區環境布局交付.md；證據Logs/EnvironmentLayout-2026-11-04/。
+- 已完成本輪六區補強；不宣稱整張地圖皆為最終美術。尚無新外部素材或新增具體區域的確認。
+## 最新修正｜2026-11-04 瓦礫矩形亮框
+
+- 使用者指出背景色差；已於使用者Scene鏡位重現，確認為透明材質保留高光造成。兩份地面材質關閉高光／環境反射並重設Alpha混合，同鏡位亮框消失。
+- 詳細工具、決策與前後圖：Docs/Environment_Audit/2026-11-03/地面透明色差修正.md。未改地形／幾何；沒有新增已確認計畫。
+
+## 最新狀態｜2026-11-04 南橋重戰損樣板已保存
+
+- 已按使用者確認採自製碎裂幾何＋三組Poly Haven CC0材質。146物件、5252三角形；3處局部草地排除附中文Tooltip。
+- 841導航路段通過；8車實際位移通過；Terrain/HUD/套件設定保護雜湊一致。Scene已保存、Edit Mode、dirty=false。
+- 詳細決策、工具、限制、圖片與下一步：Docs/Environment_Audit/2026-11-03/南橋戰損交付.md。
+- 局部樣板完成，不等於全地圖寫實化；未做Quest/Windows建置與完整往返回歸。使用者尚未確認新擴張計畫。
+
 # MR2FLY 結構化專案狀態
+
+## 最新方向｜2026-11-03 更寫實、粗獷、重戰損素材
+
+- 使用者要求比Kenney更真實、粗獷、戰損更重；Kenney不再作本次升級主材。保留先預覽再使用條件。
+- 第二輪候選：Free poly的Scan Pile Of Rubble（平台頁Free／CC0、700,050面／8K，需降面與LOD）；Poly Haven的Rubble、Rebar Reinforced Concrete、Rusty Metal04（官方CC0，三者是材質不是完整場景模型）。用途與來源見 `Docs/Environment_Audit/2026-11-03/免費素材候選.md` 第二輪段落。
+- 建議軍事設施旁局部瓦礫／破混凝土，外圍延續土、斷木與金屬戰損；需融合既有美術，避免直接拼貼寫實掃描物。尚未下載／匯入或修改場景，等使用者看過確認採用組合。
+
+## 最新決策｜2026-11-03 環境完善與素材先看後用
+
+- 使用者同意沿戰爭環境驗收提案完善，要求免費開放素材先預覽再使用。目前等待素材選擇，尚未套用環境。
+- 核對現有SourceAssets：Kenney Survival2.0／Car3.1／Nature2.1皆附CC0授權；推薦挑箱桶、睡袋、工具、斷木及debris部件，沿用既有軍事主體。作者官方預覽與用途見 `Docs/Environment_Audit/2026-11-03/免費素材候選.md`。
+- Quaternius包頁與現行授權標示不同，未核對下載包版本前不列首選。工具為web.run及PowerShell／rg；未新增素材、未改場景或腳本。
+
+## 最新驗收｜2026-11-03 戰爭環境視覺審視
+
+- 使用者要求檢視地圖、評估戰爭相似度並提出還原思路；本輪只驗收與提案。主場景BattlefieldMission，主觀加權視覺可信度 **55／100（約五至六成）**；非照片相似度、歷史精度、功能或效能通過率。
+- 實際讀取場景與既有實景；補拍本輪Play Mode五視角（總覽、中央戰區、補給營、東營、河岸）並逐張檢視。主要不足：戰損節點孤立、營地使用痕跡弱、大片地表重複、材質／煙霧銜接不足。保留既有五路、草地、山勢、短橋、坦克尺寸與HUD的既有決策。
+- 取景器在.scratch、run_script記憶體執行，只建立並移除臨時相機。部署階段Camera.main=null，臨時同步取景未完整呈現玩家鏡頭GPU細草，**不以此扣草量分數或宣稱草已移除**；另參照11/03 HUD與10/29完成版圖片。沒有完成飛行／戰鬥驗證、未聆聽音效。
+- 工具：PowerShell／rg／git／SHA256、view_image、官方unity-cli beta.13、computer-use／sky實際視窗、eval／run_script／editor_stop。初期Pipeline未連線，正常Play domain reload後自行恢復；未升級CLI／Pipeline或改套件。六保護檔前後SHA全同；收尾BattlefieldMission、Edit Mode、dirty=false、無臨時相機。
+- 詳細評分、工具與決策紀錄：`Docs/Environment_Audit/2026-11-03/戰爭環境驗收.md`。新圖片`Logs/WarEnvironmentAudit-2026-11-03/`，保護證據`Logs/WarEnvironmentAudit-2026-11-03-protected-{before,after}.json`。
+- **已確認範圍已完成；下一步未確認。** 建議先做既有橋頭80～120m局部樣板，串起受損掩體／焦痕碎片／殘骸／後方補給，再決定擴至營地使用痕跡與煙霧材質整合。這是提案，未執行場景添加、資產購買、AI修改、Windows重建、Quest驗收、commit或push。
+
+## 最新調整｜2026-11-03 準星放大、透明羅盤與邊緣模糊
+
+- 依追加要求：準星1.4倍；羅盤移除灰底，Y461→490上移29參考像素。方位及原瞄準位移維持。
+- 俯衝加速時以實際速度控制周邊輕微放射模糊，中心與HUD保持清楚，放開Shift淡出、結算關閉。新增Resources中的PeripheralSpeedBlur Shader，URP opaque texture僅於效果啟用時要求，停止後恢復原攝影機設定；Android／XR沿用舒適限制不啟用新模糊。未改Packages／渲染資產或保存攝影機設定。
+- 新增2項Tooltip欄位，UI共6項中文Tooltip；第一輪發現UIShader缺MainTex已修正。最終30項真正輸入／逐幀檢查PASS，修正後Console新增錯誤0，普通／俯衝實際PNG已目視。5個場景／核心保護檔SHA全同，Editor回Edit Mode、dirty=false。
+- 證據 `Logs/HUD-Revision2-2026-11-03.txt`、`HUD-Revision2-Normal-2026-11-03.png`／Strike，副本與探針 `.scratch/hud-compass/2026-11-03/revision-2/`；完整中文紀錄在 `Docs/UI_Design/2026-11-03/HUD羅盤與俯衝準星.md`。Windows exe仍未重建，未commit或push；本輪追加要求完成，無其他已確認新增計畫。
+
+## 最新完成｜2026-11-03 HUD 羅盤與俯衝準星
+
+- 依本輪附圖標註完成：飛行畫面上方加入方向刻度羅盤，讀取實際飛行攝影機水平朝向；N/E/S/W 與斜向、5度刻度、黃色中心角度，359／0連續，垂直俯視保留最近方向。
+- 中央準星改為白色中央點／菱形括號／左右刻度；真正俯衝時轉紅，隨 Rigidbody 真實速度收緊及加快外側短線，放開Shift平滑恢復。原 `aim*180` 操作位移保留；未改飛行、任務規則、鏡頭FOV或環境。
+- 僅改 `MR2FLYBattlefieldUI.cs`、`MR2FLYTacticalGraphic.cs`，新增4項可調值都有中文Tooltip。CLI沿用beta.13；Unity編譯無錯，Editor以真正T／Shift輸入、持續遊戲幀完成22項PASS。Console error=0；普通／俯衝Game View PNG均已目視檢查。實測速度5.43→17.70m/s、收束.356→.624，只是功能取樣。
+- 開工Scene已有未提交差異，已另存磁碟／記憶體副本；Scene、DroneController、Mission、manifest、packages-lock共5保護檔SHA全同。收尾BattlefieldMission、Edit Mode、dirty=false。原環境與場景變更完整保留。
+- 紀錄 `Docs/UI_Design/2026-11-03/HUD羅盤與俯衝準星.md`；驗證 `Logs/HUD-Compass-2026-11-03.txt`，圖片 `HUD-Normal-2026-11-03.png`／`HUD-Strike-2026-11-03.png`；副本與探針 `.scratch/hud-compass/2026-11-03/`。
+- **本輪未重建Windows exe**，現有 `Builds/MR2FLY/MR2FLY.exe` 為前次版本；未做Quest硬體驗收、commit或push。已完成本輪附圖要求，沒有新增未確認的後續功能計畫。
 
 ## 最新檢查點｜2026-10-29 Windows 建置、實跑與舊版本清理
 
@@ -1663,3 +1741,7 @@ UnityEditor與專案套件: 未修改
 - 改用EmaceArt Roadside Tales Free木橋模組，短橋36m、總寬9.5m／通行面8.7m；加入連續承重板、木樑及河床支柱，橋前單車預約通行。原包官方頁允許免費個人／商業使用，非CC0，僅取模型與貼圖。
 - 北部大車交接改在山腳自然緩坡，東營地繞外坡；導航半徑3.6m配合放大車體半寬，保留實際BoxCollider。未為導航強行拓寬地形。
 - 工具：apply_patch／PowerShell、Unity CLI run_script／eval／recompile_status／job status、原素材MeshCollider剖面及實景PNG檢視。最新短橋路點與支柱程式已修改，仍待重新套用、車隊完整往返及Windows驗證。
+
+
+
+
