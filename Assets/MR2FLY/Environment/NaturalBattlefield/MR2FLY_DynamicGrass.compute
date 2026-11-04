@@ -27,6 +27,11 @@ float _MinimumNormalY;
 int2 _GridMinimum;
 int2 _GridSize;
 int _Thinning;
+int _ClearingCount;
+float4 _Clearings[16];
+int _TrailCount;
+float4 _Trails[24];      // xy=起點XZ, zw=終點XZ
+float4 _TrailShapes[24]; // x=半寬, y=中央保留比例
 
 uint GrassHash(uint value)
 {
@@ -70,6 +75,28 @@ void GenerateGrass(uint3 id : SV_DispatchThreadID)
     uint seed = CellHash(cell, 0x9e3779b9u);
     float2 jitter = float2(Random01(seed), Random01(seed ^ 0x68bc21ebu)) - 0.5;
     float2 worldXZ = (float2(cell) + jitter * 0.86) * _Spacing;
+
+    for (int clearing = 0; clearing < _ClearingCount; clearing++)
+    {
+        float4 area = _Clearings[clearing];
+        float edge = length((worldXZ - area.xy) / max(area.zw, 0.01));
+        if (edge < 1.0 && Random01(seed ^ 0x4cf5ad43u) > saturate((edge - 0.8) / 0.2))
+            return;
+    }
+
+    for (int trail = 0; trail < _TrailCount; trail++)
+    {
+        float2 a = _Trails[trail].xy;
+        float2 ab = _Trails[trail].zw - a;
+        float t = saturate(dot(worldXZ - a, ab) / max(dot(ab, ab), 0.0001));
+        float across = length(worldXZ - (a + ab * t)) / max(_TrailShapes[trail].x, 0.01);
+        if (across < 1.0)
+        {
+            float keep = lerp(_TrailShapes[trail].y, 1.0, smoothstep(0.55, 1.0, across));
+            if (Random01(seed ^ 0x2c1b3c6du ^ (uint)trail * 0x9e3779b9u) > keep)
+                return;
+        }
+    }
 
     float2 terrainUV = (worldXZ - _TerrainPosition.xz) / _TerrainSize.xz;
     if (any(terrainUV <= 0.001) || any(terrainUV >= 0.999))

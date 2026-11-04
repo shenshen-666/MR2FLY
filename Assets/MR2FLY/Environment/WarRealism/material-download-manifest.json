@@ -1,0 +1,112 @@
+[
+  {
+    "Asset": "rubble",
+    "Map": "Diffuse",
+    "Source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rubble/rubble_diff_2k.jpg",
+    "Path": "D:\\UNITY\\MR2FLY\\Assets\\MR2FLY\\Environment\\WarRealism\\Textures\\rubble\\rubble_diff_2k.jpg",
+    "Bytes": 3004880,
+    "MD5": "3830df0a751c1c9dceb1ab9042a96283",
+    "SHA256": "81A931B8CF6D448F030EA21CD2089DC492CD560CE0508E651C8D7C28DAB23B91",
+    "License": "CC0",
+    "Author": "Amal Kumar"
+  },
+  {
+    "Asset": "rubble",
+    "Map": "nor_gl",
+    "Source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rubble/rubble_nor_gl_2k.jpg",
+    "Path": "D:\\UNITY\\MR2FLY\\Assets\\MR2FLY\\Environment\\WarRealism\\Textures\\rubble\\rubble_nor_gl_2k.jpg",
+    "Bytes": 4259793,
+    "MD5": "b131ea4a71633f99ee01bc1a5a7db08c",
+    "SHA256": "21746EB946263D95C9909BCCD8B87E87B5AE954F91BE97425D76D55D66898201",
+    "License": "CC0",
+    "Author": "Amal Kumar"
+  },
+  {
+    "Asset": "rubble",
+    "Map": "Rough",
+    "Source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rubble/rubble_rough_2k.jpg",
+    "Path": "D:\\UNITY\\MR2FLY\\Assets\\MR2FLY\\Environment\\WarRealism\\Textures\\rubble\\rubble_rough_2k.jpg",
+    "Bytes": 1451231,
+    "MD5": "aea7a37336a057e7233dcfa8e4b88ef6",
+    "SHA256": "0AA465607F588DB6CBAFBE2B3CF949AE8331304B00DF0466C29F29EC460194A7",
+    "License": "CC0",
+    "Author": "Amal Kumar"
+  },
+  {
+    "Asset": "rebar_reinforced_concrete",
+    "Map": "Diffuse",
+    "Source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rebar_reinforced_concrete/rebar_reinforced_concrete_diff_2k.jpg",
+    "Path": "D:\\UNITY\\MR2FLY\\Assets\\MR2FLY\\Environment\\WarRealism\\Textures\\rebar_reinforced_concrete\\rebar_reinforced_concrete_diff_2k.jpg",
+    "Bytes": 2847152,
+    "MD5": "8ddb1168e09f27ad92805fcaff8b0b68",
+    "SHA256": "133C4A1E5A5A6344BD646EC83BB2B53FE284B93EDB08EB8CEB4E9EC3BD84D438",
+    "License": "CC0",
+    "Author": "Amal Kumar"
+  },
+  {
+    "Asset": "rebar_reinforced_concrete",
+    "Map": "nor_gl",
+    "Source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rebar_reinforced_concrete/rebar_reinforced_concrete_nor_gl_2k.jpg",
+    "Path": "D:\\UNITY\\MR2FLY\\Assets\\MR2FLY\\Environment\\WarRealism\\Textures\\rebar_reinforced_concrete\\rebar_reinforced_concrete_nor_gl_2k.jpg",
+    "Bytes": 3942692,
+    "MD5": "0521cbe1637cea91abec619da33a9c87",
+    "SHA256": "ABC79DF5F9587BAB4AE592C1B58BBD739318B13EA5E28DBD933D4BDDB81E8A56",
+    "License": "CC0",
+    "Author": "Amal Kumar"
+  },
+  {
+    "Asset": "rebar_reinforced_concrete",
+    "Map": "Rough",
+    "Source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rebar_reinforced_concrete/rebar_reinforced_concrete_rough_2k.jpg",
+    "Path": "D:\\UNITY\\MR2FLY\\Assets\\MR2FLY\\Environment\\WarRealism\\Textures\\rebar_reinforced_concrete\\rebar_reinforced_concrete_rough_2k.jpg",
+    "Bytes": 1546055,
+    "MD5": "622f6a30c4cf5bc456d9fec76f2ba16e",
+    "SHA256": "6B47E6E17037B610EB79CCDDB8325EFB51E7F43A5B38B7C2336860BE7B28479A",
+    "License": "CC0",
+    "Author": "Amal Kumar"
+  },
+  {
+    "Asset": "rusty_metal_04",
+    "Map": "Diffuse",
+    "Source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_04/rusty_metal_04_diff_2k.jpg",
+    "Path": "D:\\UNITY\\MR2FLY\\Assets\\MR2FLY\\Environment\\WarRealism\\Textures\\rusty_metal_04\\rusty_metal_04_diff_2k.jpg",
+    "Bytes": 3463347,
+    "MD5": "4506564abb3ff16ff7a3dfecf0386ba8",
+    "SHA256": "DC17BAA7C113AF0A8DB59A7166DBEBD1D8BC842E69B1F07B89D9E90531EBBD22",
+    "License": "CC0",
+    "Author": "Amal Kumar"
+  },
+  {
+    "Asset": "rusty_metal_04",
+    "Map": "nor_gl",
+    "Source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_04/rusty_metal_04_nor_gl_2k.jpg",
+    "Path": "D:\\UNITY\\MR2FLY\\Assets\\MR2FLY\\Environment\\WarRealism\\Textures\\rusty_metal_04\\rusty_metal_04_nor_gl_2k.jpg",
+    "Bytes": 3582694,
+    "MD5": "b524a2a880732090097c02371c9d21d7",
+    "SHA256": "B230568D198778AFBF3D104D2951E2E2306DDB276BC1ED2F441B9040C58AF537",
+    "License": "CC0",
+    "Author": "Amal Kumar"
+  },
+  {
+    "Asset": "rusty_metal_04",
+    "Map": "Rough",
+    "Source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_04/rusty_metal_04_rough_2k.jpg",
+    "Path": "D:\\UNITY\\MR2FLY\\Assets\\MR2FLY\\Environment\\WarRealism\\Textures\\rusty_metal_04\\rusty_metal_04_rough_2k.jpg",
+    "Bytes": 2548882,
+    "MD5": "bf8eb527dd96b3491add04fc07c92455",
+    "SHA256": "B59CB33B478C70404B14294E39979C7A12DB25E8F7FAC3688CF665FCB0FDD19D",
+    "License": "CC0",
+    "Author": "Amal Kumar"
+  },
+  {
+    "Asset": "rusty_metal_04",
+    "Map": "Metal",
+    "Source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_04/rusty_metal_04_metal_2k.jpg",
+    "Path": "D:\\UNITY\\MR2FLY\\Assets\\MR2FLY\\Environment\\WarRealism\\Textures\\rusty_metal_04\\rusty_metal_04_metal_2k.jpg",
+    "Bytes": 3278371,
+    "MD5": "634987bd77bb7c08cdb102c053b85891",
+    "SHA256": "9085F395C40CE3860353D77C2A55A4E9B5B370ABC5756784330ED3E890654097",
+    "License": "CC0",
+    "Author": "Amal Kumar"
+  }
+]
