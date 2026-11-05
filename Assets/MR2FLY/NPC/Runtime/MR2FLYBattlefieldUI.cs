@@ -51,6 +51,7 @@ namespace MR2FLY.NPC
         private UnityEngine.Rendering.Universal.UniversalAdditionalCameraData flightCameraData;
         private UnityEngine.Rendering.Universal.CameraOverrideOption originalColorOption;
         private bool colorCopyEnabled;
+        private MR2FLYDroneOptics optics;
 
         public void Build(MR2FLYBattlefieldMission owner,Texture2D map,MR2FLYNpcAppearance[] appearances)
         {
@@ -180,6 +181,8 @@ namespace MR2FLY.NPC
             var help = Frame("Flight Controls",flight.transform,new Vector2(-562,-446),new Vector2(700,120),Surface,Line);
             Label("T 起飛  |  WASD 飛行  |  Space / Ctrl 升降\n按住 Shift 俯衝  |  Esc 釋放滑鼠",help.transform,Vector2.zero,new Vector2(650,96),24);
             BuildCompass();
+            optics = gameObject.AddComponent<MR2FLYDroneOptics>();
+            optics.Build((RectTransform)flight.transform,font,mission);
             var aim = Frame("Flight Reticle",flight.transform,Vector2.zero,new Vector2(180,90),normalReticleColor,Color.clear);
             aim.Configure(MR2FLYTacticalGraphic.GraphicShape.FlightReticle,normalReticleColor,Color.clear,1.7f);
             flightReticle = aim;
@@ -243,6 +246,7 @@ namespace MR2FLY.NPC
             flightCameraData = flightCamera.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
             originalColorOption = flightCameraData.requiresColorOption;
             reticleFocus = reticleMotion = 0;
+            optics.Begin(flightCamera);
             flightPhoto.texture = appearance.Portrait;
             flightTraits.text = appearance.DisplayName+"\n\n"+appearance.VisualTraits.Replace("＋","\n").Replace(" + ","\n");
         }
@@ -293,6 +297,7 @@ namespace MR2FLY.NPC
             flightReticle.color = Color.Lerp(flightReticle.color,strike ? strikeReticleColor : normalReticleColor,blend);
             reticleMotion += Time.deltaTime*Mathf.Lerp(1.5f,4.5f,speed);
             flightReticle.SetFlightAnimation(reticleFocus,reticleMotion);
+            optics.Tick(crosshair.anchoredPosition);
             bool desktop = Application.platform != RuntimePlatform.Android && !UnityEngine.XR.XRSettings.isDeviceActive;
             float targetBlur = desktop && strike ? peripheralBlurStrength*Mathf.SmoothStep(0,1,speed) : 0;
             blurAmount = Mathf.Lerp(blurAmount,targetBlur,blend);
