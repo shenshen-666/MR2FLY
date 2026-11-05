@@ -53,8 +53,12 @@ namespace MR2FLY
         [SerializeField] private AudioClip flightClip;
         [Tooltip("碰撞時播放的音效。")]
         [SerializeField] private AudioClip impactClip;
-        [Tooltip("飛行聲最大音量。")]
-        [SerializeField] private float maxFlightVolume = 0.65f;
+        [Tooltip("飛行聲最大音量（槳葉滿轉時）；目前 0.5，懸停約為其 35%。")]
+        [SerializeField] private float maxFlightVolume = 0.5f;
+        [Tooltip("槳葉剛起轉時飛行聲的音高倍率；轉速越低越低沉。懸停（約 35% 轉速）時約為原音高 1.0。")]
+        [Range(0.5f, 1.5f)] [SerializeField] private float minFlightPitch = 0.85f;
+        [Tooltip("槳葉滿轉（俯衝）時飛行聲的音高倍率；音高隨實際槳葉轉速上升，模擬馬達轉速變化。")]
+        [Range(0.5f, 2f)] [SerializeField] private float maxFlightPitch = 1.3f;
         [Tooltip("碰撞音效最低觸發速度，避免落地時一直卡卡作響。")]
         [SerializeField] private float impactVelocityThreshold = 2.5f;
 
@@ -363,6 +367,7 @@ namespace MR2FLY
 
             float audio01 = Mathf.Clamp01(rotorSpeed / Mathf.Max(1f, rotorDegreesPerSecond));
             flightSource.volume = Mathf.MoveTowards(flightSource.volume, audio01 * maxFlightVolume, 4f * Time.deltaTime);
+            flightSource.pitch = Mathf.Lerp(minFlightPitch, maxFlightPitch, audio01);
             if (flightSource.clip != null && flightSource.volume > 0.01f && !flightSource.isPlaying)
                 flightSource.Play();
             if (flightSource.volume <= 0.01f && flightSource.isPlaying)

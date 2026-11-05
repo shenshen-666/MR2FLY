@@ -1,3 +1,13 @@
+## 最新完成｜2026-11-05 無人機模型替換為 RECON、移除紅藍燈、新飛行聲、移除舊 DronePack
+
+- 使用者要求以 Blender 製作的 RECON 偵察無人機替換現有無人機並沿用全部功能。直接改 `_Drone [Quad].prefab`（四場景共用、場景未覆寫網格／碰撞／rotors），新模型 `UsedAssets/ReconDrone/Models/ReconDrone.fbx`（Prefab 已移至 `UsedAssets/ReconDrone/Prefabs/`，GUID 不變） 以巢狀方式掛在視覺 `Root` 下、縮放1.75對齊舊機尺寸與接地高度；Rigidbody、Controller、音源、FPSView／OVRCameraRig、Tilt、Layer6 DroneBody 全保留。
+- `rotors` 改指向 `Propeller_1_FL/2_FR/3_RR/4_RL` 骨頭（需在 Root 骨頭下才是 Y 朝上）；碰撞器改為新凸包 `ReconDrone_Collider`（0.61×0.30×0.54m，排除天線）；FPSView 移到機鼻相機(0,0.010,0.282)。舊 Quad 可見網格與 `Light (blue-red)`／`Light (red-blue)` 紅藍燈依使用者要求刪除。
+- 爆炸音量曾調為0.35，使用者試玩後聽不到，已完全恢復原值（C# 1、四場景 1／CesiumPreview 0.7，Git 內容與開工前相同）。DroneController 飛行聲最大音量 0.7→0.5（C# 初始值同步），並新增 `minFlightPitch` 0.85／`maxFlightPitch` 1.3（中文Tooltip），飛行聲音高隨槳葉轉速，懸停約1.0。
+- 驗證：編譯無錯；BattlefieldMission 真實按鍵 Play 探針29項PASS（起降、移動傾斜、四槳轉軸、新飛行聲與音量0.18／音高、接地鎖定、俯衝撞地結算、爆炸恢復1.0）。報告 `Logs/ReconDroneSwap-2026-11-05.txt`；Result場景、Packages、他人未提交的 BattlefieldUI／DroneOptics SHA未變。收尾 Edit Mode、dirty=false。
+- 飛行聲依使用者選擇換成 LudwigMueller 錄音室近錄四軸（Freesound CC0，公開HQ預覽）：取30–52秒做21.0秒無縫循環 `UsedAssets/ReconDrone/Audio/Quadcopter_StudioClose_Loop.wav`（RMS -17 dBFS），Prefab 與 DroneSimulatorSceneSetup 路徑同步。
+- 依使用者要求移除舊無人機素材：仍在使用的 Prefab、`PhysicalMaterial [Drone]`、`Drone [impact].mp3` 以 AssetDatabase.MoveAsset 移入 `UsedAssets/ReconDrone/`（GUID 不變，兩支 Editor 工具路徑同步），其餘19個無外部引用的檔案連同 `UsedAssets/DronePack`（約432MB）以 AssetDatabase 刪除；Git 歷史仍保有原檔。
+- 詳細決策與來源：`Docs/Deliveries/2026-11-05/無人機模型替換.md`；模型重建腳本 `UsedAssets/ReconDrone/Source~/`。未建置Windows、未驗Quest效能（新模型約5萬頂點蒙皮）、未commit。沒有新增已確認的下一步。
+
 ## 最新完成｜2026-11-04 南營繼續完成（第二輪）
 
 - 新增草地踩踏小徑功能：`MR2FLYDynamicGrassRenderer.footTrails`（最多24段，中文Tooltip）及compute `_Trails`，只讓草變稀疏，不改地形或貼圖。南營用21段（14段小徑＋7個工作區踏平帶）。

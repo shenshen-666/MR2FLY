@@ -11,9 +11,9 @@ namespace MR2FLY.Editor
     internal static class DroneSimulatorSceneSetup
     {
         private const string ScenePath = "Assets/MR2FLY/Scenes/QuestDev.unity";
-        private const string DronePrefabPath = "Assets/MR2FLY/UsedAssets/DronePack/Prefabs/_Drone [Quad].prefab";
-        private const string FlightClipPath = "Assets/MR2FLY/UsedAssets/DronePack/Sounds/Quad [flying].mp3";
-        private const string ImpactClipPath = "Assets/MR2FLY/UsedAssets/DronePack/Sounds/Drone [impact].mp3";
+        private const string DronePrefabPath = "Assets/MR2FLY/UsedAssets/ReconDrone/Prefabs/_Drone [Quad].prefab";
+        private const string FlightClipPath = "Assets/MR2FLY/UsedAssets/ReconDrone/Audio/Quadcopter_StudioClose_Loop.wav";
+        private const string ImpactClipPath = "Assets/MR2FLY/UsedAssets/ReconDrone/Audio/Drone [impact].mp3";
 
         [MenuItem("MR2FLY/Drone/Rebuild Simple Drone Scene")]
         public static void CreateBasicDroneSimulatorScene()

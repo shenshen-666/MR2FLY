@@ -1,0 +1,16 @@
+Quadcopter_StudioClose_Loop.wav — 無人機飛行循環音效
+
+來源：Freesound「FXLM drone quadrocopter flying close T02 xy.wav」
+作者：LudwigMueller
+網址：https://freesound.org/people/LudwigMueller/sounds/329523/
+授權：Creative Commons 0（公眾領域，可商用、不需署名；仍建議在製作名單列出）
+取得：2026-11-05 下載 Freesound 公開 HQ 預覽 MP3（329523_1442200-hq.mp3，1,921,152 bytes）；原始 WAV 需登入，未使用。
+
+處理（Blender 5.2 aud + numpy）：
+- 取 30.0–52.0 秒穩定飛行段（原錄音 5–78 秒響度約 -28～-31 dB，無起降聲）
+- 1 秒等功率交叉淡化成 21.0 秒無縫循環（接縫 RMS 與中段相差 0.1 dB）
+- 提升到 RMS -17 dBFS，軟限幅（膝點 -3.1 dBFS，只影響 0.001% 樣本），峰值 -1.9 dBFS
+- 輸出 48 kHz／16-bit／立體聲 WAV
+
+用途：_Drone [Quad] 的 MR2FLYDroneController.flightClip 與 AudioSource.clip；
+音量隨槳葉轉速，音高 minFlightPitch～maxFlightPitch（懸停約 1.0）。

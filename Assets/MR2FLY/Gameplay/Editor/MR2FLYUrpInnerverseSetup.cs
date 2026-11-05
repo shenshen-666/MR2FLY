@@ -18,7 +18,7 @@ namespace MR2FLY.Editor
         private const string GeneratedFolder = "Assets/MR2FLY/Environment/Innerverse";
         private const string TerrainDataPath = GeneratedFolder + "/QuestDev_Innerverse_Terrain.asset";
         private const string InnerverseRoot = "Assets/InnerverseInteractive/Ultimate Nature – Starter";
-        private const string DronePrefabPath = "Assets/MR2FLY/UsedAssets/DronePack/Prefabs/_Drone [Quad].prefab";
+        private const string DronePrefabPath = "Assets/MR2FLY/UsedAssets/ReconDrone/Prefabs/_Drone [Quad].prefab";
         private const string EnemyPrefabPath = "Assets/MR2FLY/Gameplay/Prefabs/MR2FLY_SurvivalistEnemy.prefab";
         private const string ExplosionPrefabPath = "Assets/JMO Assets/WarFX/_Effects (Mobile)/Explosions/WFXMR_Nuke.prefab";
         private const string ExplosionClipPath = "Assets/MR2FLY/Gameplay/Audio/Explosion_Nuke.mp3";
