@@ -90,7 +90,8 @@ namespace MR2FLY.NPC.Editor
                     agent.baseOffset=Terrain.activeTerrain.SampleHeight(position)-position.y;
                     var point=new GameObject("Camp "+camp+" Conversation Position "+i).transform;point.SetParent(root,false);point.position=position;
                     npc.ConfigureDuty(npc.NpcId,NpcDuty.Rest,new[]{point});
-                    var config=new SerializedObject(npc);config.FindProperty("conversationPartner").objectReferenceValue=pair[1-i];config.ApplyModifiedPropertiesWithoutUndo();agent.enabled=true;
+                    // 交談改由營地聊天活動點自然湊對（MR2FLYActivitySpot），不再固定指定搭檔。
+                    agent.enabled=true;
                 }
                 if(Vector3.Distance(pair[0].transform.position,pair[1].transform.position)>3)throw new InvalidOperationException("營地雙人交談位置距離過遠："+camp);
             }

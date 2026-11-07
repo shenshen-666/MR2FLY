@@ -1,0 +1,103 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a2223e5c8db4cc49b7e9a9ad27dc961, type: 3}
+  m_Name: NpcPropSet
+  m_EditorClassIdentifier: 
+  entries:
+  - states:
+    - Eat
+    prefab: {fileID: 919132149155446097, guid: ad1760e351a5ad94c93bc55778829778, type: 3}
+    mount: 1
+    frame: 1
+    position: {x: 0, y: 0.01, z: -0.06}
+    rotation: {x: 0, y: 180, z: 0}
+    scale: 1
+  - states:
+    - Eat
+    prefab: {fileID: 919132149155446097, guid: 9b7ac3e61cce4594ba2343f70a44d813, type: 3}
+    mount: 0
+    frame: 0
+    position: {x: 0, y: 0, z: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    scale: 1
+  - states:
+    - Chop
+    prefab: {fileID: 919132149155446097, guid: 20bbfff05821b0f499c0ad375c00c4a9, type: 3}
+    mount: 0
+    frame: 0
+    position: {x: 0, y: -0.1, z: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    scale: 1
+  - states:
+    - Dig
+    prefab: {fileID: 919132149155446097, guid: 6e73d8a5b9be5584b87ae7d3d1346027, type: 3}
+    mount: 0
+    frame: 0
+    position: {x: 0, y: 0, z: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    scale: 1
+  - states:
+    - Pour
+    prefab: {fileID: 919132149155446097, guid: bc489bca721f67248973a918adfc115e, type: 3}
+    mount: 0
+    frame: 0
+    position: {x: 0, y: 0, z: 0}
+    rotation: {x: -90, y: 0, z: 0}
+    scale: 1
+  - states:
+    - Work
+    prefab: {fileID: 919132149155446097, guid: b259bc7359380334dad3aca057f30f2f, type: 3}
+    mount: 0
+    frame: 0
+    position: {x: 0, y: 0, z: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    scale: 1
+  - states:
+    - Interact
+    - Sort
+    prefab: {fileID: 919132149155446097, guid: 39af9ae88ca82034ea48b8b07665b213, type: 3}
+    mount: 1
+    frame: 0
+    position: {x: 0, y: 0, z: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    scale: 1
+  - states:
+    - Call
+    prefab: {fileID: 919132149155446097, guid: a41d2f41b93242f438c2d52f620ff53a, type: 3}
+    mount: 0
+    frame: 0
+    position: {x: 0, y: 0, z: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    scale: 1
+  - states:
+    - Push
+    prefab: {fileID: 919132149155446097, guid: 9536e781e71b313408a70dcdeffea96e, type: 3}
+    mount: 2
+    frame: 0
+    position: {x: 0, y: 0, z: 0.5}
+    rotation: {x: 0, y: 0, z: 0}
+    scale: 1
+  rifle:
+    states: []
+    prefab: {fileID: 919132149155446097, guid: 0a0be73c5b5e5de4dbc0fc7076c79199, type: 3}
+    mount: 0
+    frame: 2
+    position: {x: 0, y: 0, z: 0}
+    rotation: {x: 0, y: 0, z: 0}
+    scale: 1
+  rifleStateMap:
+  - Idle:RifleIdle
+  - Walk:RifleRun
+  - Run:RifleRun
+  - Aim:RifleAim
+  - Shoot:RifleShoot
+  - Crouch:RifleAim

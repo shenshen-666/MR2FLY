@@ -204,7 +204,8 @@ namespace MR2FLY.NPC
             tagView.leader.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(anchor.y-from.y,anchor.x-from.x)*Mathf.Rad2Deg);
             float distance = Vector3.Distance(view.transform.position,head);
             var nav = agent.GetComponent<NavMeshAgent>();
-            string state = agent.IsConversing ? "交談中" : nav != null && nav.velocity.sqrMagnitude>.04f ? "移動中" : "靜止";
+            var sense = agent.GetComponent<MR2FLYNpcAwareness>();
+            string state = (sense != null ? sense.ReactionLabel : null) ?? agent.ActivityLabel;
             tagView.name.text = "人員 "+DisplayCode(agent);
             tagView.data.text = $"<color=#E07A3A>距離</color> {distance:0} m   <color=#E07A3A>身高</color> {height:0.00} m   <color=#E07A3A>狀態</color> {state}";
         }

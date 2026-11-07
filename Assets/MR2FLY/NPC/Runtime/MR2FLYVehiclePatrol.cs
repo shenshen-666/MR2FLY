@@ -26,6 +26,21 @@ namespace MR2FLY.NPC
         [Min(0f)] [SerializeField] private float departureDelay;
         [Tooltip("首次出發的目標路點索引；0 表示從第一點開始。")]
         [Min(0)] [SerializeField] private int firstDestination;
+        [Tooltip("接獲攔截請求後，停在距離無人機最後位置多少公尺處開火。")]
+        [Min(5f)] [SerializeField] private float interceptStandoff = 30f;
+        [Tooltip("車載機槍有效射程，單位公尺。")]
+        [Min(10f)] [SerializeField] private float interceptFireRange = 120f;
+        [Tooltip("機槍每次點放的間隔秒數。")]
+        [Min(.1f)] [SerializeField] private float interceptFireInterval = .5f;
+        [Tooltip("近距離靜止目標的單發基礎命中率；距離與無人機速度會再降低。")]
+        [Range(0f, 1f)] [SerializeField] private float interceptHitChance = .2f;
+        [Tooltip("攔截任務最長持續秒數；逾時或失去目標後回到原巡邏路線。")]
+        [Min(5f)] [SerializeField] private float interceptSeconds = 45f;
+        [Tooltip("只接受此距離內的攔截請求，單位公尺。")]
+        [Min(10f)] [SerializeField] private float interceptRadius = 450f;
+        private MR2FLYBattlefieldMission interceptMission;
+        private Vector3 interceptPoint;
+        private float interceptUntil, nextRetarget, nextBurst;
         private NavMeshAgent agent;
         private int nextPoint;
         private float waitUntil;
@@ -39,6 +54,79 @@ namespace MR2FLY.NPC
         public int CampArrivals { get; private set; }
         public bool IsWaiting => waiting;
         public string Destination => route==null || route.Length==0 ? "" : route[(nextPoint+route.Length-1)%route.Length].name;
+        public bool IsIntercepting => interceptMission!=null;
+        public int InterceptBursts { get; private set; }
+        /// <summary>不在橋上、沒有其他任務且導航正常時才可抽調。</summary>
+        public bool CanIntercept => enabled && agent!=null && agent.isOnNavMesh && interceptMission==null &&
+            (destination==null || destination.bridge==null); // 排隊過橋或在橋上的車不抽調，避免卡住橋梁排隊
+
+        public bool BeginIntercept(MR2FLYBattlefieldMission mission,Vector3 position)
+        {
+            if (!CanIntercept || Vector3.Distance(transform.position,position)>interceptRadius) return false;
+            interceptMission = mission;
+            interceptUntil = Time.time+interceptSeconds;
+            if (!Retarget(position)) { interceptMission = null; return false; }
+            waiting = false;
+            destination = null;
+            return true;
+        }
+
+        private bool Retarget(Vector3 threat)
+        {
+            nextRetarget = Time.time+3f;
+            Vector3 away = transform.position-threat; away.y = 0;
+            away = away.sqrMagnitude>1 ? away.normalized : -transform.forward;
+            var filter = new NavMeshQueryFilter{agentTypeID=agent.agentTypeID,areaMask=agent.areaMask};
+            var terrain = Terrain.activeTerrain;
+            for (int i=0;i<12;i++)
+            {
+                // 無人機在空中：先把候選點投影回地面再找車輛導航區。
+                float standoff = interceptStandoff*(i<6 ? 1f : 1.6f);
+                Vector3 candidate = threat+Quaternion.Euler(0,(i%6-2.5f)*25f,0)*away*standoff;
+                if (terrain!=null) candidate.y = terrain.SampleHeight(candidate)+terrain.transform.position.y;
+                if (!NavMesh.SamplePosition(candidate,out var hit,15f,filter)) continue;
+                var path = new NavMeshPath();
+                if (!agent.CalculatePath(hit.position,path) || path.status!=NavMeshPathStatus.PathComplete) continue;
+                interceptPoint = hit.position;
+                agent.isStopped = false;
+                agent.autoBraking = true;
+                agent.SetPath(path);
+                return true;
+            }
+            return false;
+        }
+
+        private void EndIntercept()
+        {
+            interceptMission = null;
+            waiting = true;
+            waitUntil = Time.time+2f;
+            agent.ResetPath();
+        }
+
+        private void UpdateIntercept()
+        {
+            var drone = interceptMission.Drone;
+            if (!interceptMission.IsActive || Time.time>interceptUntil) { EndIntercept(); return; }
+            Vector3 turret = transform.position+Vector3.up*3.2f;
+            bool flying = drone.isActiveAndEnabled && drone.IsFlying;
+            float distance = flying ? Vector3.Distance(turret,drone.transform.position) : float.PositiveInfinity;
+            if (flying && Time.time>=nextRetarget && distance>interceptStandoff*1.3f && distance<interceptRadius) Retarget(drone.transform.position);
+            if (!flying || distance>interceptFireRange || Time.time<nextBurst) return;
+            Vector3 aim = drone.transform.position-turret;
+            foreach (var hit in Physics.RaycastAll(turret,aim.normalized,distance,~0,QueryTriggerInteraction.Ignore))
+                if (!hit.transform.IsChildOf(transform) && !hit.transform.IsChildOf(drone.transform)) return; // 視線被擋
+            nextBurst = Time.time+interceptFireInterval;
+            InterceptBursts++;
+            interceptUntil = Mathf.Max(interceptUntil,Time.time+10f);
+            bool hitDrone = interceptMission.TryHitDrone(turret,interceptHitChance,interceptFireRange);
+            var tracer = new GameObject("Tank MG Tracer").AddComponent<LineRenderer>();
+            tracer.sharedMaterial = interceptMission.WarningShotMaterial;
+            tracer.startWidth = .05f; tracer.endWidth = .015f; tracer.positionCount = 2;
+            tracer.SetPosition(0,turret+aim.normalized*2.5f);
+            tracer.SetPosition(1,drone.transform.position+(hitDrone ? Vector3.zero : Random.insideUnitSphere*3f));
+            Destroy(tracer.gameObject,.06f);
+        }
 
         private void Start()
         {
@@ -105,7 +193,13 @@ namespace MR2FLY.NPC
                 track.SetPropertyBlock(properties);
             }
 
-            if (waiting)
+            if (interceptMission!=null)
+            {
+                UpdateIntercept();
+                if (interceptMission==null) return;
+                if (!agent.pathPending && agent.remainingDistance<=agent.stoppingDistance+2f) agent.isStopped = true;
+            }
+            else if (waiting)
             {
                 if (Time.time<waitUntil) return;
                 destination = route[nextPoint].GetComponent<MR2FLYVehicleWaypoint>();
@@ -127,7 +221,7 @@ namespace MR2FLY.NPC
                 waiting = false;
             }
             float arrivalDistance = destination!=null && destination.dwellSeconds<=0 ? agent.radius*.7f+1f : agent.stoppingDistance+.3f;
-            if (!agent.pathPending && agent.remainingDistance<=arrivalDistance)
+            if (interceptMission==null && !agent.pathPending && agent.remainingDistance<=arrivalDistance)
             {
                 waiting = true;
                 float dwell = destination!=null ? destination.dwellSeconds : waitSeconds;
@@ -140,12 +234,13 @@ namespace MR2FLY.NPC
             bool personAhead = false;
             foreach (var hit in Physics.OverlapSphere(transform.position+transform.forward*(agent.radius+2f)+Vector3.up,agent.radius*.65f,~0,QueryTriggerInteraction.Ignore))
                 if (hit.GetComponentInParent<MR2FLYNpcDutyAgent>()!=null) { personAhead=true; break; }
-            bool closeToLeader = convoyLeader!=null && Vector3.Distance(transform.position,convoyLeader.transform.position)<convoySpacing && Vector3.Dot(transform.forward,convoyLeader.transform.forward)>.3f && Vector3.Dot(transform.forward,convoyLeader.transform.position-transform.position)>0;
+            bool closeToLeader = interceptMission==null && convoyLeader!=null &&Vector3.Distance(transform.position,convoyLeader.transform.position)<convoySpacing && Vector3.Dot(transform.forward,convoyLeader.transform.forward)>.3f && Vector3.Dot(transform.forward,convoyLeader.transform.position-transform.position)>0;
             Vector3 direction = agent.steeringTarget-transform.position;
             direction.y = 0;
             if (direction.sqrMagnitude<.02f) return;
             float angle = Vector3.Angle(transform.forward,direction);
-            agent.isStopped = personAhead || closeToLeader || angle>55f;
+            bool holding = interceptMission!=null && !agent.pathPending && agent.remainingDistance<=agent.stoppingDistance+2f;
+            agent.isStopped = personAhead || closeToLeader || angle>55f || holding;
             float speed = destination!=null ? Mathf.Min(patrolSpeed,destination.speedLimitKph/3.6f) : patrolSpeed;
             agent.speed = speed*Mathf.Lerp(.3f,1f,Mathf.InverseLerp(70,12,angle));
             Vector3 normal = ground.HasValue ? ground.Value.normal : Vector3.up;

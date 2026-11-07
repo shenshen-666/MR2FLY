@@ -3,8 +3,18 @@ using UnityEngine.AI;
 
 namespace MR2FLY.NPC
 {
-    public enum NpcReaction { Duty, Investigate, Flee, Cover, Counterfire, Respond, Dodge }
+    /// <summary>威脅反應。Alarm＝邊跑邊喊同伴、Radio＝停下用無線電呼叫士兵／坦克。</summary>
+    public enum NpcReaction { Duty, Investigate, Flee, Cover, Counterfire, Respond, Dodge, Radio, ArmUp }
 
+    /// <summary>消息來源；可信度依序遞減。</summary>
+    public enum ThreatSource { Sight, Radio, Shout, Gunfire, Hearing }
+
+    /// <summary>
+    /// NPC 的感知與威脅反應（Utility AI）。
+    /// 每次思考時依「自己知道什麼」（看見／聽見／同伴喊叫／無線電／槍聲與其可信度）、
+    /// 是否正暴露在無人機視線下、與威脅的距離、自己是否持槍，替每種反應評分並選出最高者：
+    /// 躲避視線、撤離到安全距離、喊同伴快逃、到安全處後無線電呼叫士兵、士兵前往偵查或開火擊落、請求坦克。
+    /// </summary>
     [RequireComponent(typeof(MR2FLYNpcDutyAgent))]
     public sealed class MR2FLYNpcAwareness : MonoBehaviour
     {
@@ -12,63 +22,114 @@ namespace MR2FLY.NPC
         [SerializeField] private float visionDistance = 45f;
         [Tooltip("士兵向前的完整視野角度。")]
         [Range(20,180)] [SerializeField] private float visionAngle = 90f;
-        [Tooltip("附近正在飛行的無人機可被聽見的距離；聽見時只前往調查。")]
+        [Tooltip("附近正在飛行的無人機可被聽見的距離；俯衝時聲音更大，距離加倍。")]
         [SerializeField] private float hearingDistance = 14f;
         [Tooltip("必須持續看見無人機多久才確認威脅，避免視野邊緣瞬間開火。")]
         [Min(.1f)] [SerializeField] private float sightConfirmSeconds = .6f;
-        [Tooltip("失去目視、聲音及同伴消息多久後恢復職務。")]
+        [Tooltip("沒有任何新消息多久後，認為威脅已過去並回到平時作息。")]
         [SerializeField] private float memorySeconds = 12f;
-        [Tooltip("直接目擊後，可向此距離內的同伴通報；不會全地圖同步。")]
+        [Tooltip("呼喊同伴的聲音傳播距離；聽到的人會跟著躲避或前來支援。")]
         [SerializeField] private float relayDistance = 42f;
-        [Tooltip("非守衛是否優先進入掩體反應；未勾選時先撤離，途中仍嘗試利用遮蔽物。")]
+        [Tooltip("非守衛是否較傾向就近躲進掩體；未勾選時較傾向先撤離。")]
         [SerializeField] private bool prefersCover;
         [Tooltip("尋找能同時遮住頭部與身體的掩體範圍，候選點必須有完整導航路徑。")]
         [Min(5f)] [SerializeField] private float coverSearchRadius = 30f;
-        [Tooltip("確認目擊後多久呼叫附近最多兩名守衛前來支援。")]
+        [Tooltip("到達安全處後，至少等待幾秒才拿起無線電呼叫（先喘口氣、確認安全）。")]
         [Min(0f)] [SerializeField] private float helpCallDelay = 1.2f;
-        [Tooltip("同一人兩次求援的最短間隔，避免每次感知都通知全部同伴。")]
+        [Tooltip("同一人兩次無線電呼叫的最短間隔。")]
         [Min(1f)] [SerializeField] private float helpCallCooldown = 8f;
         [Tooltip("無人機俯衝到身體附近多少公尺時觸發緊急閃避；普通飛行不觸發。")]
         [Min(.5f)] [SerializeField] private float dodgeTriggerDistance = 3f;
+        [Tooltip("俯衝預判秒數：依無人機目前速度推算，預計在這幾秒內會衝到身邊（觸發距離內）就提前翻滾／滑步。0＝只在貼身時才閃。")]
+        [Range(0f, 2f)] [SerializeField] private float dodgeWarningSeconds = .8f;
         [Tooltip("緊急翻滾／滑步最多移動幾公尺；必須有合法且無障礙的導航路徑。")]
         [Min(.5f)] [SerializeField] private float dodgeTravelDistance = 2.2f;
         [Tooltip("緊急閃避動作播放秒數；動畫會配合此時間加速，完成後恢復原反應。")]
         [Min(.2f)] [SerializeField] private float dodgeSeconds = .65f;
         [Tooltip("兩次緊急閃避的最短間隔，避免在同一次近距俯衝中不斷翻滾。")]
         [Min(1f)] [SerializeField] private float dodgeCooldown = 3f;
+        [Tooltip("非戰鬥人員認為「夠遠、安全」的距離（公尺）；到這距離外才會停下呼叫。")]
+        [Min(10f)] [SerializeField] private float safeDistance = 55f;
+        [Tooltip("無線電可呼叫到的士兵範圍（公尺）。")]
+        [Min(20f)] [SerializeField] private float radioDistance = 260f;
+        [Tooltip("士兵步槍有效射程（公尺）；超過不開火，改為接近。")]
+        [Min(10f)] [SerializeField] private float fireRange = 90f;
+        [Tooltip("士兵單發基礎命中率；距離與無人機速度會再降低。")]
+        [Range(0f,1f)] [SerializeField] private float hitChance = .22f;
+        [Tooltip("附近聽得到槍聲的距離（公尺）；聽到的人會跟著警戒。")]
+        [Min(5f)] [SerializeField] private float gunfireHearing = 70f;
+        [Tooltip("士兵持續交戰多少秒仍未擊落時，用無線電請求坦克支援。")]
+        [Min(1f)] [SerializeField] private float armorRequestAfter = 10f;
+
         private MR2FLYBattlefieldMission mission;
         private MR2FLYNpcDutyAgent duty;
         private NavMeshAgent agent;
         private Animator animator;
-        private float nextSense;
-        private float lastContact;
-        private float nextMove;
-        private float nextShot;
+        private MR2FLYNpcGrounding grounding;
+        private float nextSense, lastContact, nextMove, nextShot, nextShout, shoutUntil;
+        private float confidence, sightEvidence, nextHelp, callUntil, dodgeUntil, nextDodge, previousAcceleration;
+        private float safeSince, engagedSince, nextArmorRequest, lastSeen = -99f;
+        private bool coverFailed, informedArmor;
+        private int incidentCalls;
+        private MR2FLYActivitySpot armory;
+        private float armUntil, exposedSince;
+        public int ArmedUp { get; private set; }
         private TextMesh alert;
         private string animationState;
-        private float sightEvidence;
-        private float nextHelp;
-        private float pendingHelp;
-        private float callUntil;
-        private float dodgeUntil;
-        private float nextDodge;
-        private float previousAcceleration;
+        private ThreatSource source;
         private NpcReaction afterDodge;
-        private Vector3 previousDronePosition;
+        private Vector3 previousDronePosition, droneVelocity, velocitySample;
+        private float previousDroneSampleTime;
         private bool previousStrike;
+
         public NpcReaction Reaction { get; private set; }
         public Vector3 LastKnownPosition { get; private set; }
+        public float Confidence => Knowledge;
+        public ThreatSource Source => source;
         public int ShotsFired { get; private set; }
+        public int ShotsHit { get; private set; }
         public bool HasVisualContact { get; private set; }
         public bool HasCover { get; private set; }
         public Vector3 CoverDestination { get; private set; }
         public int HelpCalls { get; private set; }
         public int SupportCallsReceived { get; private set; }
+        public int ShoutsGiven { get; private set; }
+        public int ShoutsHeard { get; private set; }
+        public int ArmorRequests { get; private set; }
         public float VisionDistance => visionDistance;
         public float HearingDistance => hearingDistance;
         public bool IsDodging => Time.time<dodgeUntil;
         public int EmergencyDodges { get; private set; }
         public string LastDodgeAnimation { get; private set; }
+        public bool IsExposed { get; private set; }
+
+        /// <summary>給無人機光學標籤顯示的中文反應狀態。</summary>
+        public string ReactionLabel
+        {
+            get
+            {
+                if (callUntil>Time.time) return "無線電呼叫";
+                switch (Reaction)
+                {
+                    case NpcReaction.Investigate: return "查看動靜";
+                    case NpcReaction.Flee: return "撤離中";
+                    case NpcReaction.Cover: return IsExposed ? "尋找掩蔽" : "躲藏中";
+                    case NpcReaction.Counterfire: return "開火中";
+                    case NpcReaction.Respond: return "前往支援";
+                    case NpcReaction.Dodge: return "緊急閃避";
+                    case NpcReaction.Radio: return "無線電呼叫";
+                    case NpcReaction.ArmUp: return "前往取槍";
+                    default: return null;
+                }
+            }
+        }
+
+        /// <summary>目前對威脅的把握程度，會隨時間遞減。</summary>
+        private float Knowledge => lastContact<=0 ? 0 : confidence*Mathf.Clamp01(1-(Time.time-lastContact)/(memorySeconds*traits.fearMemory));
+        private NpcPersonalityTraits traits = NpcPersonalityTraits.Neutral;
+        /// <summary>個性數值（沒有個性元件時為中性）。</summary>
+        public NpcPersonalityTraits Personality => traits;
+        private float SafeDistance => safeDistance*traits.fleeDistance;
 
         public void Initialize(MR2FLYBattlefieldMission owner)
         {
@@ -76,6 +137,9 @@ namespace MR2FLY.NPC
             duty = GetComponent<MR2FLYNpcDutyAgent>();
             agent = GetComponent<NavMeshAgent>();
             animator = GetComponentInChildren<Animator>();
+            grounding = animator.GetComponent<MR2FLYNpcGrounding>();
+            var personality = GetComponent<MR2FLYNpcPersonality>();
+            traits = personality != null ? personality.Traits : NpcPersonalityTraits.Neutral;
             nextSense = Time.time+Random.Range(0f,0.3f);
             previousDronePosition = owner.Drone.transform.position;
         }
@@ -84,12 +148,13 @@ namespace MR2FLY.NPC
 
         private void Update()
         {
-            if (mission == null || !mission.IsActive || duty.IsDead) return;
+            if (mission == null || !mission.IsActive || duty.IsDead || duty.Suspended) return;
             if (IsDodging) return;
             if (Reaction==NpcReaction.Dodge)
             {
                 agent.acceleration = previousAcceleration;
                 animator.speed = 1;
+                if (grounding != null) grounding.FootIkEnabled = true;
                 Reaction = afterDodge;
                 animationState = null;
                 nextMove = 0;
@@ -99,89 +164,409 @@ namespace MR2FLY.NPC
             if (Time.time>=nextSense)
             {
                 nextSense = Time.time+0.3f;
-                HasVisualContact = false;
-                if (mission.Drone.IsFlying)
-                {
-                    Vector3 position = mission.Drone.transform.position;
-                    Vector3 delta = position-(transform.position+Vector3.up*1.5f);
-                    bool visible = delta.magnitude<=visionDistance && Vector3.Angle(transform.forward,delta)<=visionAngle*0.5f && ClearSight(position);
-                    if (visible)
-                    {
-                        sightEvidence += .3f;
-                    }
-                    else sightEvidence = 0;
-                    HasVisualContact = visible && sightEvidence>=sightConfirmSeconds;
-                    if (HasVisualContact)
-                    {
-                        ReceiveThreat(position,true);
-                    }
-                    else if (delta.magnitude<=hearingDistance && (Reaction==NpcReaction.Duty || Reaction==NpcReaction.Investigate))
-                        ReceiveThreat(position+Random.insideUnitSphere*4f,false);
-                }
-                else sightEvidence = 0;
+                Sense();
+                if (Reaction!=NpcReaction.Duty || Knowledge>0) Decide();
             }
             if (Reaction==NpcReaction.Duty) return;
-            if (pendingHelp>0 && Time.time>=pendingHelp) { pendingHelp=0; CallForSupport(); }
-            if (Time.time-lastContact>memorySeconds)
-            {
-                Reaction = NpcReaction.Duty;
-                duty.SetThreatened(false);
-                agent.speed = 1.7f;
-                if (alert != null) Destroy(alert.gameObject);
-                HasCover = false;
-                return;
-            }
             if (alert != null && Camera.main != null) alert.transform.rotation = Camera.main.transform.rotation;
-            if (callUntil>0)
+            if (alert != null && Time.time>shoutUntil && alert.text!="!") ShowAlert(null);
+            Act();
+        }
+
+        // ───────────────────────── 感知 ─────────────────────────
+
+        private void Sense()
+        {
+            HasVisualContact = false;
+            IsExposed = false;
+            if (!mission.Drone.IsFlying) { sightEvidence = 0; return; }
+            Vector3 position = mission.Drone.transform.position;
+            Vector3 head = transform.position+Vector3.up*1.5f;
+            Vector3 delta = position-head;
+            float distance = delta.magnitude;
+            bool lineOfSight = distance<=visionDistance*1.5f && ClearSight(head,position);
+            // 暴露：無人機與自己之間沒有遮擋（無人機看得到我），不論自己是否面向它。
+            IsExposed = lineOfSight && Knowledge>.3f;
+            if (!IsExposed) exposedSince = 0; else if (exposedSince<=0) exposedSince = Time.time;
+            bool visible = lineOfSight && distance<=visionDistance && Vector3.Angle(transform.forward,delta)<=visionAngle*0.5f;
+            // 已經知道威脅在哪時，會主動抬頭找它，視野放寬。
+            if (!visible && lineOfSight && distance<=visionDistance && Knowledge>.5f) visible = true;
+            sightEvidence = visible ? sightEvidence+.3f : 0;
+            HasVisualContact = visible && sightEvidence>=sightConfirmSeconds/traits.alertness;
+            if (HasVisualContact) Inform(position,1f,ThreatSource.Sight);
+            else
             {
-                if (Time.time<callUntil) return;
-                callUntil = 0;
-                if (agent.hasPath) agent.isStopped = false;
-                animationState = null;
+                float audible = hearingDistance*traits.alertness*(mission.Drone.IsStrikeMode ? 2f : 1f);
+                if (distance<=audible) Inform(position+Random.insideUnitSphere*4f,.45f,ThreatSource.Hearing);
             }
-            if (Reaction==NpcReaction.Counterfire)
+        }
+
+        /// <summary>收到一則威脅消息；可信度較高或較新的消息會更新認知。</summary>
+        private void Inform(Vector3 position,float certainty,ThreatSource from)
+        {
+            if (duty == null || duty.IsDead) return;
+            float current = Knowledge;
+            if (certainty>=current*.8f || from<=source)
             {
-                agent.isStopped = true;
-                var look = LastKnownPosition-transform.position;
-                look.y = 0;
-                if (look.sqrMagnitude>0.1f) transform.rotation = Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(look),180f*Time.deltaTime);
-                var pose = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
-                if (!pose.IsName("Shoot") || pose.normalizedTime>=1f) Play("Aim");
-                if (HasVisualContact && Time.time>=nextShot)
-                {
-                    nextShot = Time.time+1.4f;
-                    ShotsFired++;
-                    var tracer = new GameObject("NPC Warning Shot").AddComponent<LineRenderer>();
-                    tracer.sharedMaterial = mission.WarningShotMaterial;
-                    tracer.startWidth = 0.035f;
-                    tracer.endWidth = 0.012f;
-                    tracer.positionCount = 2;
-                    tracer.SetPosition(0,transform.position+Vector3.up*1.3f+transform.forward*0.4f);
-                    tracer.SetPosition(1,LastKnownPosition+Random.insideUnitSphere*2f);
-                    Destroy(tracer.gameObject,0.08f);
-                    animator.CrossFadeInFixedTime("Shoot",0.06f);
-                    animationState = null;
-                }
+                LastKnownPosition = position;
+                source = from;
+                confidence = Mathf.Max(certainty,current);
+            }
+            lastContact = Time.time;
+            if (from==ThreatSource.Sight) lastSeen = Time.time;
+            if (!duty.IsThreatened)
+            {
+                duty.SetThreatened(true);
+                if (agent.isOnNavMesh) agent.ResetPath();
+                nextMove = 0;
+                HasCover = false;
+                coverFailed = false;
+                informedArmor = false;
+                safeSince = 0;
+            }
+            ShowAlert(null);
+        }
+
+        /// <summary>外部直接告知威脅（測試及舊流程使用）。</summary>
+        public void ReceiveThreat(Vector3 position,bool directSight)
+        {
+            if (duty == null || duty.IsDead) return;
+            Inform(position,directSight ? 1f : .45f,directSight ? ThreatSource.Sight : ThreatSource.Hearing);
+            if (directSight) { sightEvidence = sightConfirmSeconds; nextShout = Mathf.Min(nextShout,Time.time); }
+            Decide();
+        }
+
+        /// <summary>聽到同伴喊「快跑／快躲」。</summary>
+        public void HearShout(Vector3 position,MR2FLYNpcAwareness from)
+        {
+            if (duty == null || duty.IsDead || from==this) return;
+            ShoutsHeard++;
+            // 聽到後下一次思考（約 0.3 秒內）才反應，像真人一樣有反應時間，也避免同幀連鎖。
+            Inform(position+Random.insideUnitSphere*6f,.7f,ThreatSource.Shout);
+        }
+
+        /// <summary>聽到附近槍聲。</summary>
+        public void HearGunfire(Vector3 threat)
+        {
+            if (duty == null || duty.IsDead || HasVisualContact) return;
+            Inform(threat+Random.insideUnitSphere*10f,.5f,ThreatSource.Gunfire);
+        }
+
+        /// <summary>士兵收到無線電支援請求。</summary>
+        public void ReceiveSupport(Vector3 position)
+        {
+            if (duty==null || duty.IsDead || IsDodging || HasVisualContact || Reaction==NpcReaction.Counterfire) return;
+            SupportCallsReceived++;
+            Inform(position,.85f,ThreatSource.Radio);
+            if (mission != null && mission.IsActive) Decide();
+        }
+
+        // ───────────────────────── Utility 決策 ─────────────────────────
+
+        private void Decide()
+        {
+            if (IsDodging || callUntil>Time.time) return;
+            float knowledge = Knowledge;
+            if (knowledge<=0.02f) { ReturnToDuty(); return; }
+            TryShout();
+
+            float distance = Vector3.Distance(transform.position,LastKnownPosition);
+            bool armed = duty.IsArmed;
+            bool safe = !IsExposed && (distance>=SafeDistance || (HasCover && Vector3.Distance(transform.position,CoverDestination)<1.5f && HiddenAt(transform.position,LastKnownPosition)));
+            if (safe) { if (safeSince<=0) safeSince = Time.time; } else safeSince = 0;
+
+            // 個性：fear 為 -1（勇敢）～ 0（一般）～ 1（膽小）；中性時所有倍率都是 1。
+            float fear = traits.Fear;
+            NpcReaction best = NpcReaction.Duty;
+            float bestScore = (.15f+(1-knowledge)*.5f)*(1f-.35f*Mathf.Max(0,fear));   // 膽小的人不急著回去工作
+            void Consider(NpcReaction option,float score)
+            {
+                if (option==Reaction) score += .12f; // 慣性，避免來回切換
+                if (score>bestScore) { bestScore = score; best = option; }
+            }
+
+            // 只是聽到聲音：一般人會去查看；膽小的人直接當成危險（躲／逃），不會靠近查看。
+            bool vague = source==ThreatSource.Hearing && knowledge<.6f && fear<.5f;
+            Consider(NpcReaction.Investigate,vague ? .5f*Mathf.Max(0,1f-fear) : 0);
+            if (armed)
+            {
+                Consider(NpcReaction.Counterfire,HasVisualContact && Vector3.Distance(transform.position,mission.Drone.transform.position)<=fireRange ? 1f : 0);
+                Consider(NpcReaction.Respond,!HasVisualContact && !vague ? .55f+.35f*knowledge : 0);
+                Consider(NpcReaction.Cover,IsExposed && !HasVisualContact ? .35f : 0);
             }
             else
             {
-                if (Time.time>=nextMove)
+                // 躲了 4 秒還是暴露（例如無人機在頭頂低空盤旋）：這裡躲不住，改考慮撤離或拿槍。
+                bool coverUseless = IsExposed && exposedSince>0 && Time.time-exposedSince>4f;
+                Consider(NpcReaction.Cover,vague ? 0 : knowledge*(IsExposed ? 1f : .6f)*(prefersCover ? 1.1f : .9f)*(coverFailed ? .3f : 1f)*(coverUseless ? .5f : 1f)*(1f+.8f*fear));
+                Consider(NpcReaction.Flee,vague ? 0 : (knowledge*(distance<SafeDistance ? .85f : .2f)*(prefersCover ? .85f : 1.05f)+(coverFailed ? .25f : 0))*(1f+.6f*fear));
+                // 每次事件最多呼叫兩次；已經有士兵在處理就不再重複呼叫。
+                bool canCall = safe && knowledge>.4f && Time.time>=nextHelp && safeSince>0 && Time.time-safeSince>=helpCallDelay &&
+                    incidentCalls<2 && !HelpOnTheWay();
+                Consider(NpcReaction.Radio,canCall ? .95f : 0);
+                // 附近有武器架：巡邏員很想、補給兵有點想去拿槍反擊；暴露在無人機下時先保命。
+                if (armory != null && armory.Rack != null && armory.Rack.Available == 0) armory = null;   // 槍被拿光了
+                if (!vague && duty.CanArmUp && (armory != null || (armory = duty.NearestArmory(150f, true)) != null))
                 {
-                    nextMove = Time.time+2.5f;
-                    if (Reaction==NpcReaction.Cover || Reaction==NpcReaction.Flee)
-                    {
-                        if (!HasCover || !HiddenAt(CoverDestination,LastKnownPosition))
-                        {
-                            HasCover = TryFindCover(LastKnownPosition,out var cover);
-                            if (HasCover) { CoverDestination = cover; MoveTo(cover,4.5f); }
-                            else MoveNear(transform.position+(transform.position-LastKnownPosition).normalized*22f,10f,4.5f);
-                        }
-                    }
-                    else MoveNear(LastKnownPosition,Reaction==NpcReaction.Respond ? 5f : 8f,Reaction==NpcReaction.Respond ? 3.2f : 1.7f);
+                    float eager = duty.Duty==NpcDuty.Patrol ? 1.25f : .9f;
+                    float rackDistance = Vector3.Distance(transform.position,armory.transform.position);
+                    Consider(NpcReaction.ArmUp,eager*(.55f+.45f*knowledge)*(IsExposed ? .85f : 1f)/(1f+rackDistance/250f)*Mathf.Max(0,1f-1.2f*fear));
                 }
-                Play(agent.velocity.sqrMagnitude>0.05f ? (Reaction==NpcReaction.Investigate ? "Walk" : "Run") : "Crouch");
+            }
+
+            if (best==Reaction) return;
+            if (best==NpcReaction.Duty) { ReturnToDuty(); return; }
+            Reaction = best;
+            if (best!=NpcReaction.Counterfire) engagedSince = 0;
+            if (best!=NpcReaction.ArmUp) armUntil = 0;
+            if (agent.isOnNavMesh && best!=NpcReaction.Radio) agent.ResetPath();
+            nextMove = 0;
+            animationState = null;
+            if (best==NpcReaction.Radio) BeginRadioCall();
+        }
+
+        /// <summary>無線電範圍內是否已有士兵正前往支援或交戰中。</summary>
+        private bool HelpOnTheWay()
+        {
+            foreach (var other in mission.Roster)
+            {
+                if (other==null || other==duty || other.IsDead || !other.IsArmed) continue;
+                var sense = other.GetComponent<MR2FLYNpcAwareness>();
+                if (sense==null || (sense.Reaction!=NpcReaction.Respond && sense.Reaction!=NpcReaction.Counterfire)) continue;
+                if (Vector3.Distance(other.transform.position,LastKnownPosition)<radioDistance) return true;
+            }
+            return false;
+        }
+
+        private void ReturnToDuty()
+        {
+            incidentCalls = 0;
+            if (Reaction==NpcReaction.Duty && !duty.IsThreatened) return;
+            Reaction = NpcReaction.Duty;
+            confidence = 0;
+            lastContact = 0;
+            duty.SetThreatened(false);
+            agent.speed = 1.7f;
+            if (alert != null) Destroy(alert.gameObject);
+            HasCover = false;
+            engagedSince = 0;
+        }
+
+        // ───────────────────────── 執行 ─────────────────────────
+
+        private void Act()
+        {
+            if (callUntil>0)
+            {
+                agent.isStopped = true;
+                Play("Call");
+                if (Time.time<callUntil) return;
+                callUntil = 0;
+                CallForSupport();
+                Reaction = duty.IsArmed ? NpcReaction.Respond : NpcReaction.Cover;
+                animationState = null;
+                nextMove = 0;
+                return;
+            }
+
+            switch (Reaction)
+            {
+                case NpcReaction.ArmUp: ArmUp(); break;
+                case NpcReaction.Counterfire: Engage(); break;
+                case NpcReaction.Cover: Hide(); break;
+                case NpcReaction.Flee: Evacuate(); break;
+                case NpcReaction.Respond: Approach(5f,3.4f,"Run"); break;
+                case NpcReaction.Investigate: Approach(8f,1.7f,"Walk"); break;
             }
         }
+
+        /// <summary>跑到武器架拿槍；拿到後立刻以士兵身分重新判斷（偵查或開火）。</summary>
+        private void ArmUp()
+        {
+            if (armory==null) { Reaction = NpcReaction.Cover; return; }
+            if (armUntil>0)
+            {
+                agent.isStopped = true;
+                Play("PickUp");
+                if (Time.time<armUntil) return;
+                armUntil = 0;
+                if (!duty.TakeRifle(armory))
+                {
+                    // 跑到槍架卻已經被拿光：改去躲避
+                    ShowAlert("沒槍了！");
+                    shoutUntil = Time.time+1.2f;
+                    armory = null;
+                    Reaction = NpcReaction.Cover;
+                    nextMove = 0;
+                    return;
+                }
+                ArmedUp++;
+                ShowAlert("拿到槍了！");
+                shoutUntil = Time.time+1.2f;
+                animationState = null;
+                Reaction = NpcReaction.Respond;
+                nextMove = 0;
+                Decide();
+                return;
+            }
+            if (Time.time>=nextMove)
+            {
+                nextMove = Time.time+2f;
+                MoveTo(armory.AccessPoint(transform.position),4.6f);
+            }
+            if (Vector3.Distance(transform.position,armory.transform.position)<1.8f)
+            {
+                armUntil = Time.time+1.2f;
+                Vector3 look = armory.transform.position-transform.position; look.y = 0;
+                if (look.sqrMagnitude>.01f) transform.rotation = Quaternion.LookRotation(look);
+            }
+            Play("Run");
+        }
+
+        private void Engage()
+        {
+            agent.isStopped = true;
+            Vector3 drone = mission.Drone.transform.position;
+            var look = (HasVisualContact ? drone : LastKnownPosition)-transform.position;
+            look.y = 0;
+            if (look.sqrMagnitude>0.1f) transform.rotation = Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(look),180f*Time.deltaTime);
+            var pose = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
+            string shoot = duty.MapAnimation("Shoot");
+            if (!pose.IsName(shoot) || pose.normalizedTime>=1f) Play("Aim");
+            if (engagedSince<=0) engagedSince = Time.time;
+            if (HasVisualContact && Time.time>=nextShot)
+            {
+                nextShot = Time.time+Random.Range(1.1f,1.6f);
+                ShotsFired++;
+                Vector3 muzzle = transform.position+Vector3.up*1.3f+transform.forward*0.4f;
+                bool hit = mission.TryHitDrone(muzzle,hitChance,fireRange);
+                if (hit) ShotsHit++;
+                var tracer = new GameObject("NPC Rifle Tracer").AddComponent<LineRenderer>();
+                tracer.sharedMaterial = mission.WarningShotMaterial;
+                tracer.startWidth = 0.035f;
+                tracer.endWidth = 0.012f;
+                tracer.positionCount = 2;
+                tracer.SetPosition(0,muzzle);
+                tracer.SetPosition(1,drone+(hit ? Vector3.zero : Random.insideUnitSphere*2f));
+                Destroy(tracer.gameObject,0.08f);
+                animator.CrossFadeInFixedTime(shoot,0.06f);
+                animationState = null;
+                foreach (var other in mission.Roster)
+                {
+                    if (other==null || other==duty || other.IsDead) continue;
+                    if (Vector3.Distance(other.transform.position,transform.position)>gunfireHearing) continue;
+                    other.GetComponent<MR2FLYNpcAwareness>()?.HearGunfire(drone);
+                }
+            }
+            // 持續交戰仍打不下來，請求坦克。
+            if (engagedSince>0 && Time.time-engagedSince>armorRequestAfter && Time.time>=nextArmorRequest)
+            {
+                nextArmorRequest = Time.time+20f;
+                if (mission.RequestArmor(LastKnownPosition)) { ArmorRequests++; ShowAlert("請求裝甲支援！"); }
+            }
+        }
+
+        private void Hide()
+        {
+            if (Time.time>=nextMove)
+            {
+                nextMove = Time.time+1.5f;
+                if (!HasCover || !HiddenAt(CoverDestination,LastKnownPosition))
+                {
+                    HasCover = TryFindCover(LastKnownPosition,out var cover);
+                    if (HasCover) { CoverDestination = cover; MoveTo(cover,4.5f); coverFailed = false; }
+                    else { coverFailed = true; MoveAway(4.5f*(1f+.15f*traits.Fear)); }
+                }
+            }
+            Play(agent.velocity.sqrMagnitude>0.05f ? "Run" : "Crouch");
+        }
+
+        private void Evacuate()
+        {
+            float distance = Vector3.Distance(transform.position,LastKnownPosition);
+            if (Time.time>=nextMove)
+            {
+                nextMove = Time.time+2.5f;
+                if (distance<SafeDistance || IsExposed) MoveAway(4.8f*(1f+.15f*traits.Fear));
+            }
+            Play(agent.velocity.sqrMagnitude>0.05f ? "Run" : "Crouch");
+        }
+
+        private void Approach(float radius,float speed,string moving)
+        {
+            if (Time.time>=nextMove)
+            {
+                nextMove = Time.time+2.5f;
+                MoveNear(LastKnownPosition,radius,speed);
+            }
+            if (agent.velocity.sqrMagnitude>0.05f) Play(moving);
+            else
+            {
+                // 到了就四處張望搜索。
+                transform.rotation *= Quaternion.Euler(0,Mathf.Sin(Time.time*1.3f)*60f*Time.deltaTime,0);
+                Play(duty.IsArmed ? "Aim" : "Idle");
+            }
+        }
+
+        /// <summary>邊跑邊喊：目擊者提醒附近還沒察覺的同伴。</summary>
+        private void TryShout()
+        {
+            // 只有親眼看到的人才會喊；先設冷卻再廣播，避免互相喊叫連鎖。
+            if (Time.time-lastSeen>2f || Time.time<nextShout) return;
+            nextShout = Time.time+8f;
+            bool someone = false;
+            foreach (var other in mission.Roster)
+            {
+                if (other==null || other==duty || other.IsDead) continue;
+                if (Vector3.Distance(other.transform.position,transform.position)>relayDistance) continue;
+                var sense = other.GetComponent<MR2FLYNpcAwareness>();
+                if (sense==null) continue;
+                someone = true;
+                sense.HearShout(LastKnownPosition,this);
+            }
+            if (!someone) return;
+            ShoutsGiven++;
+            ShowAlert(duty.IsArmed ? "敵機！" : "快躲起來！");
+            shoutUntil = Time.time+1.8f;
+        }
+
+        private void BeginRadioCall()
+        {
+            callUntil = Time.time+1.8f;
+            nextHelp = Time.time+helpCallCooldown;
+            agent.isStopped = true;
+            animationState = null;
+            ShowAlert("呼叫支援…");
+            shoutUntil = callUntil;
+        }
+
+        /// <summary>無線電呼叫範圍內最近的士兵（最多兩名）；找不到士兵或威脅已持續很久時請求坦克。</summary>
+        private void CallForSupport()
+        {
+            nextHelp = Time.time+helpCallCooldown;
+            incidentCalls++;
+            MR2FLYNpcDutyAgent first = null, second = null;
+            float firstDistance = radioDistance, secondDistance = radioDistance;
+            foreach (var other in mission.Roster)
+            {
+                if (other==duty || other==null || other.IsDead || !other.IsArmed) continue;
+                var sense = other.GetComponent<MR2FLYNpcAwareness>();
+                if (sense==null || sense.Reaction==NpcReaction.Counterfire) continue;
+                float distance = Vector3.Distance(other.transform.position,transform.position);
+                if (distance<firstDistance) { second=first; secondDistance=firstDistance; first=other; firstDistance=distance; }
+                else if (distance<secondDistance) { second=other; secondDistance=distance; }
+            }
+            HelpCalls++;
+            if (first!=null) first.GetComponent<MR2FLYNpcAwareness>().ReceiveSupport(LastKnownPosition);
+            if (second!=null) second.GetComponent<MR2FLYNpcAwareness>().ReceiveSupport(LastKnownPosition);
+            if ((first==null || incidentCalls>=2) && !informedArmor && mission.RequestArmor(LastKnownPosition))
+            {
+                informedArmor = true;
+                ArmorRequests++;
+            }
+        }
+
+        // ───────────────────────── 緊急閃避 ─────────────────────────
 
         private void TryEmergencyDodge()
         {
@@ -192,10 +577,24 @@ namespace MR2FLY.NPC
             Vector3 body = transform.position+Vector3.up*.9f;
             float along = movement.sqrMagnitude>.001f ? Mathf.Clamp01(Vector3.Dot(body-previousDronePosition,movement)/movement.sqrMagnitude) : 0;
             Vector3 nearest = previousStrike && striking ? previousDronePosition+movement*along : position;
+            // 預判：用目前速度往前推，看無人機接下來是否會衝到身邊
+            float sampleDt = Time.time-previousDroneSampleTime;
+            if (!striking) { droneVelocity = Vector3.zero; previousDroneSampleTime = Time.time; velocitySample = position; }
+            else if (sampleDt>=.015f)
+            {
+                if (previousStrike) droneVelocity = (position-velocitySample)/sampleDt;
+                previousDroneSampleTime = Time.time; velocitySample = position;
+            }
             previousDronePosition = position;
             previousStrike = striking;
+            float missDistance = Vector3.Distance(body,nearest);
+            if (dodgeWarningSeconds>0 && droneVelocity.sqrMagnitude>16f)
+            {
+                float ahead = Mathf.Clamp(Vector3.Dot(body-position,droneVelocity)/droneVelocity.sqrMagnitude,0,dodgeWarningSeconds);
+                missDistance = Mathf.Min(missDistance,Vector3.Distance(body,position+droneVelocity*ahead));
+            }
             if (!striking || IsDodging || Time.time<nextDodge ||
-                Vector3.Distance(body,nearest)>dodgeTriggerDistance || !agent.isOnNavMesh) return;
+                missDistance>dodgeTriggerDistance || !agent.isOnNavMesh) return;
 
             Vector3 incoming = position-transform.position;
             incoming.y = 0;
@@ -221,14 +620,16 @@ namespace MR2FLY.NPC
                 transform.rotation = Quaternion.LookRotation(direction);
                 break;
             }
-            ReceiveThreat(position,true);
-            afterDodge = duty.Duty==NpcDuty.Guard ? NpcReaction.Counterfire : NpcReaction.Cover;
+            Inform(position,1f,ThreatSource.Sight);
+            afterDodge = duty.IsArmed ? NpcReaction.Counterfire : NpcReaction.Cover;
             Reaction = NpcReaction.Dodge;
+            callUntil = 0;
             HasCover = false;
             dodgeUntil = Time.time+dodgeSeconds;
             nextDodge = Time.time+dodgeCooldown;
             previousAcceleration = agent.acceleration;
             agent.acceleration = 40;
+            if (grounding != null) grounding.FootIkEnabled = false;
             if (route!=null)
             {
                 agent.isStopped = false;
@@ -236,7 +637,7 @@ namespace MR2FLY.NPC
                 agent.SetPath(route);
             }
             else { agent.ResetPath(); agent.isStopped=true; }
-            LastDodgeAnimation = duty.Duty==NpcDuty.Guard && route!=null ? "DodgeRoll" : "DodgeSlide";
+            LastDodgeAnimation = duty.IsArmed && route!=null ? "DodgeRoll" : "DodgeSlide";
             float clipSeconds = dodgeSeconds;
             foreach (var clip in animator.runtimeAnimatorController.animationClips)
                 if (clip.name==LastDodgeAnimation) { clipSeconds=clip.length; break; }
@@ -246,73 +647,7 @@ namespace MR2FLY.NPC
             EmergencyDodges++;
         }
 
-        public void ReceiveThreat(Vector3 position,bool directSight)
-        {
-            if (duty == null || duty.IsDead) return;
-            LastKnownPosition = position;
-            lastContact = Time.time;
-            if (directSight && pendingHelp<=0 && Time.time>=nextHelp) pendingHelp = Time.time+helpCallDelay;
-            NpcReaction response = directSight ? duty.Duty==NpcDuty.Guard ? NpcReaction.Counterfire
-                : duty.Duty==NpcDuty.Patrol || prefersCover ? NpcReaction.Cover : NpcReaction.Flee
-                : Reaction==NpcReaction.Duty ? NpcReaction.Investigate : Reaction;
-            if (Reaction!=response)
-            {
-                Reaction = response;
-                duty.SetThreatened(true);
-                if (agent.isOnNavMesh) agent.ResetPath();
-                nextMove = 0;
-                animationState = null;
-                HasCover = false;
-            }
-            if (alert==null)
-            {
-                alert = new GameObject("Local Alert").AddComponent<TextMesh>();
-                alert.transform.SetParent(transform,false);
-                alert.transform.localPosition = Vector3.up*2.5f;
-                alert.text = "!";
-                alert.fontSize = 64;
-                alert.characterSize = 0.13f;
-                alert.anchor = TextAnchor.MiddleCenter;
-                alert.color = new Color(1f,0.3f,0.08f);
-            }
-        }
-
-        private void CallForSupport()
-        {
-            nextHelp = Time.time+helpCallCooldown;
-            MR2FLYNpcDutyAgent first = null, second = null;
-            float firstDistance = relayDistance, secondDistance = relayDistance;
-            foreach (var other in mission.Roster)
-            {
-                if (other==duty || other.IsDead || other.Duty!=NpcDuty.Guard) continue;
-                float distance = Vector3.Distance(other.transform.position,transform.position);
-                if (distance<firstDistance) { second=first; secondDistance=firstDistance; first=other; firstDistance=distance; }
-                else if (distance<secondDistance) { second=other; secondDistance=distance; }
-            }
-            if (first==null) return;
-            HelpCalls++;
-            if (duty.Duty!=NpcDuty.Guard)
-            {
-                callUntil = Time.time+.9f;
-                agent.isStopped = true;
-                Play("Call");
-            }
-            first.GetComponent<MR2FLYNpcAwareness>().ReceiveSupport(LastKnownPosition);
-            if (second!=null) second.GetComponent<MR2FLYNpcAwareness>().ReceiveSupport(LastKnownPosition);
-        }
-
-        private void ReceiveSupport(Vector3 position)
-        {
-            if (duty==null || duty.IsDead || IsDodging || HasVisualContact || Reaction==NpcReaction.Counterfire) return;
-            SupportCallsReceived++;
-            LastKnownPosition = position;
-            lastContact = Time.time;
-            Reaction = NpcReaction.Respond;
-            duty.SetThreatened(true);
-            nextMove = 0;
-            HasCover = false;
-            animationState = null;
-        }
+        // ───────────────────────── 掩體與移動 ─────────────────────────
 
         public bool TryFindCover(Vector3 threat,out Vector3 destination)
         {
@@ -334,10 +669,12 @@ namespace MR2FLY.NPC
                     Vector3 center = bounds.center+away*edge+side*i*1.7f;
                     if (!mission.TryChooseGround(center,2f,out var point)) continue;
                     float distance = Vector3.Distance(point,transform.position);
-                    if (distance>coverSearchRadius+5f || distance>=best || !HiddenAt(point,threat)) continue;
+                    // 偏好離威脅較遠的掩體：同樣距離時，越遠離威脅分數越好。
+                    float cost = distance-Vector3.Distance(point,threat)*.3f;
+                    if (distance>coverSearchRadius+5f || cost>=best || !HiddenAt(point,threat)) continue;
                     var path = new NavMeshPath();
                     if (!agent.CalculatePath(point,path) || path.status!=NavMeshPathStatus.PathComplete) continue;
-                    best = distance;
+                    best = cost;
                     destination = point;
                 }
             }
@@ -345,6 +682,27 @@ namespace MR2FLY.NPC
         }
 
         public bool HiddenAt(Vector3 point,Vector3 threat) => !ClearSight(threat,point+Vector3.up*1.5f) && !ClearSight(threat,point+Vector3.up*.8f);
+
+        /// <summary>往遠離威脅的方向撤離，盡量挑無人機看不到的落點。</summary>
+        private void MoveAway(float speed)
+        {
+            Vector3 away = transform.position-LastKnownPosition;
+            away.y = 0;
+            away = away.sqrMagnitude>.1f ? away.normalized : -transform.forward;
+            Vector3 fallback = default;
+            bool hasFallback = false;
+            for (int i=0;i<8;i++)
+            {
+                Vector3 direction = Quaternion.Euler(0,Random.Range(-40f,40f),0)*away;
+                Vector3 center = transform.position+direction*Random.Range(18f,26f);
+                if (!mission.TryChooseGround(center,6f,out var point)) continue;
+                var path = new NavMeshPath();
+                if (!agent.CalculatePath(point,path) || path.status!=NavMeshPathStatus.PathComplete) continue;
+                if (HiddenAt(point,LastKnownPosition)) { MoveTo(point,speed); return; }
+                if (!hasFallback) { fallback = point; hasFallback = true; }
+            }
+            if (hasFallback) MoveTo(fallback,speed);
+        }
 
         private bool MoveTo(Vector3 point,float speed)
         {
@@ -361,15 +719,40 @@ namespace MR2FLY.NPC
                 if (mission.TryChooseGround(center,radius,out var point) && MoveTo(point,speed)) return;
         }
 
-        private bool ClearSight(Vector3 position) => ClearSight(transform.position+Vector3.up*1.5f,position);
         private bool ClearSight(Vector3 start,Vector3 end)
         {
             foreach (var hit in Physics.RaycastAll(start,(end-start).normalized,Vector3.Distance(start,end),~0,QueryTriggerInteraction.Ignore))
                 if (hit.transform.GetComponentInParent<MR2FLYNpcDutyAgent>()==null && !hit.transform.IsChildOf(mission.Drone.transform)) return false;
             return true;
         }
+
+        /// <summary>移除頭上的警示字（死亡時呼叫）。</summary>
+        public void HideAlert()
+        {
+            if (alert != null) Destroy(alert.gameObject);
+            alert = null;
+        }
+
+        private void ShowAlert(string text)
+        {
+            if (alert==null)
+            {
+                alert = new GameObject("Local Alert").AddComponent<TextMesh>();
+                alert.transform.SetParent(transform,false);
+                alert.transform.localPosition = Vector3.up*2.5f;
+                alert.text = "!";
+                alert.fontSize = 64;
+                alert.characterSize = 0.13f;
+                alert.anchor = TextAnchor.MiddleCenter;
+                alert.color = new Color(1f,0.3f,0.08f);
+            }
+            if (text!=null) { alert.text = text; alert.characterSize = .05f; }
+            else if (Time.time>shoutUntil) { alert.text = "!"; alert.characterSize = .13f; }
+        }
+
         private void Play(string state)
         {
+            state = duty.MapAnimation(state);
             if (animationState==state) return;
             animationState = state;
             animator.speed = 1f;

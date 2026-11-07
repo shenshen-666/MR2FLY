@@ -34,6 +34,10 @@ namespace MR2FLY.NPC
         private UnityEngine.UI.Text message, traits, timer, result, resultStatus, summary;
         private UnityEngine.UI.Text targetValue, collateralValue, penaltyValue, elapsedValue;
         private UnityEngine.UI.Text statusSymbol;
+        private UnityEngine.UI.Text hullValue;
+        private float hullFlashUntil, hullFraction = 1;
+        private MR2FLYDroneDamageFeedback damageFeedback;
+        public MR2FLYDroneDamageFeedback DamageFeedback => damageFeedback;
         private MR2FLYTacticalGraphic statusRing;
         private UnityEngine.UI.RawImage flightPhoto;
         private UnityEngine.UI.Text flightTraits;
@@ -171,6 +175,12 @@ namespace MR2FLY.NPC
             timer = Label("00:00.0",clock.transform,new Vector2(114,28),new Vector2(220,54),40); timer.color = Yellow;
             timer.fontStyle = FontStyle.Bold;
             Label("擊殺指定目標 · 其他傷亡扣分",clock.transform,new Vector2(0,-37),new Vector2(438,40),23);
+            var hull = Frame("Drone Hull",flight.transform,new Vector2(-672,326),new Vector2(480,52),Surface,Line);
+            Label("機體完整度",hull.transform,new Vector2(-110,0),new Vector2(220,44),24).color = Muted;
+            hullValue = Label("100%",hull.transform,new Vector2(150,0),new Vector2(140,44),30);
+            hullValue.alignment = TextAnchor.MiddleRight; hullValue.fontStyle = FontStyle.Bold; hullValue.color = Yellow;
+            damageFeedback = gameObject.AddComponent<MR2FLYDroneDamageFeedback>();
+            damageFeedback.Build(flight.transform,font);
             var dossier = Frame("Target Dossier",flight.transform,new Vector2(692,364),new Vector2(440,292),Surface,Line);
             Accent(dossier.transform,new Vector2(-205,132),new Vector2(28,3));
             Label("目標資料",dossier.transform,new Vector2(0,106),new Vector2(394,42),28);
@@ -247,12 +257,28 @@ namespace MR2FLY.NPC
             originalColorOption = flightCameraData.requiresColorOption;
             reticleFocus = reticleMotion = 0;
             optics.Begin(flightCamera);
+            if (damageFeedback != null) damageFeedback.Begin(flightCamera);
             flightPhoto.texture = appearance.Portrait;
             flightTraits.text = appearance.DisplayName+"\n\n"+appearance.VisualTraits.Replace("＋","\n").Replace(" + ","\n");
         }
         public void SetFlight(float elapsed,Vector2 aim)
         {
             timer.text = FormatTime(elapsed); crosshair.anchoredPosition = aim*180;
+            if (hullValue != null) hullValue.color = Time.time<hullFlashUntil ? (Mathf.Repeat(Time.time*8,1)<.5f ? Red : White) : hullFraction<.35f ? Red : Yellow;
+        }
+        /// <summary>更新無人機機體完整度；被擊中時閃爍提示。</summary>
+        public void SetDroneHealth(float fraction,bool hit)
+        {
+            hullFraction = Mathf.Clamp01(fraction);
+            if (hullValue != null) hullValue.text = Mathf.CeilToInt(hullFraction*100)+"%";
+            if (hit) hullFlashUntil = Time.time+.6f;
+            if (damageFeedback != null) damageFeedback.SetHull(hullFraction);
+        }
+        /// <summary>無人機被擊中：更新耐久並觸發紅閃、方向箭頭、震動與音效。</summary>
+        public void DroneHit(float fraction,Vector3 shooter)
+        {
+            SetDroneHealth(fraction,true);
+            if (damageFeedback != null) damageFeedback.Hit(fraction,shooter);
         }
         private void BuildCompass()
         {
@@ -318,16 +344,24 @@ namespace MR2FLY.NPC
         }
         private void OnDisable() { StopPeripheralBlur(); }
         private void OnDestroy() { StopPeripheralBlur(); if (peripheralBlur != null) Destroy(peripheralBlur); }
-        public void ShowResult(bool success,int collateral,int score,float elapsed)
+        /// <summary>爆炸後的現場鏡頭：先收起飛行 HUD，結算稍後再顯示。</summary>
+        public void HideFlight()
         {
             StopPeripheralBlur();
+            if (damageFeedback != null) damageFeedback.End();
+            flight.SetActive(false);
+        }
+        public void ShowResult(bool success,int collateral,int score,float elapsed,string failure = null)
+        {
+            StopPeripheralBlur();
+            if (damageFeedback != null) damageFeedback.End();
             flight.SetActive(false); planning.SetActive(false); resultPanel.SetActive(true);
             resultStatus.text = success ? "任務成功" : "任務未完成";
             resultStatus.color = White;
             statusRing.BorderColor = success ? new Color(.56f,.71f,.6f) : Red;
             statusSymbol.text = success ? "✓" : "!";
             statusSymbol.color = statusRing.BorderColor;
-            summary.text = success ? "指定目標已擊殺" : "指定目標仍存活";
+            summary.text = success ? "指定目標已擊殺" : failure ?? "指定目標仍存活";
             targetValue.text = success ? "+"+mission.TargetScore : "0";
             collateralValue.text = collateral+" 人"; penaltyValue.text = collateral==0 ? "0" : "-"+(collateral*mission.CollateralPenalty);
             elapsedValue.text = FormatTime(elapsed); result.text = score.ToString();

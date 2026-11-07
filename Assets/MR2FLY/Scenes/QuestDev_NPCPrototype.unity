@@ -302649,7 +302649,7 @@ MonoBehaviour:
   explosionEffectScale: 0.8
   explosionEffectLifetime: 4.5
   explosionClip: {fileID: 8300000, guid: d2418298b06c0d24ebfa10a3cda12b01, type: 3}
-  explosionVolume: 1
+  explosionVolume: 0.7
   resultFadeDelay: 1.1
   resultFadeDuration: 0.65
   resultSceneName: MR2FLY_Result

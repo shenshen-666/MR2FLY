@@ -1,34 +1,48 @@
 Shader "MR2FLY/URP/River Water"
 {
+    // 寫實河水：
+    //  · 兩層法線沿河道流向捲動（大波＋細紋），以河道 UV 換算成公尺，轉彎處也順著流
+    //  · 折射：取 Opaque 貼圖並依法線偏移，看得到水下河床與石頭
+    //  · 吸收：依水深以 Beer–Lambert 衰減（淺處清、深處偏綠褐），散射色受光照
+    //  · 反射：天空／反射探針，Schlick Fresnel（F0 = 0.02）
+    //  · 太陽高光（GGX 近似）、主光陰影
+    //  · 岸邊與石頭周圍依深度與雜訊產生泡沫，岸緣以深度做透明淡出
     Properties
     {
-        _ShallowColor ("Shallow Water", Color) = (0.08, 0.62, 0.58, 0.74)
-        _DeepColor ("Deep Water", Color) = (0.015, 0.22, 0.34, 0.88)
-        _FoamColor ("Shore Foam", Color) = (0.92, 0.98, 0.93, 0.96)
-        _WaveHeight ("Wave Height", Range(0, 0.6)) = 0.16
-        _WaveScale ("Wave Scale", Range(0.005, 0.2)) = 0.055
-        _FlowSpeed ("Flow Speed", Range(0, 3)) = 0.95
-        _FresnelPower ("Fresnel Power", Range(0.5, 8)) = 3.2
-        _DepthRange ("Depth Color Range", Range(0.2, 12)) = 3.8
-        _FoamDistance ("Shore Foam Distance", Range(0.05, 3)) = 1.2
-        _FoamStrength ("Foam Strength", Range(0, 1.5)) = 1.0
-        _Smoothness ("Highlight Smoothness", Range(0, 1)) = 0.9
+        [Header(Flow)]
+        _RiverScale ("River UV To Meters (across, along)", Vector) = (17, 63, 0, 0)
+        _FlowSpeed ("Flow Speed (m/s)", Range(0, 3)) = 0.8
+        [NoScaleOffset][Normal] _NormalA ("Large Ripple Normal", 2D) = "bump" {}
+        [NoScaleOffset][Normal] _NormalB ("Fine Ripple Normal", 2D) = "bump" {}
+        _NormalTiling ("Normal Tiling (large m, fine m)", Vector) = (7, 2.2, 0, 0)
+        _NormalStrength ("Normal Strength", Range(0, 2)) = 0.75
+        _WaveHeight ("Vertex Wave Height", Range(0, 0.3)) = 0.03
+
+        [Header(Optics)]
+        _ScatterColor ("Scatter (Deep) Color", Color) = (0.06, 0.11, 0.08, 1)
+        _ShallowTint ("Shallow Tint", Color) = (0.62, 0.66, 0.52, 1)
+        _Absorption ("Absorption RGB (per m)", Vector) = (0.85, 0.38, 0.30, 0)
+        _Turbidity ("Turbidity", Range(0, 2)) = 0.55
+        _RefractionStrength ("Refraction Strength", Range(0, 0.2)) = 0.045
+        _Smoothness ("Smoothness", Range(0, 1)) = 0.93
+        _ReflectionStrength ("Reflection Strength", Range(0, 1.5)) = 1.0
+
+        [Header(Foam and Edge)]
+        [NoScaleOffset] _FoamTex ("Foam Noise", 2D) = "gray" {}
+        _FoamColor ("Foam Color", Color) = (0.86, 0.88, 0.84, 1)
+        _FoamDistance ("Shore Foam Distance (m)", Range(0.05, 3)) = 0.6
+        _FoamStrength ("Foam Strength", Range(0, 2)) = 0.85
+        _EdgeFade ("Shore Edge Fade (m)", Range(0.01, 2)) = 0.25
     }
 
     SubShader
     {
-        Tags
-        {
-            "RenderType" = "Transparent"
-            "Queue" = "Transparent"
-            "RenderPipeline" = "UniversalPipeline"
-        }
+        Tags { "RenderType" = "Transparent" "Queue" = "Transparent" "RenderPipeline" = "UniversalPipeline" }
 
         Pass
         {
             Name "RiverWaterForward"
             Tags { "LightMode" = "UniversalForward" }
-
             Blend SrcAlpha OneMinusSrcAlpha
             ZWrite Off
             ZTest LEqual
@@ -39,130 +53,153 @@ Shader "MR2FLY/URP/River Water"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fog
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
+
+            TEXTURE2D(_NormalA); SAMPLER(sampler_NormalA);
+            TEXTURE2D(_NormalB); SAMPLER(sampler_NormalB);
+            TEXTURE2D(_FoamTex); SAMPLER(sampler_FoamTex);
 
             CBUFFER_START(UnityPerMaterial)
-                half4 _ShallowColor;
-                half4 _DeepColor;
-                half4 _FoamColor;
-                float _WaveHeight;
-                float _WaveScale;
+                float4 _RiverScale;
                 float _FlowSpeed;
-                float _FresnelPower;
-                float _DepthRange;
+                float4 _NormalTiling;
+                float _NormalStrength;
+                float _WaveHeight;
+                half4 _ScatterColor;
+                half4 _ShallowTint;
+                float4 _Absorption;
+                float _Turbidity;
+                float _RefractionStrength;
+                float _Smoothness;
+                float _ReflectionStrength;
+                half4 _FoamColor;
                 float _FoamDistance;
                 float _FoamStrength;
-                float _Smoothness;
+                float _EdgeFade;
             CBUFFER_END
 
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float2 uv : TEXCOORD0;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
-                half3 viewDirectionWS : TEXCOORD1;
-                float4 screenPosition : TEXCOORD2;
+                float4 screenPosition : TEXCOORD1;
+                float2 riverPos : TEXCOORD2;    // 公尺：x 橫跨河道、y 沿流向
                 half fogFactor : TEXCOORD3;
-                float2 uv : TEXCOORD4;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
-            float RiverWave(float2 worldXZ, float time)
-            {
-                float2 scaled = worldXZ * _WaveScale;
-                float primary = sin(dot(scaled, float2(0.82, 1.18)) + time * 1.35);
-                float crossing = sin(dot(scaled, float2(-1.43, 0.57)) - time * 0.78);
-                float ripple = sin(dot(scaled, float2(2.35, 1.74)) + time * 1.92);
-                return (primary * 0.52 + crossing * 0.31 + ripple * 0.17) * _WaveHeight;
-            }
-
-            float2 RiverSlope(float2 worldXZ, float time)
-            {
-                float2 scaled = worldXZ * _WaveScale;
-                float primary = cos(dot(scaled, float2(0.82, 1.18)) + time * 1.35);
-                float crossing = cos(dot(scaled, float2(-1.43, 0.57)) - time * 0.78);
-                float ripple = cos(dot(scaled, float2(2.35, 1.74)) + time * 1.92);
-                float2 slope = primary * float2(0.82, 1.18) * 0.52;
-                slope += crossing * float2(-1.43, 0.57) * 0.31;
-                slope += ripple * float2(2.35, 1.74) * 0.17;
-                return slope * (_WaveHeight * _WaveScale);
-            }
-
             Varyings Vert(Attributes input)
             {
-                Varyings output;
+                Varyings o;
                 UNITY_SETUP_INSTANCE_ID(input);
-                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-                float time = _Time.y * _FlowSpeed;
-                positionWS.y += RiverWave(positionWS.xz, time);
-                output.positionWS = positionWS;
-                output.positionCS = TransformWorldToHClip(positionWS);
-                output.viewDirectionWS = GetWorldSpaceNormalizeViewDir(positionWS);
-                output.screenPosition = ComputeScreenPos(output.positionCS);
-                output.fogFactor = ComputeFogFactor(output.positionCS.z);
-                output.uv = input.uv;
-                return output;
+                float2 riverPos = input.uv * _RiverScale.xy;
+                float t = _Time.y * _FlowSpeed;
+                // 很小的起伏：沿流向的長波＋斜向短波
+                positionWS.y += (sin(riverPos.y * 0.45 - t * 1.3 + riverPos.x * 0.2) * 0.6 + sin(riverPos.y * 1.3 + riverPos.x * 0.9 - t * 2.1) * 0.4) * _WaveHeight;
+                o.positionWS = positionWS;
+                o.positionCS = TransformWorldToHClip(positionWS);
+                o.screenPosition = ComputeScreenPos(o.positionCS);
+                o.riverPos = riverPos;
+                o.fogFactor = ComputeFogFactor(o.positionCS.z);
+                return o;
             }
 
-            half4 Frag(Varyings input) : SV_Target
+            // 以螢幕空間導數建立河道座標的切線框架（不需要網格切線）
+            half3 PerturbNormal(float3 positionWS, float2 riverPos, half3 normalTS)
             {
-                float time = _Time.y * _FlowSpeed;
-                float2 slope = RiverSlope(input.positionWS.xz, time);
-                half3 normalWS = normalize(half3(-slope.x, 1.0, -slope.y));
-                half3 viewDirectionWS = normalize(input.viewDirectionWS);
+                float3 dpdx = ddx(positionWS), dpdy = ddy(positionWS);
+                float2 duvdx = ddx(riverPos), duvdy = ddy(riverPos);
+                float3 n = float3(0, 1, 0);
+                float3 dp2perp = cross(dpdy, n), dp1perp = cross(n, dpdx);
+                float3 t = dp2perp * duvdx.x + dp1perp * duvdy.x;
+                float3 b = dp2perp * duvdx.y + dp1perp * duvdy.y;
+                float invmax = rsqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
+                return normalize(t * invmax * normalTS.x + b * invmax * normalTS.y + n * normalTS.z);
+            }
 
-                float2 screenUV = input.screenPosition.xy / max(input.screenPosition.w, 0.0001);
-                float rawSceneDepth = SampleSceneDepth(screenUV);
-                float sceneEyeDepth = LinearEyeDepth(rawSceneDepth, _ZBufferParams);
-                float waterRawDepth = input.screenPosition.z / max(input.screenPosition.w, 0.0001);
-                float waterEyeDepth = LinearEyeDepth(waterRawDepth, _ZBufferParams);
-                float waterThickness = max(0.0, sceneEyeDepth - waterEyeDepth);
-                float depthBlend = saturate(waterThickness / max(_DepthRange, 0.001));
+            half4 Frag(Varyings input, bool isFrontFace : SV_IsFrontFace) : SV_Target
+            {
+                float t = _Time.y * _FlowSpeed;
+                float2 rp = input.riverPos;
+                // 兩層法線：都順流（-y 方向往下游），速度與方向略有差異避免重複感
+                float2 uvA = rp / _NormalTiling.x + float2(0.03 * sin(t * 0.07), t / _NormalTiling.x);
+                float2 uvB = rp / _NormalTiling.y + float2(0.11, t * 1.35 / _NormalTiling.y);
+                float2 uvC = rp / (_NormalTiling.y * 0.63) + float2(t * 0.08, t * 0.9 / (_NormalTiling.y * 0.63));
+                half3 nA = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalA, sampler_NormalA, uvA), _NormalStrength);
+                half3 nB = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalB, sampler_NormalB, uvB), _NormalStrength * 0.8);
+                half3 nC = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalB, sampler_NormalB, uvC.yx), _NormalStrength * 0.45);
+                half3 normalTS = normalize(half3(nA.xy + nB.xy + nC.xy, nA.z * nB.z * nC.z));
+                half3 normalWS = PerturbNormal(input.positionWS, rp, normalTS);
+                if (!isFrontFace) normalWS = -normalWS;
+                half3 viewWS = normalize(GetWorldSpaceViewDir(input.positionWS));
 
-                float movingRipple = sin(dot(input.positionWS.xz, float2(0.31, 0.47)) * _WaveScale * 9.0 +
-                    time * 3.1) * 0.5 + 0.5;
-                float primaryFlow = sin(input.uv.y * 82.0 - time * 4.2 + sin(input.uv.x * 16.0) * 0.65) * 0.5 + 0.5;
-                float crossingFlow = sin(input.uv.y * 137.0 + input.uv.x * 29.0 - time * 6.4) * 0.5 + 0.5;
-                float flowStreak = smoothstep(0.68, 0.96, primaryFlow * 0.68 + crossingFlow * 0.32);
-                float depthFoam = saturate(1.0 - waterThickness / max(_FoamDistance, 0.001));
-                depthFoam *= smoothstep(0.22, 0.82, movingRipple);
-                float channelEdge = smoothstep(0.72, 0.98, abs(input.uv.x * 2.0 - 1.0));
-                float edgePulse = sin(input.uv.y * 104.0 - time * 5.1 + input.uv.x * 13.0) * 0.5 + 0.5;
-                float edgeFoam = channelEdge * smoothstep(0.52, 0.9, edgePulse) * 0.46;
-                float foamMask = saturate(max(depthFoam, edgeFoam) * _FoamStrength);
+                // ── 水深 ──
+                float2 screenUV = input.screenPosition.xy / max(input.screenPosition.w, 1e-4);
+                float waterEye = LinearEyeDepth(input.screenPosition.z / max(input.screenPosition.w, 1e-4), _ZBufferParams);
+                float sceneEye = LinearEyeDepth(SampleSceneDepth(screenUV), _ZBufferParams);
+                float thickness = max(0.0, sceneEye - waterEye);
+                float verticalDepth = thickness * saturate(viewWS.y + 0.15);
 
-                half fresnel = pow(1.0h - saturate(dot(normalWS, viewDirectionWS)), _FresnelPower);
-                Light mainLight = GetMainLight();
-                half diffuse = saturate(dot(normalWS, mainLight.direction)) * 0.3h + 0.7h;
-                half3 halfDirection = normalize(mainLight.direction + viewDirectionWS);
-                half specular = pow(saturate(dot(normalWS, halfDirection)), lerp(20.0h, 110.0h, _Smoothness));
+                // ── 折射：偏移後若取到水面前方的物體，退回原座標 ──
+                float2 offset = normalWS.xz * _RefractionStrength * saturate(thickness * 0.6);
+                float2 refractUV = screenUV + offset;
+                float refractEye = LinearEyeDepth(SampleSceneDepth(refractUV), _ZBufferParams);
+                if (refractEye < waterEye) { refractUV = screenUV; refractEye = sceneEye; }
+                float refractThickness = max(0.0, refractEye - waterEye);
+                half3 sceneColor = SampleSceneColor(refractUV);
 
-                half3 color = lerp(_ShallowColor.rgb, _DeepColor.rgb, depthBlend);
-                color *= lerp(half3(0.84h, 0.88h, 0.9h), mainLight.color, diffuse * 0.55h);
-                color += half3(0.08h, 0.2h, 0.18h) * flowStreak * (0.2h + (1.0h - depthBlend) * 0.38h);
-                color = lerp(color, half3(0.56h, 0.75h, 0.82h), fresnel * 0.46h);
-                color += mainLight.color * specular * (0.12h + _Smoothness * 0.4h);
-                color = lerp(color, _FoamColor.rgb, saturate(foamMask));
+                // ── 吸收與散射 ──
+                Light mainLight = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
+                half shadow = mainLight.shadowAttenuation;
+                half3 ambient = SampleSH(half3(0, 1, 0));
+                half3 transmittance = exp(-_Absorption.rgb * refractThickness * (0.6 + _Turbidity));
+                half3 scatter = _ScatterColor.rgb * (ambient + mainLight.color * saturate(mainLight.direction.y) * (0.35 + 0.65 * shadow));
+                half3 underwater = sceneColor * _ShallowTint.rgb * transmittance + scatter * (1.0 - transmittance);
+
+                // ── 反射（天空／反射探針）與 Fresnel ──
+                half NdotV = saturate(dot(normalWS, viewWS));
+                half fresnel = 0.02h + 0.98h * pow(1.0h - NdotV, 5.0h);
+                half perceptualRoughness = 1.0h - _Smoothness;
+                half3 reflectDir = reflect(-viewWS, normalWS);
+                reflectDir.y = abs(reflectDir.y);       // 水面不反射地面下方
+                // 場景沒有烘焙反射探針時，以天空環境光（球諧）補上天空反射色，避免水面發黑
+                half3 probe = GlossyEnvironmentReflection(reflectDir, perceptualRoughness, 1.0h);
+                half3 sky = SampleSH(reflectDir) * 1.15h;
+                half3 reflection = max(probe, sky) * _ReflectionStrength;
+                half3 color = lerp(underwater, reflection, fresnel);
+
+                // ── 太陽高光（GGX）──
+                half3 h = normalize(mainLight.direction + viewWS);
+                half NdotH = saturate(dot(normalWS, h));
+                half roughness = max(perceptualRoughness * perceptualRoughness, 0.02h);
+                half a2 = roughness * roughness;
+                half d = NdotH * NdotH * (a2 - 1.0h) + 1.0h;
+                half ggx = a2 / (PI * d * d + 1e-4h);
+                color += mainLight.color * shadow * ggx * fresnel * saturate(dot(normalWS, mainLight.direction)) * 0.9h;
+
+                // ── 泡沫：岸邊、石頭周圍（水淺處）＋雜訊破碎 ──
+                float shore = saturate(1.0 - verticalDepth / _FoamDistance);
+                half foamNoise = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, rp / 1.8 + float2(0, t / 1.8)).r;
+                half foamNoise2 = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, rp / 4.1 + float2(0.5, t * 0.7 / 4.1)).r;
+                half foam = saturate((shore * 1.35 - (1.0 - foamNoise * foamNoise2 * 1.6)) * 3.0) * _FoamStrength;
+                half3 foamLit = _FoamColor.rgb * (ambient + mainLight.color * (0.4 + 0.6 * shadow) * saturate(mainLight.direction.y));
+                color = lerp(color, foamLit, saturate(foam));
+
                 color = MixFog(color, input.fogFactor);
-
-                half alpha = lerp(_ShallowColor.a, _DeepColor.a, depthBlend);
-                alpha = saturate(alpha + fresnel * 0.08h + foamMask * _FoamColor.a * 0.34h);
+                half alpha = saturate(verticalDepth / _EdgeFade);   // 岸緣柔和淡出
                 return half4(color, alpha);
             }
             ENDHLSL
         }
     }
-
     FallBack Off
 }

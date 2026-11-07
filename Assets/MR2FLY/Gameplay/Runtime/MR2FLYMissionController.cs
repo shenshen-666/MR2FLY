@@ -93,7 +93,7 @@ namespace MR2FLY
         [Tooltip("無人機爆炸時播放的音效。")]
         [SerializeField] private AudioClip explosionClip;
         [Tooltip("爆炸音效音量。")]
-        [Range(0f, 1f)] [SerializeField] private float explosionVolume = 1f;
+        [Range(0f, 1f)] [SerializeField] private float explosionVolume = 0.7f;
         [Tooltip("爆炸出現後，等待多久才開始淡入黑畫面，單位為秒。")]
         [SerializeField] private float resultFadeDelay = 1.1f;
         [Tooltip("畫面從遊戲淡入全黑所需時間，單位為秒。")]

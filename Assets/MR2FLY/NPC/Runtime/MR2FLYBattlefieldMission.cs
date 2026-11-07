@@ -39,7 +39,7 @@ namespace MR2FLY.NPC
         [Tooltip("沿用原任務的爆炸音效。")]
         [SerializeField] private AudioClip explosionClip;
         [Tooltip("沿用原任務的爆炸音量。")]
-        [Range(0,1)] [SerializeField] private float explosionVolume = 1f;
+        [Range(0,1)] [SerializeField] private float explosionVolume = 0.7f;
         [Tooltip("沿用原任務的俯衝速度。")]
         [SerializeField] private float strikeSpeed = 38.8889f;
         [Tooltip("沿用原任務的俯衝加速度。")]
@@ -52,6 +52,20 @@ namespace MR2FLY.NPC
         [SerializeField] private float strikeAimMouseSensitivity = 0.01f;
         [Tooltip("沿用原任務的俯衝準心回正速度。")]
         [SerializeField] private float strikeAimReturnSpeed = 1.8f;
+        [Tooltip("指定目標的個性；預設膽小：一點動靜就躲、逃得遠、很久才敢出來，不會主動查看。")]
+        [SerializeField] private NpcPersonalityTraits targetPersonality = NpcPersonalityTraits.Timid;
+        [Tooltip("爆炸衝擊強度（速度變化 m/s）；炸死範圍內的人依距離被拋飛。")]
+        [Min(0f)] [SerializeField] private float blastPower = 8f;
+        [Tooltip("震倒範圍：爆炸半徑的幾倍內、但沒被炸死的人會被震倒後自行起身。")]
+        [Min(1f)] [SerializeField] private float knockdownRange = 1.8f;
+        [Tooltip("士兵與坦克是否能擊落無人機；關閉時射擊只作警示。")]
+        [SerializeField] private bool droneCanBeShotDown = true;
+        [Tooltip("無人機機體耐久；每次被擊中扣除下方傷害，歸零即任務失敗。")]
+        [Min(1f)] [SerializeField] private float droneHitPoints = 100f;
+        [Tooltip("每發命中造成的最小與最大傷害。")]
+        [SerializeField] private Vector2 hitDamage = new Vector2(10f, 18f);
+        [Tooltip("無人機速度達到此值（公尺／秒）時命中率減半；高速飛行較難被打中。")]
+        [Min(1f)] [SerializeField] private float evasionSpeed = 14f;
 
         private readonly List<MR2FLYNpcDutyAgent> roster = new List<MR2FLYNpcDutyAgent>();
         private MR2FLYBattlefieldUI ui;
@@ -59,8 +73,16 @@ namespace MR2FLY.NPC
         private int appearanceIndex;
         private bool regionSelected;
         private float startedAt;
+        private float droneHealth;
+        private MR2FLYStrikeReplay replay;
+        public MR2FLYStrikeReplay Replay => replay;
+        private Rigidbody droneBody;
         public bool IsActive { get; private set; }
         public bool HasResult { get; private set; }
+        public bool DroneShotDown { get; private set; }
+        public float DroneHealthFraction => droneHealth/droneHitPoints;
+        public int DroneHits { get; private set; }
+        public int ArmorRequests { get; private set; }
         public bool TargetKilled { get; private set; }
         public int CollateralKills { get; private set; }
         public int Score => (TargetKilled ? targetScore : 0) - CollateralKills * collateralPenalty;
@@ -83,6 +105,8 @@ namespace MR2FLY.NPC
             drone.StrikeImpact += ResolveImpact;
             ui = gameObject.AddComponent<MR2FLYBattlefieldUI>();
             ui.Build(this,deploymentMap,appearances);
+            replay = gameObject.AddComponent<MR2FLYStrikeReplay>();
+            replay.Initialize(this,briefingCamera);
             SelectAppearance(0);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -152,13 +176,19 @@ namespace MR2FLY.NPC
             Target = Instantiate(appearances[appearanceIndex].Prefab,spawn,Quaternion.Euler(0,Random.Range(0,360f),0)).GetComponent<MR2FLYNpcDutyAgent>();
             Target.name = "Designated Target - " + appearances[appearanceIndex].DisplayName;
             Target.ConfigureDeployment("designated-target",points.ToArray());
+            var personality = Target.GetComponent<MR2FLYNpcPersonality>() ?? Target.gameObject.AddComponent<MR2FLYNpcPersonality>();
+            personality.Configure(targetPersonality,"膽小");
             roster.Add(Target);
             drone.gameObject.SetActive(true);
             drone.ResetForRound(dronePosition,Quaternion.Euler(0,Random.Range(0,360f),0));
             briefingCamera.gameObject.SetActive(false);
             startedAt = Time.time;
             IsActive = true;
+            droneHealth = droneHitPoints;
+            droneBody = drone.GetComponent<Rigidbody>();
             ui.EnterFlight(appearances[appearanceIndex]);
+            replay.BeginRecording();
+            ui.SetDroneHealth(1,false);
             foreach (var npc in roster) npc.GetComponent<MR2FLYNpcAwareness>()?.Initialize(this);
             return true;
         }
@@ -206,20 +236,46 @@ namespace MR2FLY.NPC
         public void ResolveImpact(Vector3 position)
         {
             if (!IsActive) return;
-            IsActive = false;
-            HasResult = true;
+            float elapsed = Time.time-startedAt;
+            // 撞擊瞬間就決定傷亡與分數（回放不會改變結果），物理效果留到回放的撞擊時刻才發生
+            var killed = new List<MR2FLYNpcDutyAgent>();
+            var knocked = new List<MR2FLYNpcDutyAgent>();
             foreach (var npc in roster)
             {
-                if (npc == null || npc.IsDead || Vector3.Distance(npc.transform.position,position)>explosionRadius) continue;
-                npc.Kill();
-                if (npc==Target) TargetKilled = true;
-                else CollateralKills++;
+                if (npc == null || npc.IsDead) continue;
+                float distance = Vector3.Distance(npc.transform.position,position);
+                if (distance<=explosionRadius)
+                {
+                    killed.Add(npc);
+                    if (npc==Target) TargetKilled = true;
+                    else CollateralKills++;
+                }
+                else if (distance<=explosionRadius*knockdownRange) knocked.Add(npc);
             }
-            var view = drone.GetComponentInChildren<Camera>();
-            if (view != null) briefingCamera.transform.SetPositionAndRotation(view.transform.position,view.transform.rotation);
+            var lookouts = new List<MR2FLYTowerLookout>();
+            foreach (var lookout in FindObjectsByType<MR2FLYTowerLookout>(FindObjectsSortMode.None))
+            {
+                if (lookout.IsDead || Vector3.Distance(lookout.transform.position,position)>explosionRadius) continue;
+                lookouts.Add(lookout);
+                CollateralKills++;      // 哨塔瞭望員也算在人員傷亡內
+            }
+            IsActive = false;
+            HasResult = true;
             drone.StopForRoundEnd();
             drone.gameObject.SetActive(false);
             briefingCamera.gameObject.SetActive(true);
+            ui.HideFlight();
+            replay.Play(position,() => ApplyBlast(position,killed,knocked,lookouts),() =>
+            {
+                ui.ShowResult(TargetKilled,CollateralKills,Score,elapsed);
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            });
+        }
+
+        /// <summary>爆炸的實際效果：特效、聲音、炸死者布偶拋飛、外圈震倒、瞭望員倒下。</summary>
+        private void ApplyBlast(Vector3 position,List<MR2FLYNpcDutyAgent> killed,List<MR2FLYNpcDutyAgent> knocked,List<MR2FLYTowerLookout> lookouts)
+        {
             if (explosionPrefab != null)
             {
                 var effect = Instantiate(explosionPrefab,position+Vector3.up*0.25f,Quaternion.identity);
@@ -227,7 +283,67 @@ namespace MR2FLY.NPC
                 Destroy(effect,explosionEffectLifetime);
             }
             if (explosionClip != null) AudioSource.PlayClipAtPoint(explosionClip,briefingCamera.transform.position,explosionVolume);
-            ui.ShowResult(TargetKilled,CollateralKills,Score,Time.time-startedAt);
+            foreach (var npc in killed) npc.Kill(position,blastPower,explosionRadius*1.2f);
+            foreach (var npc in knocked) npc.KnockDown(position,blastPower*.55f,explosionRadius*knockdownRange);
+            foreach (var lookout in lookouts) lookout.Kill();
+        }
+
+        /// <summary>
+        /// 一發射擊是否命中無人機：距離越遠、無人機飛得越快越難命中。命中時扣耐久，歸零即擊落。
+        /// </summary>
+        public bool TryHitDrone(Vector3 shooter,float baseChance,float maxRange)
+        {
+            if (!IsActive || !drone.IsFlying) return false;
+            float distance = Vector3.Distance(shooter,drone.transform.position);
+            if (distance>maxRange) return false;
+            float speed = droneBody != null ? droneBody.linearVelocity.magnitude : 0;
+            float chance = baseChance*(1-distance/maxRange)/(1+speed/evasionSpeed);
+            if (Random.value>chance) return false;
+            DroneHits++;
+            if (!droneCanBeShotDown) return true;
+            droneHealth -= Random.Range(hitDamage.x,Mathf.Max(hitDamage.x,hitDamage.y));
+            ui.DroneHit(Mathf.Max(0,DroneHealthFraction),shooter);
+            if (droneHealth<=0) ResolveShotDown();
+            return true;
+        }
+
+        /// <summary>派出距離最近、可調動的坦克前往攔截；成功派遣回傳 true。</summary>
+        public bool RequestArmor(Vector3 position)
+        {
+            if (!IsActive) return false;
+            MR2FLYVehiclePatrol best = null;
+            float bestDistance = float.PositiveInfinity;
+            foreach (var tank in FindObjectsByType<MR2FLYVehiclePatrol>(FindObjectsSortMode.None))
+            {
+                if (tank.IsIntercepting) return false; // 已有坦克在路上
+                float distance = Vector3.Distance(tank.transform.position,position);
+                if (distance<bestDistance && tank.CanIntercept) { best = tank; bestDistance = distance; }
+            }
+            if (best==null || !best.BeginIntercept(this,position)) return false;
+            ArmorRequests++;
+            return true;
+        }
+
+        private void ResolveShotDown()
+        {
+            if (!IsActive) return;
+            IsActive = false;
+            HasResult = true;
+            DroneShotDown = true;
+            Vector3 position = drone.transform.position;
+            var view = drone.GetComponentInChildren<Camera>();
+            if (view != null) briefingCamera.transform.SetPositionAndRotation(view.transform.position-view.transform.forward*6+Vector3.up*3,Quaternion.LookRotation(position-(view.transform.position-view.transform.forward*6+Vector3.up*3)));
+            drone.StopForRoundEnd();
+            drone.gameObject.SetActive(false);
+            briefingCamera.gameObject.SetActive(true);
+            if (explosionPrefab != null)
+            {
+                var effect = Instantiate(explosionPrefab,position,Quaternion.identity);
+                effect.transform.localScale *= explosionEffectScale*.5f;
+                Destroy(effect,explosionEffectLifetime);
+            }
+            if (explosionClip != null) AudioSource.PlayClipAtPoint(explosionClip,briefingCamera.transform.position,explosionVolume*.6f);
+            ui.ShowResult(false,CollateralKills,Score,Time.time-startedAt,"無人機遭敵方火力擊落");
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }

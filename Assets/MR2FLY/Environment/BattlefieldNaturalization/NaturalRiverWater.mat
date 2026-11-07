@@ -22,20 +22,42 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _FoamTex:
+        m_Texture: {fileID: 2800000, guid: 444df1b979483da4e8b1fff4b577f37a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalA:
+        m_Texture: {fileID: 2800000, guid: 3d6371a68ca447449b3d1b4ef6ffb0f0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalB:
+        m_Texture: {fileID: 2800000, guid: 46c9fa0c1f0445949b4e216256f67487, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _DepthRange: 3.8
-    - _FlowSpeed: 0.62
-    - _FoamDistance: 0.55
-    - _FoamStrength: 0.32
+    - _EdgeFade: 0.25
+    - _FlowSpeed: 0.8
+    - _FoamDistance: 0.35
+    - _FoamStrength: 0.55
     - _FresnelPower: 3.2
-    - _Smoothness: 0.76
-    - _WaveHeight: 0.11
+    - _NormalStrength: 0.75
+    - _ReflectionStrength: 1
+    - _RefractionStrength: 0.045
+    - _Smoothness: 0.93
+    - _Turbidity: 0.45
+    - _WaveHeight: 0.03
     - _WaveScale: 0.055
     m_Colors:
+    - _Absorption: {r: 0.55, g: 0.26, b: 0.22, a: 0}
     - _DeepColor: {r: 0.035, g: 0.14, b: 0.18, a: 0.91}
     - _FoamColor: {r: 0.72, g: 0.8, b: 0.73, a: 0.73}
+    - _NormalTiling: {r: 7, g: 2.2, b: 0, a: 0}
+    - _RiverScale: {r: 17, g: 63, b: 0, a: 0}
+    - _ScatterColor: {r: 0.16, g: 0.24, b: 0.17, a: 1}
     - _ShallowColor: {r: 0.16, g: 0.32, b: 0.3, a: 0.8}
+    - _ShallowTint: {r: 0.7, g: 0.72, b: 0.58, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
