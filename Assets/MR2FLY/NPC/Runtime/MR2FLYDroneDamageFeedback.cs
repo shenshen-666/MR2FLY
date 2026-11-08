@@ -57,7 +57,7 @@ namespace MR2FLY.NPC
             indicator = Text("▲", indicatorPivot, new Vector2(0, 250), new Vector2(120, 90), 72, font);
             indicator.color = Clear(HitRed);
 
-            warning = Text("機體嚴重受損", flightRoot, new Vector2(0, -150), new Vector2(700, 70), 46, font);
+            warning = Text("機體受損", flightRoot, new Vector2(0, -150), new Vector2(700, 70), 46, font);
             warning.fontStyle = FontStyle.Bold;
             var outline = warning.gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(0, 0, 0, .85f);

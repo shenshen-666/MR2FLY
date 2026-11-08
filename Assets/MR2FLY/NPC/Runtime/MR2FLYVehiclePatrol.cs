@@ -128,8 +128,57 @@ namespace MR2FLY.NPC
             Destroy(tracer.gameObject,.06f);
         }
 
+        private float halfLength = 2.5f, halfWidth = 1.2f, footprintCenterZ;
+
+        /// <summary>腳下實體表面高度（Terrain 或標記為可行走的橋面），忽略其他車輛。</summary>
+        private bool SurfaceAt(Vector3 p,out float y,out Vector3 normal)
+        {
+            RaycastHit? ground = null;
+            foreach (var hit in Physics.RaycastAll(p+Vector3.up*12f,Vector3.down,30f,~0,QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider.GetComponentInParent<NavMeshAgent>()!=null) continue;
+                var surface = hit.collider.GetComponent<Unity.AI.Navigation.NavMeshModifier>();
+                if (!(hit.collider is TerrainCollider) && (surface==null || !surface.overrideArea || surface.area!=0)) continue;
+                if (!ground.HasValue || hit.distance<ground.Value.distance) ground=hit;
+            }
+            y = ground.HasValue ? ground.Value.point.y : 0;
+            normal = ground.HasValue ? ground.Value.normal : Vector3.up;
+            return ground.HasValue;
+        }
+
+        /// <summary>四角加中心量地面，回傳車體樞紐（履帶底）應在的高度與擬合坡面的法線。</summary>
+        private bool FitGround(Vector3 p,out float y,out Vector3 normal)
+        {
+            if (!SurfaceAt(p,out float center,out normal)) { y = 0; return false; }
+            Vector3 fwd = transform.forward; fwd.y = 0; fwd = fwd.sqrMagnitude>1e-4f ? fwd.normalized : Vector3.forward;
+            Vector3 right = Vector3.Cross(Vector3.up,fwd);
+            Vector3 mid = p+fwd*footprintCenterZ;
+            float H(Vector3 q) => SurfaceAt(q,out float h,out _) ? h : center;
+            Vector3 front = mid+fwd*halfLength, back = mid-fwd*halfLength, r = mid+right*halfWidth, l = mid-right*halfWidth;
+            front.y = H(front); back.y = H(back); r.y = H(r); l.y = H(l);
+            Vector3 fitted = Vector3.Cross(front-back,r-l).normalized;
+            if (fitted.y<0) fitted = -fitted;
+            if (fitted.y>.5f) normal = fitted;
+            // 以擬合坡面放樞紐，再檢查四角與中心，任何一點低於地面就整台抬高
+            float planeY = (front.y+back.y+r.y+l.y)*.25f;
+            y = planeY;
+            foreach (var q in new[] { front,back,r,l,new Vector3(p.x,center,p.z) })
+            {
+                Vector3 offset = q-p; offset.y = 0;
+                float planeAt = y-(normal.x*offset.x+normal.z*offset.z)/Mathf.Max(normal.y,.5f);
+                if (q.y>planeAt) y += q.y-planeAt;
+            }
+            return true;
+        }
+
         private void Start()
         {
+            var box = GetComponent<BoxCollider>();
+            if (box != null)
+            {
+                Vector3 s = Vector3.Scale(box.size,transform.lossyScale);
+                halfLength = s.z*.5f*.85f; halfWidth = s.x*.5f*.85f; footprintCenterZ = box.center.z*transform.lossyScale.z;
+            }
             agent = GetComponent<NavMeshAgent>();
             agent.updateRotation = false;
             agent.updatePosition = false;
@@ -161,15 +210,10 @@ namespace MR2FLY.NPC
                 nextPosition.z = previousPosition.z+horizontal.z;
                 agent.nextPosition = nextPosition;
             }
-            RaycastHit? ground = null;
-            foreach (var hit in Physics.RaycastAll(nextPosition+Vector3.up*12f,Vector3.down,30f,~0,QueryTriggerInteraction.Ignore))
-            {
-                if (hit.collider.GetComponentInParent<NavMeshAgent>()!=null) continue;
-                var surface = hit.collider.GetComponent<Unity.AI.Navigation.NavMeshModifier>();
-                if (!(hit.collider is TerrainCollider) && (surface==null || !surface.overrideArea || surface.area!=0)) continue;
-                if (!ground.HasValue || hit.distance<ground.Value.distance) ground=hit;
-            }
-            if (ground.HasValue) nextPosition.y = ground.Value.point.y;
+            // 車身前後左右四點量地面：以四點擬合坡面決定俯仰／側傾，並把車身抬到沒有任何一角陷進地面。
+            // 原本只量車體中心一點，在凹凸坡面上車頭或車尾會插進土裡。
+            bool hasGround = FitGround(nextPosition,out float groundY,out Vector3 groundNormal);
+            if (hasGround) nextPosition.y = groundY;
             transform.position = nextPosition;
             Vector3 movement = transform.position-previousPosition;
             previousPosition = transform.position;
@@ -243,7 +287,7 @@ namespace MR2FLY.NPC
             agent.isStopped = personAhead || closeToLeader || angle>55f || holding;
             float speed = destination!=null ? Mathf.Min(patrolSpeed,destination.speedLimitKph/3.6f) : patrolSpeed;
             agent.speed = speed*Mathf.Lerp(.3f,1f,Mathf.InverseLerp(70,12,angle));
-            Vector3 normal = ground.HasValue ? ground.Value.normal : Vector3.up;
+            Vector3 normal = hasGround ? groundNormal : Vector3.up;
             transform.rotation = Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(Vector3.ProjectOnPlane(direction,normal),normal),turnSpeed*Time.deltaTime);
         }
     }

@@ -15,7 +15,7 @@ namespace MR2FLY.NPC
         [Tooltip("邊緣暗角與左右刻度的半徑，以畫面高度為單位。")]
         [Range(.5f,1.2f)] [SerializeField] private float lensRadius = .84f;
         [Tooltip("整體淡藍色調的透明度；0 為不染色。")]
-        [Range(0,.4f)] [SerializeField] private float tintAlpha = .05f;
+        [Range(0,.4f)] [SerializeField] private float tintAlpha = .02f;
         [Tooltip("橫向掃描線的強度；0 為關閉。")]
         [Range(0,.3f)] [SerializeField] private float scanlineStrength = .06f;
         [Header("掃描名牌")]
@@ -31,6 +31,7 @@ namespace MR2FLY.NPC
         [Range(1,12)] [SerializeField] private int maxTags = 6;
 
         private static readonly Color Cyan = new Color(.62f,.85f,1f,1);
+        private static readonly Color LensTint = new Color(.86f,.88f,.84f,1);
         private static readonly Color Orange = new Color(.86f,.42f,.2f,1);
         private const float LadderMetersPerPixel = .5f;
         private const int LadderTicks = 12;
@@ -114,7 +115,7 @@ namespace MR2FLY.NPC
             lens.SetFloat("_LensRadius",lensRadius);
             lens.SetFloat("_TintAlpha",tintAlpha);
             lens.SetFloat("_ScanStrength",scanlineStrength);
-            lens.SetColor("_Tint",Cyan);
+            lens.SetColor("_Tint",LensTint);   // 中性灰綠，不讓畫面偏藍
             HideScan();
         }
 

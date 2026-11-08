@@ -94,12 +94,7 @@ namespace MR2FLY
             SceneManager.LoadScene(sceneName);
         }
 
-        internal static Font CreateChineseFont()
-        {
-            return Font.CreateDynamicFontFromOSFont(
-                new[] { "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans CJK", "Arial Unicode MS" }, 32)
-                ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        }
+        internal static Font CreateChineseFont() => MR2FLYFonts.Body;
 
         internal static Text CreateText(string objectName, Transform parent, Font font, int fontSize, TextAnchor anchor)
         {

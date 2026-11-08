@@ -361,7 +361,7 @@ namespace MR2FLY.NPC
             canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 50;
             var scaler = overlay.GetComponent<UnityEngine.UI.CanvasScaler>();
             scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1920, 1080);
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var font = MR2FLYFonts.Body;
             foreach (var top in new[] { true, false })
             {
                 var bar = new GameObject(top ? "Top Bar" : "Bottom Bar", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<RectTransform>();
@@ -371,7 +371,7 @@ namespace MR2FLY.NPC
                 bar.GetComponent<UnityEngine.UI.Image>().color = Color.black;
             }
             Text("● REPLAY", new Vector2(60, -40), new Vector2(0, 1), TextAnchor.MiddleLeft, 38, new Color(.92f, .2f, .16f));
-            Text("空白鍵／Esc 跳過", new Vector2(-60, 40), new Vector2(1, 0), TextAnchor.MiddleRight, 28, new Color(.85f, .85f, .82f));
+            Text("SPACE 跳過", new Vector2(-60, 40), new Vector2(1, 0), TextAnchor.MiddleRight, 28, new Color(.85f, .85f, .82f));
 
             void Text(string value, Vector2 position, Vector2 anchor, TextAnchor align, int size, Color color)
             {

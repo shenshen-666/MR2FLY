@@ -49,9 +49,9 @@ Shader "MR2FLY/UI/Drone Lens"
                 float R = _LensRadius;
                 half4 c = 0;
                 Over(c,_Tint.rgb,_TintAlpha);
-                Over(c,half3(.01,.035,.06),_Vignette*smoothstep(R*.55,R,r));
+                Over(c,half3(.012,.013,.014),_Vignette*smoothstep(R*.55,R,r));   // 中性暗角（原本偏藍）
                 float scanRow = .5+.5*cos(uv.y*_ScreenParams.y*6.2831853/_ScanSpacing);
-                Over(c,_Tint.rgb*.35,_ScanStrength*scanRow);
+                Over(c,half3(.08,.08,.08),_ScanStrength*scanRow);
                 return c;
             }
             ENDHLSL

@@ -11597,6 +11597,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &25901919
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24158,6 +24160,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &59048576
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -29338,6 +29342,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &75346743
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -73227,6 +73233,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &190747284
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -77626,6 +77634,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &206020624
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -104260,6 +104270,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &278126847
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -105810,6 +105822,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &282455588
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -126210,6 +126224,68 @@ Transform:
   - {fileID: 1918441089}
   m_Father: {fileID: 1914085558}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &336687686
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1518788945}
+    m_Modifications:
+    - target: {fileID: 3008414851546339830, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_Name
+      value: FieldBarricade - north template 052 (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -129.94974
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 117.92876
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 454.39948
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.2756371
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.96126175
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: -148
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+--- !u!4 &336687687 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+  m_PrefabInstance: {fileID: 336687686}
+  m_PrefabAsset: {fileID: 0}
 --- !u!114 &336816766
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -128656,6 +128732,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &344382392
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -138416,6 +138494,68 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5316609513351239561, guid: 4db940c31d61ac149801c850fc645d68, type: 3}
   m_PrefabInstance: {fileID: 359405483}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &359682062
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 481632975}
+    m_Modifications:
+    - target: {fileID: 3008414851546339830, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_Name
+      value: FieldBarricade - entrance template 001 (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -25.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 17.69533
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -659
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.12186979
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.99254614
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 194
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+--- !u!4 &359682063 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+  m_PrefabInstance: {fileID: 359682062}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &360201362
 GameObject:
   m_ObjectHideFlags: 0
@@ -141673,6 +141813,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &370489006
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -149856,6 +149998,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &380291723
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -152557,6 +152701,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &385581421
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -173289,6 +173435,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &424574858
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -176112,6 +176260,68 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1446631763}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &431167876
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 481632975}
+    m_Modifications:
+    - target: {fileID: 3008414851546339830, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_Name
+      value: FieldBarricade - entrance template 003 (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -26
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 16.573824
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -678
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.06975594
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.9975641
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 188
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+--- !u!4 &431167877 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+  m_PrefabInstance: {fileID: 431167876}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &431358326
 GameObject:
   m_ObjectHideFlags: 0
@@ -182481,6 +182691,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &446455671
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -191441,6 +191653,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &468080136
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -195496,6 +195710,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &479637339
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -196215,8 +196431,11 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 592253143}
+  - {fileID: 359682063}
   - {fileID: 533764319}
+  - {fileID: 896778967}
   - {fileID: 1324425720}
+  - {fileID: 431167877}
   - {fileID: 1877466699}
   - {fileID: 125270729}
   - {fileID: 1580329000}
@@ -197326,6 +197545,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &484029978
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -217009,6 +217230,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &546155913
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -231128,6 +231351,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &586475487
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -238709,6 +238934,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &605616158
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -242374,6 +242601,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &616492396
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -257502,6 +257731,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &645356383
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -260126,6 +260357,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &653309419
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -274966,6 +275199,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &686951590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -295979,6 +296214,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &742881455
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -310462,6 +310699,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &784818422
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -314604,6 +314843,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &797836107
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -315023,6 +315264,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &798625823
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -327635,6 +327878,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &824946855
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -328681,6 +328926,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &828791197
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -336481,6 +336728,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &848916635
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -357180,6 +357429,68 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2158447070550993119, guid: dcce7cb3aac7ef849b8b95a935ce65f5, type: 3}
   m_PrefabInstance: {fileID: 896744012}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &896778966
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 481632975}
+    m_Modifications:
+    - target: {fileID: 3008414851546339830, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_Name
+      value: FieldBarricade - entrance template 002 (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -4.4760675
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 17.610329
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -667.9534
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.13909504
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.021484997
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.98971665
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.025533792
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 2.554
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 163.937
+      objectReference: {fileID: 0}
+    - target: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: -2.848
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+--- !u!4 &896778967 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8587940264224114420, guid: 28560bf2dfa437d47b13f9b3bcb1b3fe, type: 3}
+  m_PrefabInstance: {fileID: 896778966}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &896939323
 GameObject:
   m_ObjectHideFlags: 0
@@ -363045,6 +363356,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &913043151
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -372918,6 +373231,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &944085258
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -392681,6 +392996,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &975427732
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -399132,6 +399449,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &990029149
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -417757,6 +418076,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1033645447
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -459722,6 +460043,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1157140831
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -467410,6 +467733,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1174819443
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -474294,6 +474619,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1194448019
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -476201,6 +476528,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1198609106
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -484443,6 +484772,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1222460533
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -499519,6 +499850,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1263922859
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -518480,6 +518813,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1304962533
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -539845,6 +540180,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1355427141
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -549290,6 +549627,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1383800513
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -549518,6 +549857,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1384235216
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -558425,6 +558766,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1402813139
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -561830,6 +562173,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1411485970
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -599640,6 +599985,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2009023716}
+  - {fileID: 336687687}
   m_Father: {fileID: 665148860}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1519003995
@@ -602382,6 +602728,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1526723474
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -607165,43 +607513,43 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8918849671422299946, guid: 240daa994e131bb46b0500e439405fbb, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -63.261673
+      value: -63.259827
       objectReference: {fileID: 0}
     - target: {fileID: 8918849671422299946, guid: 240daa994e131bb46b0500e439405fbb, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 18.038364
+      value: 18.038399
       objectReference: {fileID: 0}
     - target: {fileID: 8918849671422299946, guid: 240daa994e131bb46b0500e439405fbb, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -640.19635
+      value: -640.1967
       objectReference: {fileID: 0}
     - target: {fileID: 8918849671422299946, guid: 240daa994e131bb46b0500e439405fbb, type: 3}
       propertyPath: m_LocalRotation.w
-      value: -0.73723346
+      value: -0.7078201
       objectReference: {fileID: 0}
     - target: {fileID: 8918849671422299946, guid: 240daa994e131bb46b0500e439405fbb, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0.02130983
+      value: 0.020976147
       objectReference: {fileID: 0}
     - target: {fileID: 8918849671422299946, guid: 240daa994e131bb46b0500e439405fbb, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.67526156
+      value: -0.70603263
       objectReference: {fileID: 0}
     - target: {fileID: 8918849671422299946, guid: 240daa994e131bb46b0500e439405fbb, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0.007384917
+      value: 0.008285358
       objectReference: {fileID: 0}
     - target: {fileID: 8918849671422299946, guid: 240daa994e131bb46b0500e439405fbb, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
+      value: -1.031
       objectReference: {fileID: 0}
     - target: {fileID: 8918849671422299946, guid: 240daa994e131bb46b0500e439405fbb, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
+      value: 89.876
       objectReference: {fileID: 0}
     - target: {fileID: 8918849671422299946, guid: 240daa994e131bb46b0500e439405fbb, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
+      value: -2.37
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -612889,6 +613237,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1560289418
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -616662,6 +617012,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1572479463
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -640529,6 +640881,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1629552448
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -658080,6 +658434,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1685526910
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -661025,6 +661381,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1695435479
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -677424,6 +677782,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1747758690
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -715260,7 +715620,7 @@ MonoBehaviour:
   explosionClip: {fileID: 8300000, guid: d2418298b06c0d24ebfa10a3cda12b01, type: 3}
   explosionVolume: 0.7
   strikeSpeed: 38.8889
-  strikeAcceleration: 35
+  strikeAcceleration: 38
   strikeTurnResponsiveness: 2.4
   strikeSteeringLimitDegrees: 45
   strikeAimMouseSensitivity: 0.01
@@ -715276,6 +715636,16 @@ MonoBehaviour:
   droneHitPoints: 100
   hitDamage: {x: 10, y: 18}
   evasionSpeed: 14
+  playIntroCinematic: 1
+  introMusic: {fileID: 8300000, guid: bb405215eceb468dbbdb6cdb98f005f4, type: 3}
+  introMusicVolume: 0.25
+  introTitleKicker: OPERATION
+  introTitleMain: MR2FLY
+  introTitleSecondLine: WARFARE
+  introDisplayFont: {fileID: 0}
+  introBodyFont: {fileID: 0}
+  introExposure: -0.18
+  introGrain: 0.27
 --- !u!4 &1840421092
 Transform:
   m_ObjectHideFlags: 0
@@ -718952,6 +719322,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1851861217
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -758145,6 +758517,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1938689638
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -763495,6 +763869,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &1952232313
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -785078,6 +785454,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &2001600471
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -809465,6 +809843,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &2056375617
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -812355,6 +812735,8 @@ MonoBehaviour:
   hitChance: 0.22
   gunfireHearing: 70
   armorRequestAfter: 10
+  dangerDistance: 18
+  panicDistance: 7
 --- !u!114 &2061536711
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -838349,7 +838731,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5645652792285655435, guid: 3bc495a2d4b755144aeb026d6718508c, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 513.90546
+      value: 512.904
       objectReference: {fileID: 0}
     - target: {fileID: 5645652792285655435, guid: 3bc495a2d4b755144aeb026d6718508c, type: 3}
       propertyPath: m_LocalPosition.y
@@ -838357,7 +838739,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5645652792285655435, guid: 3bc495a2d4b755144aeb026d6718508c, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 183.41417
+      value: 183.052
       objectReference: {fileID: 0}
     - target: {fileID: 5645652792285655435, guid: 3bc495a2d4b755144aeb026d6718508c, type: 3}
       propertyPath: m_LocalRotation.w

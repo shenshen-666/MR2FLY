@@ -60,6 +60,10 @@ namespace MR2FLY.NPC
         [Min(5f)] [SerializeField] private float gunfireHearing = 70f;
         [Tooltip("士兵持續交戰多少秒仍未擊落時，用無線電請求坦克支援。")]
         [Min(1f)] [SerializeField] private float armorRequestAfter = 10f;
+        [Tooltip("無人機進入這個距離（公尺）就開始感到危險：優先拉開距離、躲到無人機看不到的位置；士兵也會先找掩護再反擊。")]
+        [Min(5f)] [SerializeField] private float dangerDistance = 18f;
+        [Tooltip("無人機近到這個距離（公尺）時完全以保命為優先，不會站在空地上開火。")]
+        [Min(1f)] [SerializeField] private float panicDistance = 7f;
 
         private MR2FLYBattlefieldMission mission;
         private MR2FLYNpcDutyAgent duty;
@@ -102,6 +106,10 @@ namespace MR2FLY.NPC
         public int EmergencyDodges { get; private set; }
         public string LastDodgeAnimation { get; private set; }
         public bool IsExposed { get; private set; }
+        /// <summary>無人機逼近程度：0＝不在危險距離內，1＝貼身。只有看得到或聽得到無人機時才有值。</summary>
+        public float Proximity { get; private set; }
+        private float nextReposition;
+        private bool repositioning, repositionedOnce;
 
         /// <summary>給無人機光學標籤顯示的中文反應狀態。</summary>
         public string ReactionLabel
@@ -113,8 +121,8 @@ namespace MR2FLY.NPC
                 {
                     case NpcReaction.Investigate: return "查看動靜";
                     case NpcReaction.Flee: return "撤離中";
-                    case NpcReaction.Cover: return IsExposed ? "尋找掩蔽" : "躲藏中";
-                    case NpcReaction.Counterfire: return "開火中";
+                    case NpcReaction.Cover: return IsExposed ? (Proximity>.3f ? "拉開距離" : "尋找掩蔽") : "躲藏中";
+                    case NpcReaction.Counterfire: return repositioning ? "轉移射擊位置" : "開火中";
                     case NpcReaction.Respond: return "前往支援";
                     case NpcReaction.Dodge: return "緊急閃避";
                     case NpcReaction.Radio: return "無線電呼叫";
@@ -179,6 +187,7 @@ namespace MR2FLY.NPC
         {
             HasVisualContact = false;
             IsExposed = false;
+            Proximity = 0;
             if (!mission.Drone.IsFlying) { sightEvidence = 0; return; }
             Vector3 position = mission.Drone.transform.position;
             Vector3 head = transform.position+Vector3.up*1.5f;
@@ -193,11 +202,25 @@ namespace MR2FLY.NPC
             if (!visible && lineOfSight && distance<=visionDistance && Knowledge>.5f) visible = true;
             sightEvidence = visible ? sightEvidence+.3f : 0;
             HasVisualContact = visible && sightEvidence>=sightConfirmSeconds/traits.alertness;
+            float audible = hearingDistance*traits.alertness*(mission.Drone.IsStrikeMode ? 2f : 1f);
             if (HasVisualContact) Inform(position,1f,ThreatSource.Sight);
-            else
+            else if (distance<=audible)
             {
-                float audible = hearingDistance*traits.alertness*(mission.Drone.IsStrikeMode ? 2f : 1f);
-                if (distance<=audible) Inform(position+Random.insideUnitSphere*4f,.45f,ThreatSource.Hearing);
+                if (Knowledge>.3f)
+                {
+                    // 已經在警戒：躲起來看不到時，靠螺旋槳聲持續掌握無人機大概在哪（越近越準）
+                    LastKnownPosition = position+Random.insideUnitSphere*Mathf.Min(4f,distance*.15f);
+                    lastContact = Time.time;
+                }
+                else Inform(position+Random.insideUnitSphere*4f,.45f,ThreatSource.Hearing);
+            }
+            // 逼近程度：看得到或聽得到才知道；正朝自己俯衝時當作更近
+            if ((HasVisualContact || distance<=audible) && Knowledge>0)
+            {
+                float effective = distance;
+                if (mission.Drone.IsStrikeMode && droneVelocity.sqrMagnitude>4f && Vector3.Dot(droneVelocity,head-position)>0) effective *= .6f;
+                float far = dangerDistance*(1f+.3f*Mathf.Max(0,traits.Fear));
+                Proximity = Mathf.Clamp01(Mathf.InverseLerp(far,Mathf.Min(panicDistance,far-1f),effective));
             }
         }
 
@@ -278,7 +301,8 @@ namespace MR2FLY.NPC
             // 個性：fear 為 -1（勇敢）～ 0（一般）～ 1（膽小）；中性時所有倍率都是 1。
             float fear = traits.Fear;
             NpcReaction best = NpcReaction.Duty;
-            float bestScore = (.15f+(1-knowledge)*.5f)*(1f-.35f*Mathf.Max(0,fear));   // 膽小的人不急著回去工作
+            float near = Proximity;   // 無人機逼近程度：越近越以保命為先
+            float bestScore = (.15f+(1-knowledge)*.5f)*(1f-.35f*Mathf.Max(0,fear))*(1f-near);   // 膽小的人不急著回去工作；無人機在身邊時絕不回去工作
             void Consider(NpcReaction option,float score)
             {
                 if (option==Reaction) score += .12f; // 慣性，避免來回切換
@@ -287,21 +311,24 @@ namespace MR2FLY.NPC
 
             // 只是聽到聲音：一般人會去查看；膽小的人直接當成危險（躲／逃），不會靠近查看。
             bool vague = source==ThreatSource.Hearing && knowledge<.6f && fear<.5f;
-            Consider(NpcReaction.Investigate,vague ? .5f*Mathf.Max(0,1f-fear) : 0);
+            Consider(NpcReaction.Investigate,vague ? .5f*Mathf.Max(0,1f-fear)*(1f-near) : 0);
             if (armed)
             {
-                Consider(NpcReaction.Counterfire,HasVisualContact && Vector3.Distance(transform.position,mission.Drone.transform.position)<=fireRange ? 1f : 0);
-                Consider(NpcReaction.Respond,!HasVisualContact && !vague ? .55f+.35f*knowledge : 0);
-                Consider(NpcReaction.Cover,IsExposed && !HasVisualContact ? .35f : 0);
+                // 士兵：無人機遠時開火；逼近時先脫離、找掩護，等它離開危險距離再從有視線的位置反擊。
+                Consider(NpcReaction.Counterfire,HasVisualContact && Vector3.Distance(transform.position,mission.Drone.transform.position)<=fireRange ? 1f-.8f*near : 0);
+                Consider(NpcReaction.Respond,!HasVisualContact && !vague ? (.55f+.35f*knowledge)*(1f-near) : 0);
+                float takeCover = Mathf.Max(IsExposed && !HasVisualContact ? .35f : 0,near>0 ? (.3f+1.1f*near)*(1f+.3f*fear) : 0);
+                Consider(NpcReaction.Cover,takeCover);
             }
             else
             {
                 // 躲了 4 秒還是暴露（例如無人機在頭頂低空盤旋）：這裡躲不住，改考慮撤離或拿槍。
                 bool coverUseless = IsExposed && exposedSince>0 && Time.time-exposedSince>4f;
-                Consider(NpcReaction.Cover,vague ? 0 : knowledge*(IsExposed ? 1f : .6f)*(prefersCover ? 1.1f : .9f)*(coverFailed ? .3f : 1f)*(coverUseless ? .5f : 1f)*(1f+.8f*fear));
-                Consider(NpcReaction.Flee,vague ? 0 : (knowledge*(distance<SafeDistance ? .85f : .2f)*(prefersCover ? .85f : 1.05f)+(coverFailed ? .25f : 0))*(1f+.6f*fear));
-                // 每次事件最多呼叫兩次；已經有士兵在處理就不再重複呼叫。
-                bool canCall = safe && knowledge>.4f && Time.time>=nextHelp && safeSince>0 && Time.time-safeSince>=helpCallDelay &&
+                // 無人機逼近時：先就近躲到它看不到的地方（空地上跑最危險），躲不住才拉開距離。
+                Consider(NpcReaction.Cover,vague && near<=0 ? 0 : Mathf.Max(knowledge,near)*(IsExposed ? 1f : .6f)*(prefersCover ? 1.1f : .9f)*(coverFailed ? .3f : 1f)*(coverUseless ? .5f : 1f)*(1f+.8f*fear)*(1f+1.2f*near));
+                Consider(NpcReaction.Flee,vague && near<=0 ? 0 : (Mathf.Max(knowledge,near)*(distance<SafeDistance ? .85f : .2f)*(prefersCover ? .85f : 1.05f)+(coverFailed ? .25f : 0))*(1f+.6f*fear)*(1f+.5f*near));
+                // 每次事件最多呼叫兩次；已經有士兵在處理就不再重複呼叫。無人機還在附近時先別停下來講無線電。
+                bool canCall = safe && near<.3f && knowledge>.4f && Time.time>=nextHelp && safeSince>0 && Time.time-safeSince>=helpCallDelay &&
                     incidentCalls<2 && !HelpOnTheWay();
                 Consider(NpcReaction.Radio,canCall ? .95f : 0);
                 // 附近有武器架：巡邏員很想、補給兵有點想去拿槍反擊；暴露在無人機下時先保命。
@@ -310,14 +337,14 @@ namespace MR2FLY.NPC
                 {
                     float eager = duty.Duty==NpcDuty.Patrol ? 1.25f : .9f;
                     float rackDistance = Vector3.Distance(transform.position,armory.transform.position);
-                    Consider(NpcReaction.ArmUp,eager*(.55f+.45f*knowledge)*(IsExposed ? .85f : 1f)/(1f+rackDistance/250f)*Mathf.Max(0,1f-1.2f*fear));
+                    Consider(NpcReaction.ArmUp,eager*(.55f+.45f*knowledge)*(IsExposed ? .85f : 1f)/(1f+rackDistance/250f)*Mathf.Max(0,1f-1.2f*fear)*(1f-near));
                 }
             }
 
             if (best==Reaction) return;
             if (best==NpcReaction.Duty) { ReturnToDuty(); return; }
             Reaction = best;
-            if (best!=NpcReaction.Counterfire) engagedSince = 0;
+            if (best!=NpcReaction.Counterfire) { engagedSince = 0; repositioning = false; repositionedOnce = false; }
             if (best!=NpcReaction.ArmUp) armUntil = 0;
             if (agent.isOnNavMesh && best!=NpcReaction.Radio) agent.ResetPath();
             nextMove = 0;
@@ -375,7 +402,7 @@ namespace MR2FLY.NPC
                 case NpcReaction.Counterfire: Engage(); break;
                 case NpcReaction.Cover: Hide(); break;
                 case NpcReaction.Flee: Evacuate(); break;
-                case NpcReaction.Respond: Approach(5f,3.4f,"Run"); break;
+                case NpcReaction.Respond: Respond(); break;
                 case NpcReaction.Investigate: Approach(8f,1.7f,"Walk"); break;
             }
         }
@@ -423,10 +450,49 @@ namespace MR2FLY.NPC
             Play("Run");
         }
 
+        /// <summary>
+        /// 士兵前往支援：遠處先接近；已經在無人機附近（約 40m 內）就不再往它底下跑，
+        /// 改找保持距離、看得到天空、最好旁邊有掩體的射擊位置。
+        /// </summary>
+        private void Respond()
+        {
+            float distance = Vector3.Distance(transform.position,LastKnownPosition);
+            if (Time.time>=nextMove)
+            {
+                nextMove = Time.time+2.5f;
+                if (distance>40f) MoveNear(LastKnownPosition,22f,3.4f);
+                else if (TryFindFiringPosition(LastKnownPosition,out var spot)) MoveTo(spot,3.6f);
+                else agent.isStopped = true;
+            }
+            if (agent.velocity.sqrMagnitude>0.05f) Play("Run");
+            else
+            {
+                Vector3 look = LastKnownPosition-transform.position; look.y = 0;
+                if (look.sqrMagnitude>.1f) transform.rotation = Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(look),120f*Time.deltaTime);
+                Play("Aim");
+            }
+        }
+
         private void Engage()
         {
-            agent.isStopped = true;
             Vector3 drone = mission.Drone.transform.position;
+            // 確保自身安全：無人機逼近、或站在空曠處時，先跑到保持距離且靠近掩體、仍看得到無人機的位置再開火。
+            if (Time.time>=nextReposition)
+            {
+                nextReposition = Time.time+2.5f;
+                bool wantMove = Proximity>.05f || (!repositionedOnce && !NearCover(transform.position));
+                if (wantMove && TryFindFiringPosition(drone,out var spot) && Vector3.Distance(spot,transform.position)>1.5f && MoveTo(spot,4.4f))
+                {
+                    repositioning = true;
+                    repositionedOnce = true;
+                }
+            }
+            if (repositioning)
+            {
+                if (agent.pathPending || agent.remainingDistance>.5f) { Play("Run"); return; }
+                repositioning = false;
+            }
+            agent.isStopped = true;
             var look = (HasVisualContact ? drone : LastKnownPosition)-transform.position;
             look.y = 0;
             if (look.sqrMagnitude>0.1f) transform.rotation = Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(look),180f*Time.deltaTime);
@@ -470,7 +536,8 @@ namespace MR2FLY.NPC
         {
             if (Time.time>=nextMove)
             {
-                nextMove = Time.time+1.5f;
+                // 無人機在附近時更頻繁地依它目前的位置（看到或聽到的）重新確認：躲的地方被看到就換地方
+                nextMove = Time.time+(Proximity>0 ? .6f : 1.5f);
                 if (!HasCover || !HiddenAt(CoverDestination,LastKnownPosition))
                 {
                     HasCover = TryFindCover(LastKnownPosition,out var cover);
@@ -679,6 +746,45 @@ namespace MR2FLY.NPC
                 }
             }
             return !float.IsPositiveInfinity(best);
+        }
+
+        /// <summary>
+        /// 士兵的射擊位置：往遠離無人機的方向找 4–14m 內、看得到無人機、與它保持距離的點，
+        /// 旁邊有高於 1.2m 的掩體（帳篷、沙包、建築、車輛）者優先。
+        /// </summary>
+        private bool TryFindFiringPosition(Vector3 threat,out Vector3 spot)
+        {
+            spot = default;
+            float best = float.PositiveInfinity;
+            Vector3 away = transform.position-threat; away.y = 0;
+            away = away.sqrMagnitude>.1f ? away.normalized : -transform.forward;
+            float wanted = Mathf.Min(dangerDistance*1.2f,fireRange*.6f);
+            for (int i=0;i<12;i++)
+            {
+                Vector3 direction = Quaternion.Euler(0,Random.Range(-80f,80f),0)*away;
+                if (!mission.TryChooseGround(transform.position+direction*Random.Range(4f,14f),2.5f,out var point)) continue;
+                Vector3 flat = point-threat; flat.y = 0;
+                float standoff = flat.magnitude;
+                float travel = Vector3.Distance(point,transform.position);
+                float cost = travel*.12f+Mathf.Max(0,wanted-standoff)*.35f-(NearCover(point) ? 2f : 0);
+                if (cost>=best || !ClearSight(point+Vector3.up*1.5f,threat)) continue;
+                var path = new NavMeshPath();
+                if (!agent.CalculatePath(point,path) || path.status!=NavMeshPathStatus.PathComplete) continue;
+                best = cost;
+                spot = point;
+            }
+            return !float.IsPositiveInfinity(best);
+        }
+
+        /// <summary>附近 2.2m 內有可依託的掩體（高度 1.2m 以上的實體，不含地形與人員）。</summary>
+        private bool NearCover(Vector3 point)
+        {
+            foreach (var c in Physics.OverlapSphere(point+Vector3.up*.8f,2.2f,~0,QueryTriggerInteraction.Ignore))
+            {
+                if (c is TerrainCollider || c.GetComponentInParent<NavMeshAgent>()!=null || c.transform.IsChildOf(mission.Drone.transform)) continue;
+                if (c.bounds.size.y>=1.2f) return true;
+            }
+            return false;
         }
 
         public bool HiddenAt(Vector3 point,Vector3 threat) => !ClearSight(threat,point+Vector3.up*1.5f) && !ClearSight(threat,point+Vector3.up*.8f);
