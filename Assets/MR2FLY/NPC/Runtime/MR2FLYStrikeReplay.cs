@@ -30,7 +30,19 @@ namespace MR2FLY.NPC
         [Min(2f)] [SerializeField] private float chaseDistance = 7f;
 
         private struct Snap { public Vector3 pos; public Quaternion rot; public float visualY; public int state; public float normTime; public bool rifle; public bool carry; }
-        private sealed class Frame { public float time; public Vector3 dronePos; public Quaternion droneRot; public Snap[] actors; public Vector3[] tankPos; public Quaternion[] tankRot; }
+        private sealed class Frame { public float time; public Vector3 dronePos; public Quaternion droneRot; public Snap[] actors; public Vector3[] tankPos; public Quaternion[] tankRot; public bool missile; public Vector3 missilePos; public Quaternion missileRot; }
+        private Transform trackedMissile;
+        private float missileLaunchedAt = -1f;
+
+        /// <summary>邊界防空飛彈發射後開始記錄它的軌跡，攔截回放會用到。</summary>
+        public void TrackMissile(Transform missile) { trackedMissile = missile; missileLaunchedAt = Time.time; }
+
+        /// <summary>飛彈中止攻擊（無人機已返回作戰區）：停止記錄並清掉已記下的軌跡，之後若再發射一枚，回放不會混入這一枚。</summary>
+        public void UntrackMissile()
+        {
+            trackedMissile = null; missileLaunchedAt = -1f;
+            foreach (var frame in frames) frame.missile = false;
+        }
 
         private MR2FLYBattlefieldMission mission;
         private readonly List<Frame> frames = new List<Frame>();
@@ -81,6 +93,7 @@ namespace MR2FLY.NPC
                 };
             }
             for (int i = 0; i < tanks.Length; i++) { frame.tankPos[i] = tanks[i].transform.position; frame.tankRot[i] = tanks[i].transform.rotation; }
+            if (trackedMissile != null) { frame.missile = true; frame.missilePos = trackedMissile.position; frame.missileRot = trackedMissile.rotation; }
             frames.Add(frame);
             while (frames.Count > 0 && frames[0].time < Time.time - recordSeconds) frames.RemoveAt(0);
         }
@@ -166,6 +179,111 @@ namespace MR2FLY.NPC
             if (overlay != null) Destroy(overlay);
             playing = false;
             onFinished?.Invoke();
+        }
+
+        // ───────────────────────── 攔截回放（違反軍令被防空飛彈擊落） ─────────────────────────
+
+        /// <summary>
+        /// 攔截回放：只播命中前最後 1.6 秒，從攔截點側面慢動作看飛彈拖著煙跡追上無人機（使用者要求不要先接一段追尾鏡頭）→
+        /// 空中爆炸（onImpact）→ 繞爆炸點觀看 → onFinished。missileVisual 建立回放用的飛彈外觀。
+        /// </summary>
+        public void PlayInterception(Vector3 impact, Func<GameObject> missileVisual, string caption, Action onImpact, Action onFinished)
+        {
+            if (frames.Count < 4) { onImpact?.Invoke(); onFinished?.Invoke(); return; }
+            StartCoroutine(InterceptionRoutine(impact, missileVisual, caption, onImpact, onFinished));
+        }
+
+        private IEnumerator InterceptionRoutine(Vector3 impact, Func<GameObject> missileVisual, string caption, Action onImpact, Action onFinished)
+        {
+            playing = true; skip = false;
+            Freeze(true);
+            var ghost = BuildGhostDrone();
+            var missile = missileVisual != null ? missileVisual() : null;
+            if (missile != null) missile.SetActive(false);
+            BuildOverlay(caption);
+            replayCamera.gameObject.SetActive(true);
+            replayCamera.enabled = true;
+            if (replayCamera.farClipPlane < 1500f) replayCamera.farClipPlane = 1500f;
+            var listener = replayCamera.GetComponent<AudioListener>();
+            if (listener == null) listener = replayCamera.gameObject.AddComponent<AudioListener>();
+            listener.enabled = true;
+            float fov = replayCamera.fieldOfView;
+            replayCamera.fieldOfView = 55f;
+
+            float end = frames[frames.Count - 1].time;
+            const float slowSeconds = 1.6f;
+            float clock = Mathf.Max(frames[0].time, end - slowSeconds);   // 只播最後一段，單一側面視角
+            // 側面慢動作鏡頭：在攔截點側方，同時看得到飛彈來向與無人機
+            Vector3 approachFrom = SampleMissile(end - .4f, out _, out bool hadMissile);
+            Vector3 missileDir = hadMissile ? impact - approachFrom : Vector3.forward;
+            missileDir.y *= .3f;
+            missileDir = missileDir.sqrMagnitude > 1e-3f ? missileDir.normalized : Vector3.forward;
+            Vector3 side = Vector3.Cross(Vector3.up, missileDir).normalized;
+            Vector3 sideCam = AboveGround(impact + side * 26f - missileDir * 14f + Vector3.up * 5f, 3f);
+
+            while (clock < end && !skip)
+            {
+                clock = Mathf.Min(end, clock + Step() * slowMotionScale);
+                Apply(clock);
+                Vector3 dronePos = SampleDrone(clock);
+                ghost.transform.SetPositionAndRotation(dronePos, SampleDroneRot(clock));
+                SpinRotors(ghost, slowMotionScale);
+                Vector3 missilePos = SampleMissile(clock, out var missileRot, out bool hasMissile);
+                if (missile != null)
+                {
+                    if (hasMissile && !missile.activeSelf) { missile.transform.SetPositionAndRotation(missilePos, missileRot); missile.SetActive(true); }
+                    if (hasMissile) missile.transform.SetPositionAndRotation(missilePos, missileRot);
+                }
+                Vector3 focus = hasMissile ? Vector3.Lerp(dronePos, missilePos, .35f) : dronePos;
+                replayCamera.transform.SetPositionAndRotation(sideCam, Quaternion.LookRotation(focus - sideCam));
+                yield return null;
+            }
+
+            Apply(end);
+            Destroy(ghost);
+            if (missile != null)
+            {
+                var visual = missile.GetComponent<MR2FLYBoundaryMissile>();
+                if (visual != null) visual.DetachSmoke();
+                Destroy(missile);
+            }
+            Freeze(false);
+            onImpact?.Invoke();
+            float t = 0;
+            Time.timeScale = skip ? 1f : slowMotionScale;
+            Vector3 from = replayCamera.transform.position - impact;
+            float height = from.y; from.y = 0;
+            float angle = Mathf.Atan2(from.z, from.x), radius = from.magnitude;   // 從側面鏡頭目前的位置接著繞，不跳鏡
+            while (!skip && t < aftermathSeconds)
+            {
+                t += Step();
+                Time.timeScale = Mathf.Lerp(slowMotionScale, 1f, Mathf.Clamp01((t - .8f) / .8f));
+                float a = angle + t * .3f;
+                Vector3 eye = AboveGround(impact + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (radius + t * 2f) + Vector3.up * (height + t), 3f);
+                replayCamera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(impact - Vector3.up * t * 1.2f - eye));
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            replayCamera.fieldOfView = fov;
+            foreach (var other in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+                if (other != listener && other.isActiveAndEnabled) { listener.enabled = false; break; }
+            if (overlay != null) Destroy(overlay);
+            trackedMissile = null; missileLaunchedAt = -1f;
+            playing = false;
+            onFinished?.Invoke();
+        }
+
+        /// <summary>某時刻的飛彈位置；該時刻還沒發射時 has=false。</summary>
+        private Vector3 SampleMissile(float time, out Quaternion rot, out bool has)
+        {
+            int i = FrameIndex(time); var a = frames[i]; var b = frames[Mathf.Min(i + 1, frames.Count - 1)];
+            has = a.missile || b.missile;
+            if (!has) { rot = Quaternion.identity; return Vector3.zero; }
+            if (!a.missile) { rot = b.missileRot; return b.missilePos; }
+            if (!b.missile) { rot = a.missileRot; return a.missilePos; }
+            float t = b.time > a.time ? Mathf.Clamp01((time - a.time) / (b.time - a.time)) : 0f;
+            rot = Quaternion.Slerp(a.missileRot, b.missileRot, t);
+            return Vector3.Lerp(a.missilePos, b.missilePos, t);
         }
 
         private void Update()
@@ -354,7 +472,7 @@ namespace MR2FLY.NPC
         }
 
         /// <summary>回放畫面：上下黑邊、左上「回放」紅點、右下跳過提示。</summary>
-        private void BuildOverlay()
+        private void BuildOverlay(string caption = null)
         {
             overlay = new GameObject("Replay Overlay", typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
             var canvas = overlay.GetComponent<Canvas>();
@@ -372,6 +490,7 @@ namespace MR2FLY.NPC
             }
             Text("● REPLAY", new Vector2(60, -40), new Vector2(0, 1), TextAnchor.MiddleLeft, 38, new Color(.92f, .2f, .16f));
             Text("SPACE 跳過", new Vector2(-60, 40), new Vector2(1, 0), TextAnchor.MiddleRight, 28, new Color(.85f, .85f, .82f));
+            if (!string.IsNullOrEmpty(caption)) Text(caption, new Vector2(60, 40), new Vector2(0, 0), TextAnchor.MiddleLeft, 32, new Color(.95f, .72f, .2f));
 
             void Text(string value, Vector2 position, Vector2 anchor, TextAnchor align, int size, Color color)
             {

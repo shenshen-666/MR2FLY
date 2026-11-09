@@ -444,7 +444,7 @@ namespace MR2FLY.Editor
                 new DetailPrototype
                 {
                     prototypeTexture = RequireAsset<Texture2D>(
-                        InnerverseRoot + "/Environment/Vegetation/Flowers/Textures/UNS_Flower.png"),
+                        "Assets/MR2FLY/Environment/NaturalProps/Textures/Flowers_Atlas.png"),
                     renderMode = DetailRenderMode.GrassBillboard,
                     minWidth = 0.45f,
                     maxWidth = 0.82f,
@@ -612,9 +612,9 @@ namespace MR2FLY.Editor
             Transform bankBoulders = NewChild(parent, "Riverbank Boulders");
             Transform submergedStones = NewChild(parent, "Submerged Stones");
             GameObject[] riverRocks = LoadNumberedPrefabs(
-                InnerverseRoot + "/Environment/Rocks/River/Prefabs/UNS_Tiny_Rock_", 5);
+                "Assets/MR2FLY/Environment/NaturalProps/Prefabs/Rock_", 5);
             GameObject[] standardRocks = LoadNumberedPrefabs(
-                InnerverseRoot + "/Environment/Rocks/Forest/Prefabs/UNS_Standard_Rock_", 5);
+                "Assets/MR2FLY/Environment/NaturalProps/Prefabs/Rock_", 5);
             UnityEngine.Random.State oldState = UnityEngine.Random.state;
             UnityEngine.Random.InitState(31001);
             try
@@ -720,11 +720,11 @@ namespace MR2FLY.Editor
 
             GameObject[] props =
             {
-                RequireAsset<GameObject>(InnerverseRoot + "/Environment/Props/Branches/Prefabs/UNS_Branch.prefab"),
-                RequireAsset<GameObject>(InnerverseRoot + "/Environment/Props/Logs/Prefabs/UNS_Log.prefab"),
-                RequireAsset<GameObject>(InnerverseRoot + "/Environment/Props/Logs/Prefabs/UNS_Stump.prefab"),
-                RequireAsset<GameObject>(InnerverseRoot + "/Environment/Vegetation/Bushes/Prefabs/UNS_Bush.prefab"),
-                RequireAsset<GameObject>(InnerverseRoot + "/Environment/Vegetation/Mushrooms/Prefabs/UNS_Mushroom_Patch.prefab")
+                RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Branch_01.prefab"),
+                RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Log_01.prefab"),
+                RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Stump_01.prefab"),
+                RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Bush_01.prefab"),
+                RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Mushrooms_01.prefab")
             };
             PlaceForestProps(scene, terrain, west, props, 190, -640f, -250f, -570f, 520f, 32001);
             PlaceForestProps(scene, terrain, north, props, 90, -350f, 350f, 350f, 625f, 32002);
@@ -787,11 +787,11 @@ namespace MR2FLY.Editor
             NewChild(parent, $"Wildflower Detail [{DetailResolution} x {DetailResolution} density map]");
 
             GameObject bush = RequireAsset<GameObject>(
-                InnerverseRoot + "/Environment/Vegetation/Bushes/Prefabs/UNS_Bush.prefab");
+                "Assets/MR2FLY/Environment/NaturalProps/Prefabs/Bush_01.prefab");
             GameObject grass = RequireAsset<GameObject>(
-                InnerverseRoot + "/Environment/Vegetation/Grass/Prefabs/UNS_Grass.prefab");
+                "Assets/MR2FLY/Environment/NaturalProps/Prefabs/Grass_01.prefab");
             GameObject flower = RequireAsset<GameObject>(
-                InnerverseRoot + "/Environment/Vegetation/Flowers/Prefabs/UNS_Flower.prefab");
+                "Assets/MR2FLY/Environment/NaturalProps/Prefabs/Flowers_01.prefab");
 
             Transform meadow = NewChild(parent, "Meadow Edge Clusters");
             PlaceMeadowEdgeProps(scene, terrain, meadow, bush, grass, flower, 200);
@@ -953,9 +953,9 @@ namespace MR2FLY.Editor
             Transform eastRockField = NewChild(parent, "East Rock Field");
             Transform forestRockClusters = NewChild(parent, "Forest Rock Clusters");
             GameObject[] cliffs = LoadNumberedPrefabs(
-                InnerverseRoot + "/Environment/Rocks/Cliffs/Prefabs/UNS_Rock_Cliff_", 5);
+                "Assets/MR2FLY/Environment/NaturalProps/Prefabs/Cliff_", 5);
             GameObject[] forestRocks = LoadNumberedPrefabs(
-                InnerverseRoot + "/Environment/Rocks/Forest/Prefabs/UNS_Standard_Rock_", 5);
+                "Assets/MR2FLY/Environment/NaturalProps/Prefabs/Rock_", 5);
 
             UnityEngine.Random.State oldState = UnityEngine.Random.state;
             UnityEngine.Random.InitState(33001);
@@ -1097,10 +1097,10 @@ namespace MR2FLY.Editor
             NewChild(parent, $"Craters [{Craters.Length} Terrain Depressions]");
             NewChild(parent, "Trenches [Terrain Sculpted]");
             Transform debris = NewChild(parent, "Natural Cover And Debris");
-            GameObject log = RequireAsset<GameObject>(InnerverseRoot + "/Environment/Props/Logs/Prefabs/UNS_Log.prefab");
-            GameObject branch = RequireAsset<GameObject>(InnerverseRoot + "/Environment/Props/Branches/Prefabs/UNS_Branch.prefab");
+            GameObject log = RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Log_01.prefab");
+            GameObject branch = RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Branch_01.prefab");
             GameObject[] rocks = LoadNumberedPrefabs(
-                InnerverseRoot + "/Environment/Rocks/Forest/Prefabs/UNS_Standard_Rock_", 5);
+                "Assets/MR2FLY/Environment/NaturalProps/Prefabs/Rock_", 5);
 
             UnityEngine.Random.State oldState = UnityEngine.Random.state;
             UnityEngine.Random.InitState(34001);
@@ -1349,7 +1349,7 @@ namespace MR2FLY.Editor
         private static void ValidateTerrainSurface(Terrain terrain, List<string> errors)
         {
             TerrainData data = terrain.terrainData;
-            if (data.terrainLayers.Length != 6)
+            if (data.terrainLayers.Length < 6)   // 2026-11-08 地表重塗後為 7 層（新增苔草碎石），前 6 層意義不變
             {
                 errors.Add("Natural battlefield requires Grass, Dirt, Mud, Rock, ForestGround, BurntGround layers.");
                 return;
@@ -1527,10 +1527,10 @@ namespace MR2FLY.Editor
             RequireAsset<GameObject>(InnerverseRoot + "/Environment/Trees/Fir/Prefabs/UNS_Spruce_01.prefab");
             RequireAsset<GameObject>(InnerverseRoot + "/Environment/Trees/Fir/Prefabs/UNS_Spruce_02.prefab");
             RequireAsset<Texture2D>(InnerverseRoot + "/Environment/Vegetation/Grass/Textures/UNS_Grass.png");
-            RequireAsset<Texture2D>(InnerverseRoot + "/Environment/Vegetation/Flowers/Textures/UNS_Flower.png");
-            RequireAsset<GameObject>(InnerverseRoot + "/Environment/Vegetation/Bushes/Prefabs/UNS_Bush.prefab");
-            RequireAsset<GameObject>(InnerverseRoot + "/Environment/Vegetation/Grass/Prefabs/UNS_Grass.prefab");
-            RequireAsset<GameObject>(InnerverseRoot + "/Environment/Vegetation/Flowers/Prefabs/UNS_Flower.prefab");
+            RequireAsset<Texture2D>("Assets/MR2FLY/Environment/NaturalProps/Textures/Flowers_Atlas.png");
+            RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Bush_01.prefab");
+            RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Grass_01.prefab");
+            RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Flowers_01.prefab");
             RequireAsset<Shader>(DynamicGrassShaderPath);
             RequireAsset<ComputeShader>(DynamicGrassComputePath);
         }

@@ -86,7 +86,7 @@ namespace MR2FLY.NPC.Editor
             var roots=environment.GetComponentsInChildren<Transform>(true).Where(t=>PrefabUtility.IsAnyPrefabInstanceRoot(t.gameObject)).ToArray();
             string folder="Assets/MR2FLY/Environment/NaturalBattlefieldV2/Prefabs/";
             var trees=new[]{AssetDatabase.LoadAssetAtPath<GameObject>(folder+"UNS_Spruce_01_BattlefieldLOD.prefab"),AssetDatabase.LoadAssetAtPath<GameObject>(folder+"UNS_Spruce_02_BattlefieldLOD.prefab")};
-            var stump=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/InnerverseInteractive/Ultimate Nature – Starter/Environment/Props/Logs/Prefabs/UNS_Stump.prefab");
+            var stump=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Stump_01.prefab");
             int replaced=0;
             foreach(var item in roots) {
                 if(item==null)continue;

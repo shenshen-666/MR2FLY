@@ -32,6 +32,8 @@ namespace MR2FLY.NPC
         private Text indicator, warning;
         private AudioSource sound;
         private AudioClip impactClip, alarmClip;
+        private AudioClip[] impactClips;
+        private int lastImpact = -1;
         private Camera view;
         private Vector3 viewBase;
         private Vector3 shooter;
@@ -67,6 +69,8 @@ namespace MR2FLY.NPC
             sound = gameObject.AddComponent<AudioSource>();
             sound.playOnAwake = false;
             sound.spatialBlend = 0;
+            // 受擊音效：Resources/MR2FLY/DroneHit 裡預先做好的多種變化（子彈脆響＋機殼共鳴＋碎片），找不到才用程式合成
+            impactClips = Resources.LoadAll<AudioClip>("MR2FLY/DroneHit");
             impactClip = ImpactClip();
             alarmClip = AlarmClip();
         }
@@ -100,10 +104,18 @@ namespace MR2FLY.NPC
             shakeUntil = Time.time + shakeSeconds;
             indicatorUntil = Time.time + indicatorSeconds;
             HitsShown++;
-            if (sound != null && impactClip != null)
+            if (sound != null)
             {
-                sound.pitch = Random.Range(.9f, 1.12f);
-                sound.PlayOneShot(impactClip, hitVolume);
+                // 隨機挑一種，避免連續兩發完全一樣
+                AudioClip clip = impactClip;
+                if (impactClips != null && impactClips.Length > 0)
+                {
+                    int pick = Random.Range(0, impactClips.Length);
+                    if (impactClips.Length > 1 && pick == lastImpact) pick = (pick + 1) % impactClips.Length;
+                    lastImpact = pick; clip = impactClips[pick];
+                }
+                sound.pitch = Random.Range(.94f, 1.08f);
+                if (clip != null) sound.PlayOneShot(clip, hitVolume);
             }
         }
 

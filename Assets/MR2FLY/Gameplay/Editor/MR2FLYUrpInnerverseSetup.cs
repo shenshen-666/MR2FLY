@@ -265,24 +265,24 @@ namespace MR2FLY.Editor
             GameObject root = new GameObject("MR2FLY Innerverse Details");
             SceneManager.MoveGameObjectToScene(root, scene);
 
-            string rockRoot = InnerverseRoot + "/Environment/Rocks/Forest/Prefabs/";
+            string rockRoot = "Assets/MR2FLY/Environment/NaturalProps/Prefabs/";   // 2026-11-09 改用自製天然素材
             GameObject[] rocks =
             {
-                RequireAsset<GameObject>(rockRoot + "UNS_Standard_Rock_01.prefab"),
-                RequireAsset<GameObject>(rockRoot + "UNS_Standard_Rock_02.prefab"),
-                RequireAsset<GameObject>(rockRoot + "UNS_Standard_Rock_03.prefab"),
-                RequireAsset<GameObject>(rockRoot + "UNS_Standard_Rock_04.prefab"),
-                RequireAsset<GameObject>(rockRoot + "UNS_Standard_Rock_05.prefab")
+                RequireAsset<GameObject>(rockRoot + "Rock_01.prefab"),
+                RequireAsset<GameObject>(rockRoot + "Rock_02.prefab"),
+                RequireAsset<GameObject>(rockRoot + "Rock_03.prefab"),
+                RequireAsset<GameObject>(rockRoot + "Rock_04.prefab"),
+                RequireAsset<GameObject>(rockRoot + "Rock_05.prefab")
             };
             PlacePrefabs(scene, terrain, root.transform, rocks, 58, 135f, 540f, 0.8f, 2.2f, 28101);
 
             GameObject[] naturalProps =
             {
-                RequireAsset<GameObject>(InnerverseRoot + "/Environment/Props/Branches/Prefabs/UNS_Branch.prefab"),
-                RequireAsset<GameObject>(InnerverseRoot + "/Environment/Props/Logs/Prefabs/UNS_Log.prefab"),
-                RequireAsset<GameObject>(InnerverseRoot + "/Environment/Props/Logs/Prefabs/UNS_Stump.prefab"),
-                RequireAsset<GameObject>(InnerverseRoot + "/Environment/Vegetation/Bushes/Prefabs/UNS_Bush.prefab"),
-                RequireAsset<GameObject>(InnerverseRoot + "/Environment/Vegetation/Mushrooms/Prefabs/UNS_Mushroom_Patch.prefab")
+                RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Branch_01.prefab"),
+                RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Log_01.prefab"),
+                RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Stump_01.prefab"),
+                RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Bush_01.prefab"),
+                RequireAsset<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Mushrooms_01.prefab")
             };
             PlacePrefabs(scene, terrain, root.transform, naturalProps, 72, 120f, 520f, 0.75f, 1.35f, 28102);
             CreateWater(scene, terrain, root.transform);

@@ -1,0 +1,15 @@
+對講機音效來源（MR2FLY 無線電警告語音使用）
+
+1. COMTran_Walkie Talkie.Open Channel Static.No Speech.Artificial x11_EM
+   作者：newlocknew
+   來源：https://freesound.org/people/newlocknew/sounds/810922/
+   授權：Creative Commons Attribution 4.0（CC BY 4.0）—— 發行時必須在作品中標示作者
+   作者附加要求：不可把原始檔另行公開或轉載（放在專案內、混入遊戲音效可以）
+   用途：取第 7.0～13.4 秒的穩定開放頻道靜電，作為講話時的底噪
+   建議標示文字："COMTran_Walkie Talkie.Open Channel Static" by newlocknew (freesound.org/s/810922) — CC BY 4.0
+
+2. Walkie-talkie end of transmission
+   作者：LukaCafuka
+   來源：https://freesound.org/people/LukaCafuka/sounds/760245/
+   授權：Creative Commons 0（CC0）
+   用途：開頭的按鍵喀聲（取最前面 0.07 秒）與結尾的放開按鍵聲

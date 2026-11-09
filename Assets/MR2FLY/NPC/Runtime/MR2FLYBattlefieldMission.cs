@@ -67,11 +67,37 @@ namespace MR2FLY.NPC
         [Tooltip("無人機速度達到此值（公尺／秒）時命中率減半；高速飛行較難被打中。")]
         [Min(1f)] [SerializeField] private float evasionSpeed = 14f;
 
+        [System.Serializable]
+        public struct MapLandmark
+        {
+            [Tooltip("部署地圖上顯示的地名。")]
+            public string name;
+            [Tooltip("地點的世界座標（只用 X、Z）；預設值取自營地擴建設定的四個營地中心。")]
+            public Vector3 position;
+        }
+        [Header("部署地圖")]
+        [Tooltip("部署地圖上標示的地點，依世界座標換算到地圖上的位置。")]
+        [SerializeField] private MapLandmark[] mapLandmarks =
+        {
+            new MapLandmark { name = "北部哨站", position = new Vector3(-125,0,470) },
+            new MapLandmark { name = "東部觀測區", position = new Vector3(465,0,145) },
+            new MapLandmark { name = "補給營地", position = new Vector3(-110,0,-500) },
+            new MapLandmark { name = "南部入口", position = new Vector3(-14,0,-620) },
+        };
+        public MapLandmark[] MapLandmarks => mapLandmarks;
+        /// <summary>世界座標換算成部署地圖 UV（左下角 = 地形左下角）。</summary>
+        public Vector2 WorldToMapUv(Vector3 world)
+        {
+            Vector3 local = world-terrain.GetPosition();
+            return new Vector2(local.x/terrain.terrainData.size.x,local.z/terrain.terrainData.size.z);
+        }
+
         [Header("開場過場")]
         [Tooltip("部署完成後先播放開場過場，再進入飛行。")]
         [SerializeField] private bool playIntroCinematic = true;
         [Tooltip("開場配樂；鏡頭時間依此長度自動縮放。")]
         [SerializeField] private AudioClip introMusic;
+        [Tooltip("開場配樂音量；過場播放中調整會立即生效。")]
         [Range(0,1)] [SerializeField] private float introMusicVolume = .7f;
         [Tooltip("標題上方小字。")]
         [SerializeField] private string introTitleKicker = "OPERATION";
@@ -107,6 +133,10 @@ namespace MR2FLY.NPC
         public bool IsActive { get; private set; }
         public bool HasResult { get; private set; }
         public bool DroneShotDown { get; private set; }
+        /// <summary>無人機擅離作戰區、違反軍令被防空飛彈擊落。</summary>
+        public bool OrderViolation { get; private set; }
+        public Terrain BattlefieldTerrain => terrain;
+        private MR2FLYFlightBoundary boundary;
         public float DroneHealthFraction => droneHealth/droneHitPoints;
         public int DroneHits { get; private set; }
         public int ArmorRequests { get; private set; }
@@ -134,6 +164,8 @@ namespace MR2FLY.NPC
             ui.Build(this,deploymentMap,appearances);
             replay = gameObject.AddComponent<MR2FLYStrikeReplay>();
             replay.Initialize(this,briefingCamera);
+            boundary = GetComponent<MR2FLYFlightBoundary>();
+            if (boundary != null) boundary.SetArea(terrain);
             SelectAppearance(0);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -179,6 +211,8 @@ namespace MR2FLY.NPC
             for (int attempt=0;attempt<8;attempt++)
             {
                 if (!TryChooseGround(selectedCenter,deploymentRadius,out spawn)) break;
+                // 目標不放在飛行範圍警告帶內：玩家不必越界也能接近目標
+                if (boundary != null && boundary.EdgeDistance(spawn) < boundary.SafeMargin+20f) { if (attempt == 7) break; continue; }
                 route = new GameObject("Target Autonomous Route");
                 route.transform.SetParent(transform);
                 for (int i=0;i<4;i++)
@@ -198,7 +232,7 @@ namespace MR2FLY.NPC
             }
             if (route==null)
             {
-                ui.SetMessage("無法建立路線 · 重新標定");
+                ui.SetMessage("無法建立路線 · 重新標定",true);
                 return false;
             }
             Target = Instantiate(appearances[appearanceIndex].Prefab,spawn,Quaternion.Euler(0,Random.Range(0,360f),0)).GetComponent<MR2FLYNpcDutyAgent>();
@@ -257,6 +291,7 @@ namespace MR2FLY.NPC
             droneBody = drone.GetComponent<Rigidbody>();
             ui.EnterFlight(appearances[appearanceIndex]);
             replay.BeginRecording();
+            if (boundary != null) boundary.Begin(this,terrain,ui.FlightRoot,ui.UIFont);
             ui.SetDroneHealth(1,false);
             foreach (var npc in roster) npc.GetComponent<MR2FLYNpcAwareness>()?.Initialize(this);
         }
@@ -286,7 +321,9 @@ namespace MR2FLY.NPC
             for (int i=0;i<100;i++)
             {
                 Vector3 min = terrain.transform.position;
-                var p = min+new Vector3(Random.Range(20,terrain.terrainData.size.x-20),0,Random.Range(20,terrain.terrainData.size.z-20));
+                // 出生點離地圖邊界要比飛行範圍警告距離更遠，避免一起飛就收到返回警告
+                float margin = boundary != null ? boundary.SafeMargin+40f : 20f;
+                var p = min+new Vector3(Random.Range(margin,terrain.terrainData.size.x-margin),0,Random.Range(margin,terrain.terrainData.size.z-margin));
                 if (Vector2.Distance(new Vector2(p.x,p.z),new Vector2(target.x,target.z))<minimumDroneDistance) continue;
                 p.y = Height(p)+.2f;
                 if (!NavMesh.SamplePosition(p,out var ground,2f,NavMesh.AllAreas)) continue;
@@ -398,14 +435,16 @@ namespace MR2FLY.NPC
         /// 不受攝影機位置影響的爆炸聲（2D）。原本用 PlayClipAtPoint 放在簡報攝影機的舊位置，
         /// 攝影機接著被搬到現場後聲源留在遠處，撞擊當下幾乎聽不到。
         /// </summary>
-        private void PlayExplosion2D(float volume)
+        private void PlayExplosion2D(float volume) => PlayExplosion2D(explosionClip,volume);
+
+        private void PlayExplosion2D(AudioClip clip,float volume)
         {
-            if (explosionClip == null) return;
+            if (clip == null) return;
             var go = new GameObject("Explosion Sound");
             var source = go.AddComponent<AudioSource>();
-            source.clip = explosionClip; source.spatialBlend = 0; source.volume = volume; source.playOnAwake = false;
+            source.clip = clip; source.spatialBlend = 0; source.volume = volume; source.playOnAwake = false;
             source.Play();
-            Destroy(go,explosionClip.length+.2f);
+            Destroy(go,clip.length+.2f);
             // 無人機（原本的聽者）此時已關閉，確保簡報攝影機有聽者
             var listener = briefingCamera.GetComponent<AudioListener>();
             if (listener == null) listener = briefingCamera.gameObject.AddComponent<AudioListener>();
@@ -461,6 +500,36 @@ namespace MR2FLY.NPC
             ui.ShowResult(false,CollateralKills,Score,Time.time-startedAt,"DRONE SHOT DOWN");
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+        }
+
+        /// <summary>
+        /// 違反軍令：無人機擅離作戰區，被防空飛彈在空中擊毀。立刻聽到爆炸聲，接著播放攔截回放，
+        /// 回放的命中瞬間才出現空中爆炸，最後顯示「任務失敗　違反軍令」結算。
+        /// </summary>
+        public void ResolveBoundaryViolation(Vector3 position,MR2FLYFlightBoundary source)
+        {
+            if (!IsActive) return;
+            float elapsed = Time.time-startedAt;
+            IsActive = false;
+            HasResult = true;
+            DroneShotDown = true;
+            OrderViolation = true;
+            drone.StopForRoundEnd();
+            drone.gameObject.SetActive(false);
+            briefingCamera.gameObject.SetActive(true);
+            ui.HideFlight();
+            PlayExplosion2D(source != null && source.ExplosionClip != null ? source.ExplosionClip : explosionClip,
+                            source != null ? source.ExplosionVolume*.8f : explosionVolume);
+            const string reason = "違反軍令　擅離作戰區域　無人機遭防空飛彈擊毀";
+            replay.PlayInterception(position,source != null ? source.CreateMissileVisual : null,reason,
+                () => { if (source != null) source.SpawnAirburst(position); },
+                () =>
+                {
+                    BeginResultBackdrop(position);
+                    ui.ShowResult(false,CollateralKills,Score,elapsed,reason);
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                });
         }
 
         public void Restart()

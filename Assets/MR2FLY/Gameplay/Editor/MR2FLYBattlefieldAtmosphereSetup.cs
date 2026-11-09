@@ -93,8 +93,9 @@ namespace MR2FLY.Editor
             sky.name = "Natural Battlefield Late Afternoon Sky";
             if (sky.HasProperty("_SkyTint"))
                 sky.SetColor("_SkyTint", new Color(0.54f, 0.53f, 0.51f));
+            // 地平線以下的天空盒顏色與霧色一致：遠處地形淡入霧中後直接接上，不會露出地圖外的空白
             if (sky.HasProperty("_GroundColor"))
-                sky.SetColor("_GroundColor", new Color(0.36f, 0.345f, 0.32f));
+                sky.SetColor("_GroundColor", MR2FLY.Gameplay.Editor.MR2FLYOuterLandscapeSetup.FogColor);
             if (sky.HasProperty("_AtmosphereThickness"))
                 sky.SetFloat("_AtmosphereThickness", 1.1f);
             if (sky.HasProperty("_Exposure"))
@@ -108,9 +109,11 @@ namespace MR2FLY.Editor
             RenderSettings.ambientIntensity = 1.05f;
             RenderSettings.reflectionIntensity = 0.65f;
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.56f, 0.615f, 0.65f);
-            RenderSettings.fogDensity = 0.00105f;
+            // 線性霧在無人機遠裁切面（1000m）前完全遮蔽，搭配地圖外圍遠景（MR2FLYOuterLandscapeSetup）
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = MR2FLY.Gameplay.Editor.MR2FLYOuterLandscapeSetup.FogColor;
+            RenderSettings.fogStartDistance = MR2FLY.Gameplay.Editor.MR2FLYOuterLandscapeSetup.FogStart;
+            RenderSettings.fogEndDistance = MR2FLY.Gameplay.Editor.MR2FLYOuterLandscapeSetup.FogEnd;
         }
 
         private static void ConfigureVolume(Scene scene, Transform lighting, string generatedFolder)

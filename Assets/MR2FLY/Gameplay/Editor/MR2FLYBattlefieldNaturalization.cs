@@ -237,9 +237,9 @@ namespace MR2FLY.Editor
                     .Where(t => t != null).Select(t => new Vector2(t.position.x, t.position.z)).ToArray());
             }
             string nature = "Assets/InnerverseInteractive/Ultimate Nature – Starter/Environment/";
-            GameObject bush = AssetDatabase.LoadAssetAtPath<GameObject>(nature + "Vegetation/Bushes/Prefabs/UNS_Bush.prefab");
-            GameObject grass = AssetDatabase.LoadAssetAtPath<GameObject>(nature + "Vegetation/Grass/Prefabs/UNS_Grass.prefab");
-            GameObject rock = AssetDatabase.LoadAssetAtPath<GameObject>(nature + "Rocks/River/Prefabs/UNS_Tiny_Rock_03.prefab");
+            GameObject bush = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Bush_01.prefab");
+            GameObject grass = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Grass_01.prefab");
+            GameObject rock = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/MR2FLY/Environment/NaturalProps/Prefabs/Rock_03.prefab");
             Vector2[] patches = { new Vector2(-490, -315), new Vector2(-525, -40), new Vector2(-430, 250),
                 new Vector2(-265, 450), new Vector2(80, 520), new Vector2(530, -475), new Vector2(590, -105), new Vector2(580, 330) };
             TerrainData data = terrain.terrainData;

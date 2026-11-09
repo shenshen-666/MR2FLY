@@ -49,6 +49,20 @@ namespace MR2FLY.NPC
         private readonly Dictionary<MR2FLYNpcDutyAgent,Track> tracks = new Dictionary<MR2FLYNpcDutyAgent,Track>();
         private readonly List<MR2FLYNpcDutyAgent> expired = new List<MR2FLYNpcDutyAgent>();
         private readonly List<KeyValuePair<MR2FLYNpcDutyAgent,float>> visible = new List<KeyValuePair<MR2FLYNpcDutyAgent,float>>();
+        private readonly List<Rect> keepOut = new List<Rect>();
+        private const float KeepOutPadding = 14f;
+
+        /// <summary>登記不可被刻度蓋住的 HUD 面板（需與光學層同一個父節點、置中錨點）。</summary>
+        public void AddKeepOut(RectTransform panel)
+        {
+            Vector2 size = panel.sizeDelta+Vector2.one*KeepOutPadding*2;
+            keepOut.Add(new Rect(panel.anchoredPosition-size*.5f,size));
+        }
+        private bool Blocked(Rect footprint)
+        {
+            foreach (var area in keepOut) if (area.Overlaps(footprint)) return true;
+            return false;
+        }
 
         private sealed class Track { public float progress, lostFor; public int seenFrame; }
         private sealed class TagView { public RectTransform root, leader; public UnityEngine.UI.Text name, data; }
@@ -294,11 +308,13 @@ namespace MR2FLY.NPC
             {
                 float mark = first+i*step;
                 float y = (mark-value)/LadderMetersPerPixel;
-                bool show = mark>=0 && Mathf.Abs(y)<470 && Mathf.Abs(y)>14;
+                float x = EdgeX(y)*ladder.side;
+                // 刻度與數字落在目標卡、任務計時等面板內時不畫，避免疊字
+                bool show = mark>=0 && Mathf.Abs(y)<470 && Mathf.Abs(y)>14
+                    && !Blocked(new Rect(x-ladder.side*15-17,y-15,34,30)) && !Blocked(new Rect(x+ladder.side*28-40,y-15,80,30));
                 ladder.ticks[i].gameObject.SetActive(show); ladder.labels[i].gameObject.SetActive(show);
                 if (!show) continue;
                 bool labelled = Mathf.RoundToInt(mark)%100==50;
-                float x = EdgeX(y)*ladder.side;
                 float fade = 1-Mathf.Clamp01((Mathf.Abs(y)-330)/140);
                 ladder.ticks[i].anchoredPosition = new Vector2(x-ladder.side*15,y);
                 ladder.ticks[i].sizeDelta = new Vector2(labelled ? 34 : 16,1.5f);

@@ -219,8 +219,8 @@ namespace MR2FLY.Editor
         }
         static void Debris(Transform parent,Terrain terrain,Vector2 p,int index,System.Random random,Dictionary<string,Material> materials)
         {
-            string[] names={"KenneyNature_log_large","KenneyNature_log","KenneyCar_debris-door","KenneyCar_debris-bumper","KenneyCar_debris-plate-a"};
-            var source=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/MR2FLY/Environment/NaturalBattlefieldV2/Prefabs/"+names[index%names.Length]+".prefab");
+            string[] names={"Assets/MR2FLY/Environment/NaturalProps/Prefabs/Log_02","Assets/MR2FLY/Environment/NaturalProps/Prefabs/Log_04","KenneyCar_debris-door","KenneyCar_debris-bumper","KenneyCar_debris-plate-a"};   // 圓木改用自製天然素材
+            string pick=names[index%names.Length];var source=AssetDatabase.LoadAssetAtPath<GameObject>((pick.StartsWith("Assets/")?pick:"Assets/MR2FLY/Environment/NaturalBattlefieldV2/Prefabs/"+pick)+".prefab");
             var go=(GameObject)PrefabUtility.InstantiatePrefab(source);go.name="Charred fragment "+(index+1);go.transform.SetParent(parent,false);
             go.transform.rotation=Quaternion.Euler(Range(random,-18,18),Range(random,0,360),Range(random,-16,16));
             Bounds b=MR2FLYMilitaryFleetSetup.BoundsOf(go);go.transform.localScale*=Range(random,1.4f,4.2f)/Mathf.Max(b.size.x,b.size.y,b.size.z);

@@ -259,6 +259,8 @@ namespace MR2FLY.NPC
             foreach (var hit in Physics.SphereCastAll(from, .25f, d / len, len - .8f, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (hit.collider.GetComponentInParent<MR2FLYNpcDutyAgent>() != null || hit.collider.attachedRigidbody != null) continue;
+                // 戰車本身的碰撞箱包住了瞄準點，不忽略的話戰車鏡頭永遠判定「被擋住」而被備案空拍取代
+                if (hit.collider.GetComponentInParent<MR2FLYVehiclePatrol>() != null) continue;
                 return false;
             }
             return true;
@@ -459,9 +461,10 @@ namespace MR2FLY.NPC
                 return best ?? Aerial(main, 45f, 30f);
             });
 
-            // 6. 16.3–19.2 裝甲：中距離固定機位，坦克朝鏡頭方向駛來，鏡頭跟著搖攝，看得出它在巡邏前進
+            // 6. 16.3–19.2 裝甲：中距離（40～55m、高 7～11m）固定機位，坦克朝鏡頭斜前方駛來，
+            //    畫面同時帶到前方道路與周邊地形，看得出戰車在哪裡、正往哪裡巡邏
             var tanks = FindObjectsByType<MR2FLYVehiclePatrol>(FindObjectsSortMode.None);
-            if (tanks.Length > 0) AddDynamic(16.3f, 19.2f, 30f, () =>
+            if (tanks.Length > 0) AddDynamic(16.3f, 19.2f, 44f, () =>
             {
                 Vector3 bestEye = Vector3.zero; Transform bestTank = null; float bestScore = float.MinValue;
                 foreach (var patrol in tanks)
@@ -469,23 +472,27 @@ namespace MR2FLY.NPC
                     var tank = patrol.transform;
                     Vector3 f0 = tank.position + Vector3.up * 1.6f, fwd = Flat(tank.forward);
                     if (fwd == Vector3.zero) continue;
-                    var near = Near(f0, 50f);
+                    var near = Near(f0, 65f);
                     float yaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
                     for (int a = -7; a <= 7; a++)
-                        foreach (float d in new[] { 26f, 34f })
-                            foreach (float h in new[] { 3f, 5.5f })
+                        foreach (float d in new[] { 40f, 48f, 55f })
+                            foreach (float h in new[] { 7f, 11f })
                             {
                                 Vector3 eye = f0 + Dir(yaw + a * 10f) * d + Vector3.up * h;
                                 eye.y = Mathf.Max(eye.y, Ground(eye) + 2.5f);
-                                if (!Free(eye, near) || !Sees(eye, f0, near) || !Sees(eye, f0 + fwd * 12f, near)) continue;
+                                if (!Free(eye, near) || !Sees(eye, f0, near) || !Sees(eye, f0 + fwd * 15f, near)) continue;
                                 float sc = 1.6f * Vector3.Dot(Dir(yaw + a * 10f), Flat(sunToward)) - Mathf.Abs(Mathf.Abs(a) - 4) * .1f + UnityEngine.Random.Range(0f, 1.2f);
                                 if (sc > bestScore) { bestScore = sc; bestEye = eye; bestTank = tank; }
                             }
                 }
                 if (bestTank == null) return Aerial(main, 50f, 30f);
-                activeCaption = "裝甲巡邏";
+                CampInfo nearest = null;
+                foreach (var c in camps)
+                    if (nearest == null || (c.center - bestTank.position).sqrMagnitude < (nearest.center - bestTank.position).sqrMagnitude) nearest = c;
+                activeCaption = nearest != null && (nearest.center - bestTank.position).magnitude < 150f ? "裝甲巡邏　｜　" + nearest.name : "裝甲巡邏";
                 Vector3 fixedEye = bestEye; Transform t = bestTank;
-                return u => new Pose(fixedEye, t.position + t.forward * 3f + Vector3.up * 1.6f);
+                // 瞄準點放在戰車前方：構圖留出它要開往的道路
+                return u => new Pose(fixedEye, t.position + t.forward * 8f + Vector3.up * 1.2f);
             });
 
             // 7. 19.2–22.4 人群：主營內人最密集的一群，中景緩慢繞行
