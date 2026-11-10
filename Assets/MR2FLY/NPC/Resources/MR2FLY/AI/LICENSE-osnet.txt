@@ -1,0 +1,5 @@
+osnet.onnx / osnet.data
+來源：https://huggingface.co/qualcomm/OSNet （osnet-onnx-float.zip，Qualcomm AI Hub v0.66.0；原始模型 OSNet x1_0，Market1501 行人再識別）
+授權：MIT（上游 KaiyangZhou/deep-person-reid）
+輸入 image 1x3x256x128，輸出 embeddings 1x512。
+下載日期：2026-11-11

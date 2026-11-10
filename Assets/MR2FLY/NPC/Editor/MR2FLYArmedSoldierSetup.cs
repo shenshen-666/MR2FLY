@@ -59,19 +59,7 @@ namespace MR2FLY.NPC.Editor
             var idle = CopyClip("idle",true);
             var run = CopyClip("run",true);
             var shoot = CopyClip("shoot",false);
-            foreach (string name in new[]{"Idle","Walk","Carry","Work","Rest","Death","Run","Crouch","Aim","Shoot","DodgeRoll","DodgeSlide"})
-            {
-                var state = controller.layers[0].stateMachine.states.Select(s=>s.state).FirstOrDefault(s=>s.name==name) ?? controller.layers[0].stateMachine.AddState(name);
-                state.motion = name=="Walk" || name=="Run" ? run
-                    : name=="Shoot" ? shoot
-                    : name=="Idle" || name=="Aim" || name=="Crouch" ? idle
-                    : AssetDatabase.LoadAssetAtPath<AnimationClip>(MR2FLYNpcPrototypeSetup.Root+"/Generated/Animations/"+name+".anim");
-                // Demo 沒有持槍步行，以放慢的原生戰鬥跑步維持雙手持槍姿態。
-                if (name=="Walk") state.speed = 0.45f;
-                if (name=="Idle") controller.layers[0].stateMachine.defaultState = state;
-                EditorUtility.SetDirty(state);
-            }
-            EditorUtility.SetDirty(controller);
+            ConfigureStates(controller,idle,run,shoot);
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(Source+"/models/Soldier_demo.FBX");
             var visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
             visual.name = "Armed Soldier Visual";
@@ -90,6 +78,67 @@ namespace MR2FLY.NPC.Editor
             PrefabUtility.SaveAsPrefabAsset(visual,PrefabPath);
             Object.DestroyImmediate(visual);
             AssetDatabase.ImportAsset(PrefabPath,ImportAssetOptions.ForceSynchronousImport);
+        }
+
+        /// <summary>
+        /// 只升級士兵動畫控制器（不動場景）：走路、蹲下改用 Humanoid 全身動畫，
+        /// 另加「RifleUpper」上半身圖層維持雙手持槍，由 MR2FLYNpcRifleAim 依當下動作切換權重。
+        /// </summary>
+        [MenuItem("MR2FLY/NPC/Upgrade Armed Soldier Animation (Humanoid Layers)")]
+        public static void UpgradeController()
+        {
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(Generated+"/ArmedSoldier.controller");
+            ConfigureStates(controller,
+                AssetDatabase.LoadAssetAtPath<AnimationClip>(Generated+"/Combat_idle.anim"),
+                AssetDatabase.LoadAssetAtPath<AnimationClip>(Generated+"/Combat_run.anim"),
+                AssetDatabase.LoadAssetAtPath<AnimationClip>(Generated+"/Combat_shoot.anim"));
+            AssetDatabase.SaveAssets();
+            File.WriteAllText("Logs/NPC-Soldier-Animation.txt",DateTime.Now+" PASS: 士兵走路／蹲下改用 Humanoid 動畫，加入 RifleUpper 上半身持槍圖層。");
+        }
+
+        static void ConfigureStates(AnimatorController controller,AnimationClip idle,AnimationClip run,AnimationClip shoot)
+        {
+            string animations = MR2FLYNpcPrototypeSetup.Root+"/Generated/Animations/";
+            foreach (string name in new[]{"Idle","Walk","Carry","Work","Rest","Death","Run","Crouch","Aim","Shoot","DodgeRoll","DodgeSlide"})
+            {
+                var state = controller.layers[0].stateMachine.states.Select(s=>s.state).FirstOrDefault(s=>s.name==name) ?? controller.layers[0].stateMachine.AddState(name);
+                // 走路、蹲下用真正的 Humanoid 腿部動作（雙手由上半身圖層持槍）；其餘持槍動作用原生戰鬥動畫。
+                state.motion = name=="Run" ? run
+                    : name=="Shoot" ? shoot
+                    : name=="Idle" || name=="Aim" ? idle
+                    : AssetDatabase.LoadAssetAtPath<AnimationClip>(animations+name+".anim");
+                state.speed = 1f;
+                if (name=="Idle") controller.layers[0].stateMachine.defaultState = state;
+                EditorUtility.SetDirty(state);
+            }
+
+            string maskPath = Generated+"/RifleUpperMask.mask";
+            var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(maskPath);
+            if (mask==null) { mask = new AvatarMask(); AssetDatabase.CreateAsset(mask,maskPath); }
+            for (var part = AvatarMaskBodyPart.Root; part<AvatarMaskBodyPart.LastBodyPart; part++)
+                mask.SetHumanoidBodyPartActive(part,part==AvatarMaskBodyPart.LeftArm || part==AvatarMaskBodyPart.RightArm ||
+                    part==AvatarMaskBodyPart.LeftFingers || part==AvatarMaskBodyPart.RightFingers);
+            EditorUtility.SetDirty(mask);
+
+            var layers = controller.layers;
+            int index = Array.FindIndex(layers,l=>l.name=="RifleUpper");
+            if (index<0)
+            {
+                controller.AddLayer("RifleUpper");
+                layers = controller.layers;
+                index = layers.Length-1;
+            }
+            var layer = layers[index];
+            layer.avatarMask = mask;
+            layer.blendingMode = AnimatorLayerBlendingMode.Override;
+            layer.defaultWeight = 0f;
+            layer.iKPass = false;
+            var hold = layer.stateMachine.states.Select(s=>s.state).FirstOrDefault(s=>s.name=="RifleHold") ?? layer.stateMachine.AddState("RifleHold");
+            hold.motion = idle;
+            layer.stateMachine.defaultState = hold;
+            layers[index] = layer;
+            controller.layers = layers;
+            EditorUtility.SetDirty(controller);
         }
 
         static AnimationClip CopyClip(string name,bool loop)

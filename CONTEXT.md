@@ -28,6 +28,8 @@
 - 無線電語音改用真實對講機音效：開頭按鍵喀聲、講話時的靜電底噪、結尾放開按鍵聲（Freesound #810922 CC BY 4.0、#760245 CC0）。
   - #810922 發行時須標示作者，見 `Gameplay/Audio/Boundary/RadioFX/CREDITS.txt`。
 - 字幕分段依序顯示、不標說話者；擊落回放只留側面慢動作。
+- 作戰區改成與部署畫面的戰場地圖同大：飛出地圖邊界才警告（原本邊界內 90m 就警告，南入口常誤觸），回到邊界內 30m 解除。
+- 補給營篝火（`SupplyCamp/Campfire Pit`）改為持續燃燒：三個粒子改為循環＋預熱，移除自動銷毀元件。只改場景實例，共用 WFX Prefab 不動。
 - 已重新烘焙導航（活動點全部可達、NPC 60/60）與遮擋剔除。
 - 待辦：
   - Quest 效能未測。
@@ -58,6 +60,59 @@
   - Play Mode 強制測試加上實跑約 75 秒，Animator 警告為 0。
 - 中途 Unity 關閉，場景曾以二進位格式存檔。比對後只少了人物導航資料，已重新烘焙並以文字格式存回。
 - 詳細紀錄：`Docs/Environment_Audit/2026-11-06/三營套用南營樣板.md`；證據：`Logs/CampTemplates-2026-11-06/`。未 Play 實跑、未建置 Windows、未測 Quest、未 commit。
+
+## 最新完成｜2026-11-10（續）任務目標改用 Quantum 寫實角色、按鈕音效裁剪（未 commit）
+
+- 素材：Fab「Quantum Modular Character Free Sample」。使用者第二次下載的「其它文檔」zip 才有角色 FBX（`fbx_all_assets_extracted/FBX/*.fbx`）；但這次下載把第一次的 PBR 貼圖資料夾覆蓋掉了。FBX 已複製到 `NPC/SourceAssets/QuantumTarget~/fbx/`（Unity 不匯入），貼圖仍待使用者重新下載。
+- Blender（`QuantumTarget~/build_target.py` → `NPC/Quantum/QuantumTarget.fbx`，另存 `quantum_target.blend`）：
+  - 刪除看不到的牙齒；背心 55k → 9k、腰包 → 5k、長褲 → 8k、槍套 → 3.5k、身體 → 15k；共 163k → 66.5k 三角面，高 1.83m。
+  - 骨架 0.01 縮放烘進網格。
+  - 踩到的坑：
+    - 網格「Head」與骨骼「head」在 FBX 中同名，骨骼會消失，因此網格改名 `HeadMesh`。
+    - 匯入時不能勾 ignore_leaf_bones，否則末端的 head 骨骼會被刪掉。
+- Unity：Humanoid Avatar 有效（自動對應 Head=head、Neck=neck_01）。共用 CampNpc 控制器，走路動作與朝向實測正常（腳尖 +Z、左手在 −X，與 Survivalist 一致）。
+  - 誤判紀錄：一度以為身體朝後並轉了 180°；其實是蒙皮網格 bounds 不隨動畫更新造成量測錯誤，已改回。
+- `MR2FLYQuantumTargetSetup`：
+  - 選單 Build：建材質、四種外貌、替換 Target0~3 的 Visual、更新名稱與特徵。只改外貌 Prefab，不動場景。
+  - 選單 Capture Portraits（Play Mode）：拍部署畫面照片。Edit Mode 取樣 Humanoid 動作對這副骨架不可靠（會背對鏡頭），所以改在 Play Mode 實際播放待機動作後拍照。
+  - 有貼圖時自動套用 BaseColor／Unity_Normal／MetallicSmoothness；換色以亮度保留布料細節。沒有貼圖時用接近原色的純色。
+- 四種目標：
+  - 0 鴨舌帽背心兵：帽＋背心＋槍套＋藍色牛仔褲。
+  - 1 無帽背心兵：背心＋綠襯衫＋卡其褲。
+  - 2 鴨舌帽便衣：帽＋藍襯衫＋腿掛槍套，無背心。
+  - 3 無帽便衣：深灰襯衫＋黑褲。
+  - 舊的 Survivalist 目標可從 git 還原。注意：`MR2FLYBattlefieldSetup.BuildAppearances` 仍是舊 Survivalist 流程，重跑整個戰場建置會覆蓋回去。
+- 貼圖（已完成）：使用者重新下載後取 BaseColor／Unity_Normal／MetallicSmoothness 共 41 張（不含牙齒、步槍）。
+  - 原圖都是 4096（501MB），先在專案外用 Blender `resize.py` 縮到 2048，眼睛、睫毛、臂章縮到 1024，共 143MB，才放進 `NPC/Quantum/Textures`。
+  - 金屬貼圖關閉 sRGB；手槍貼圖關鍵字改為 `Pistol_`。
+  - 頭部貼圖有平頭短髮，無帽者不再像光頭。
+  - 這套貼圖的長褲是米色（沒有藍色），目標 01 以換色做成深藍牛仔褲。換色時保留貼圖上方 28%（鞋子、皮帶、金屬扣），避免鞋子跟著變色。
+- 滑鼠移入音效：改用 Freesound #677861 "UI Button Click"（el_boss，CC0）。
+  - 原始 WAV 需要登入，因此取公開的 HQ 預覽 MP3，原檔保存在 `NPC/SourceAssets/UI~/`。
+  - 用 Blender aud 解碼 `make_hover.py`：去掉 MP3 前置靜音、峰值調到 0.4，輸出 `Resources/MR2FLY/UI/Sounds/UIHover.wav`（27.8ms）。
+  - 使用者確認只換目標卡片：新增 `Cue.CardHover`，`MR2FLYUIFeedback` 多一個移入音效欄位（`hoverCue`，有 Tooltip）。
+  - 只有四張目標外貌卡片用新音效，其他 2 個按鈕維持原本合成的移入音（Play 實測：卡片 4、其他 2）。
+- 按鈕音效：`ButtonPush.wav` 原長 0.6 秒，按下聲在 0.24 秒、放開聲在 0.35 秒，所以按「開始」後才聽到、而且延續到動畫中。已裁成 0.236–0.300 秒（只留按下聲，含淡入淡出）。原檔備份在 `NPC/SourceAssets/UI~/ButtonPush_Original.wav`。
+
+## 最新完成｜2026-11-10 士兵持槍動作：Humanoid 走路／蹲下、瞄準抬頭、槍口曳光（未 commit）
+
+- 使用者回饋：士兵動作僵硬、射擊天上無人機不抬頭、子彈不是從槍口射出。
+- 現況：持槍哨兵（LowPolySoldiers_demo，Bip001 骨架）本來就是有效 Humanoid，但只有 3 個戰鬥動畫，走路是放慢的跑步、瞄準與蹲下都是待機。UAL 沒有步槍動畫（只有手槍）。
+- 決策：走路與蹲下改用 UAL 的 Humanoid 全身動畫；新增「RifleUpper」上半身圖層（只含雙臂與手指，遮罩 `RifleUpperMask.mask`）播放持槍待機，讓腿部走路、雙手仍持槍。選單 `MR2FLY/NPC/Upgrade Armed Soldier Animation (Humanoid Layers)` 只改控制器、不動場景；`BuildVisual` 也改用同一套設定。
+- 新元件 `MR2FLYNpcRifleAim`（DutyAgent 啟動時掛到人形 Animator，瞭望員除外）：
+  - 開火或支援時看得到無人機：Humanoid 注視 IK，脊椎 0.8、頭 1，上半身連槍一起仰起瞄向無人機。
+  - 警戒時：只轉頭盯著無人機看到或聽到的位置。
+  - 依當下動作切換上半身圖層權重：持槍動作、倒地、閃避、起身時關閉。
+  - 參數都有中文 Tooltip。
+- 槍口：原本固定在「身體前方 0.4m、高 1.3m」。改為：
+  - 模型內建步槍：啟動時找完全蒙皮在右手、離手最遠的頂點當槍口。
+  - 手持步槍道具：取道具最前端。
+  - 實戰開火與靶場練習的曳光都從槍口沿槍管射出。坦克機槍未改。
+- 驗證（Play，側面攝影機輸出 `.scratch/npc-utility-ai/aimcam_*.png`、`walk_*.png`）：
+  - 無人機在 19–25m、高 12m 時，士兵上半身與槍口明顯仰向天空，紅色標記正好在槍管前端（距右手 0.73m）。
+  - 巡邏士兵走路時腿部正常邁步、雙手持槍，上半身圖層權重 1。
+  - Console 無本次相關例外。`RuntimeActionBindings.json already exists` 是既有的輸入綁定檔問題，與本次無關。
+- 任務目標換 Quantum 模型：Fab 下載的 FBX 格式只有 `sm_rifle.fbx`（步槍）與貼圖，沒有角色模型。待使用者改下載 Unreal Engine 格式，再由我用已安裝的 UE 5.8 匯出 FBX。
 
 ## 最新完成｜2026-11-08（續二）無人機逼近恐懼：拉開距離、依無人機位置躲藏、士兵掩護下反擊（未 commit）
 

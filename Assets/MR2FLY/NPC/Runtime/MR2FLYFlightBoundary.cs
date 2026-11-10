@@ -12,10 +12,10 @@ namespace MR2FLY.NPC
     public sealed class MR2FLYFlightBoundary : MonoBehaviour
     {
         [Header("作戰區範圍")]
-        [Tooltip("離地圖邊界多少公尺內開始警告（往內量）。")]
-        [Min(10f)] [SerializeField] private float warningMargin = 90f;
+        [Tooltip("離地圖邊界多少公尺內開始警告（往內量）。0＝飛出戰場地圖邊界才警告（與部署畫面的戰場地圖同大）。")]
+        [Min(0f)] [SerializeField] private float warningMargin = 0f;
         [Tooltip("回到離邊界多少公尺以上才解除警告；比警告距離大，避免在邊緣反覆觸發。")]
-        [Min(10f)] [SerializeField] private float safeMargin = 140f;
+        [Min(10f)] [SerializeField] private float safeMargin = 30f;
         [Tooltip("超出地圖邊界多少公尺立刻發射飛彈，不等倒數。")]
         [Min(0f)] [SerializeField] private float hardLimit = 150f;
         [Tooltip("開始警告後必須返回的秒數；歸零仍未返回即發射飛彈。")]
@@ -149,7 +149,7 @@ namespace MR2FLY.NPC
                 case Phase.Warning:
                     timeLeft -= Time.deltaTime;
                     if (edge > safeMargin) { Returned(); break; }
-                    if (!warnedAgain && (edge < 0 || timeLeft < returnSeconds * .55f)) { warnedAgain = true; Say(radioWarningAgain, subtitleWarningAgain); }
+                    if (!warnedAgain && (edge < warningMargin - hardLimit * .4f || timeLeft < returnSeconds * .55f)) { warnedAgain = true; Say(radioWarningAgain, subtitleWarningAgain); }
                     if (!warnedFinal && timeLeft < 4f) { warnedFinal = true; Say(radioFinal, subtitleFinal); }
                     if (timeLeft <= 0 || edge < -hardLimit) LaunchMissile();
 

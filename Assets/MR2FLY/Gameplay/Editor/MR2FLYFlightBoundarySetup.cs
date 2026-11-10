@@ -60,6 +60,9 @@ namespace MR2FLY.Gameplay.Editor
             Sub("subtitleReturn", "Copy, Raven One.|You are back inside the operational area. Resume your mission.", "收到，渡鴉一號。|你已返回作戰區域，繼續執行任務。");
             Sub("subtitleDiverted", "Raven One, Command. Missile aborted.|You made it back.|Hear me clearly: leave the operational area again,|and you will be shot down. No warning.", "渡鴉一號，飛彈已中止。|你及時回來了。|聽清楚：再離開作戰區一次，|直接擊落，不會再有警告。");
             so.FindProperty("alarmLoop").objectReferenceValue = null;   // 兩音交替警報像救護車，使用者要求移除
+            // 作戰區＝部署畫面的戰場地圖：飛出地圖邊界才警告，回到邊界內 30m 解除（原本邊界內 90m 就警告，南入口附近常誤觸）
+            so.FindProperty("warningMargin").floatValue = 0f;
+            so.FindProperty("safeMargin").floatValue = 30f;
             so.FindProperty("divertSelfDestructSeconds").floatValue = 7f;   // 中止的飛彈繞到玩家後方才自毀，7 秒為上限
             so.FindProperty("radioVolume").floatValue = .55f;
             so.FindProperty("alarmVolume").floatValue = .16f;

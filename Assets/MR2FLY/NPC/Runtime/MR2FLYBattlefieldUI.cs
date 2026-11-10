@@ -196,7 +196,7 @@ namespace MR2FLY.NPC
                 button.onClick.AddListener(()=>mission.SelectAppearance(index));
                 var glow = Panel("Hover Highlight",card.transform,Vector2.zero,new Vector2(ColumnWidth-6,CardHeight-6),new Color(1,1,1,0));
                 cardFeedback[i] = card.gameObject.AddComponent<MR2FLYUIFeedback>();
-                cardFeedback[i].Initialize(glow.GetComponent<UnityEngine.UI.Image>(),MR2FLYUISound.Cue.Select);
+                cardFeedback[i].Initialize(glow.GetComponent<UnityEngine.UI.Image>(),MR2FLYUISound.Cue.Select,MR2FLYUISound.Cue.CardHover);
                 var number = Label((i+1).ToString("00"),card.transform,new Vector2(-half+44,0),new Vector2(42,50),27,MR2FLYFonts.Numeric);
                 number.color = Muted; number.gameObject.name = "Number";
                 Photo(card.transform,appearances[i].Portrait,new Vector2(-half+142,0),new Vector2(104,CardHeight-4));

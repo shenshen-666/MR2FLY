@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c40d2897f9c33c242810d5a06c81a349, type: 3}
   m_Name: Target2
   m_EditorClassIdentifier: 
-  displayName: "\u7121\u5E3D\u806F\u7D61\u54E1"
-  visualTraits: "\u7121\u5E3D\u77ED\u9AEE \uFF0B \u5927\u578B\u80CC\u5305"
+  displayName: "\u9D28\u820C\u5E3D\u4FBF\u8863"
+  visualTraits: "\u7C73\u8272\u9D28\u820C\u5E3D \uFF0B \u85CD\u8272\u6372\u8896\u896F\u886B\uFF08\u7121\u80CC\u5FC3\uFF09\uFF0B
+    \u7C73\u8272\u9577\u8932 \uFF0B \u817F\u639B\u69CD\u5957"
   prefab: {fileID: 4469638314392664679, guid: 7811f2b7a15bdef45b047e1db452e4d0, type: 3}
   portrait: {fileID: 2800000, guid: 5beb3b663cd13f74b8419988b778f5d8, type: 3}

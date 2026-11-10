@@ -70,6 +70,7 @@ namespace MR2FLY.NPC
         private NavMeshAgent agent;
         private Animator animator;
         private MR2FLYNpcGrounding grounding;
+        private MR2FLYNpcRifleAim rifleAim;
         private float nextSense, lastContact, nextMove, nextShot, nextShout, shoutUntil;
         private float confidence, sightEvidence, nextHelp, callUntil, dodgeUntil, nextDodge, previousAcceleration;
         private float safeSince, engagedSince, nextArmorRequest, lastSeen = -99f;
@@ -88,6 +89,8 @@ namespace MR2FLY.NPC
 
         public NpcReaction Reaction { get; private set; }
         public Vector3 LastKnownPosition { get; private set; }
+        /// <summary>要看／瞄的位置：看得到就是無人機本身，否則是最後掌握的位置。</summary>
+        public Vector3 ThreatPoint => HasVisualContact && mission != null ? mission.Drone.transform.position : LastKnownPosition;
         public float Confidence => Knowledge;
         public ThreatSource Source => source;
         public int ShotsFired { get; private set; }
@@ -504,7 +507,9 @@ namespace MR2FLY.NPC
             {
                 nextShot = Time.time+Random.Range(1.1f,1.6f);
                 ShotsFired++;
-                Vector3 muzzle = transform.position+Vector3.up*1.3f+transform.forward*0.4f;
+                if (rifleAim==null && animator!=null) rifleAim = animator.GetComponent<MR2FLYNpcRifleAim>();
+                // 從實際槍口射出（模型內建步槍取槍身最前端頂點，手持道具取道具前端）
+                Vector3 muzzle = rifleAim!=null ? rifleAim.Muzzle : transform.position+Vector3.up*1.3f+transform.forward*0.4f;
                 bool hit = mission.TryHitDrone(muzzle,hitChance,fireRange);
                 if (hit) ShotsHit++;
                 var tracer = new GameObject("NPC Rifle Tracer").AddComponent<LineRenderer>();

@@ -168,14 +168,18 @@ namespace MR2FLY.NPC
 
             if (skip)
             {
-                // 跳過：0.4 秒淡黑並收音樂
-                float from = fade.color.a, v0 = source.volume;
+                // 跳過：0.4 秒淡黑並收音樂；標題在黑幕之上，要跟著一起變暗淡出，不能停在畫面上
+                float from = fade.color.a, v0 = source.volume, title0 = titleGroup.alpha, caption0 = caption.color.a;
                 for (float s = 0; s < .4f; s += Time.unscaledDeltaTime)
                 {
-                    fade.color = new Color(0, 0, 0, Mathf.Lerp(from, 1, s / .4f));
-                    source.volume = Mathf.Lerp(v0, 0, s / .4f);
+                    float u = s / .4f;
+                    fade.color = new Color(0, 0, 0, Mathf.Lerp(from, 1, u));
+                    source.volume = Mathf.Lerp(v0, 0, u);
+                    titleGroup.alpha = Mathf.Lerp(title0, 0, Smooth(u));
+                    var c = caption.color; c.a = Mathf.Lerp(caption0, 0, u); caption.color = c;
                     yield return null;
                 }
+                titleGroup.alpha = 0;
             }
             fade.color = Color.black;
             driving = false;

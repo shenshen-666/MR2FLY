@@ -249,6 +249,9 @@ namespace MR2FLY.NPC
             movingPriority = Mathf.Clamp(agent.avoidancePriority, 30, 70);
             agent.avoidancePriority = movingPriority;
             if (animator != null && animator.GetComponent<MR2FLYNpcGrounding>() == null) animator.gameObject.AddComponent<MR2FLYNpcGrounding>();
+            // 持槍姿態：瞄準時抬頭仰身、警戒時轉頭盯無人機、走路蹲下時上半身維持持槍
+            if (animator != null && animator.isHuman && animator.GetComponent<MR2FLYNpcRifleAim>() == null && animator.GetComponent<MR2FLYTowerLookout>() == null)
+                animator.gameObject.AddComponent<MR2FLYNpcRifleAim>();
             handProps = animator != null ? animator.GetComponent<MR2FLYNpcHandProps>() : null;
             // 物理布偶（第一次被炸到時才真正建立骨架剛體）
             ragdollRef = GetComponent<MR2FLYNpcRagdoll>() ?? gameObject.AddComponent<MR2FLYNpcRagdoll>();
@@ -558,9 +561,12 @@ namespace MR2FLY.NPC
                         var tracer = new GameObject("Practice Tracer").AddComponent<LineRenderer>();
                         tracer.sharedMaterial = missionCache.WarningShotMaterial;
                         tracer.startWidth = .025f; tracer.endWidth = .008f; tracer.positionCount = 2;
-                        Vector3 muzzle = transform.position + Vector3.up * 1.4f + transform.forward * .5f;
+                        // 從實際槍口沿槍管方向射出
+                        var aim = animator != null ? animator.GetComponent<MR2FLYNpcRifleAim>() : null;
+                        Vector3 muzzle = aim != null ? aim.Muzzle : transform.position + Vector3.up * 1.4f + transform.forward * .5f;
+                        Vector3 barrel = aim != null ? aim.BarrelDirection : transform.forward;
                         tracer.SetPosition(0, muzzle);
-                        tracer.SetPosition(1, muzzle + transform.forward * 14f + Random.insideUnitSphere * .3f);
+                        tracer.SetPosition(1, muzzle + barrel * 14f + Random.insideUnitSphere * .3f);
                         Destroy(tracer.gameObject, .05f);
                     }
                 }

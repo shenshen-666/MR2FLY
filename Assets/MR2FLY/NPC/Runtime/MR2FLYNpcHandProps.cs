@@ -50,6 +50,9 @@ namespace MR2FLY.NPC
             }
         }
 
+        /// <summary>目前手上顯示中的步槍道具（沒有則為 null）。</summary>
+        public Transform Rifle => propSet != null && propSet.rifle != null && instances.TryGetValue(propSet.rifle, out var gun) && gun.activeSelf ? gun.transform : null;
+
         /// <summary>持槍時把一般動作換成持步槍版本；Animator 沒有該狀態時維持原狀。</summary>
         public string MapState(string state)
         {

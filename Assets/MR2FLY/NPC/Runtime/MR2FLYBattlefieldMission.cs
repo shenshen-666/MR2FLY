@@ -147,6 +147,8 @@ namespace MR2FLY.NPC
         public IReadOnlyList<MR2FLYNpcDutyAgent> Roster => roster;
         public MR2FLYDroneController Drone => drone;
         public MR2FLYNpcAppearance[] Appearances => appearances;
+        /// <summary>簡報中選定的目標外觀（無人機 AI 以它建立外貌參考圖庫）。</summary>
+        public MR2FLYNpcAppearance SelectedAppearance => appearances != null && appearanceIndex >= 0 && appearanceIndex < appearances.Length ? appearances[appearanceIndex] : null;
         public float DeploymentRadius => deploymentRadius;
         public Vector2 DeploymentMapSize => new Vector2(terrain.terrainData.size.x,terrain.terrainData.size.z);
         public int TargetScore => targetScore;

@@ -18,15 +18,17 @@ namespace MR2FLY.NPC
         [Range(0,.6f)] [SerializeField] private float flashAlpha = .22f;
         [Tooltip("點擊時播放的音效種類。")]
         [SerializeField] private MR2FLYUISound.Cue clickCue = MR2FLYUISound.Cue.Select;
+        [Tooltip("滑鼠移入時播放的音效種類。")]
+        [SerializeField] private MR2FLYUISound.Cue hoverCue = MR2FLYUISound.Cue.Hover;
 
         private UnityEngine.UI.Graphic highlight;
         private UnityEngine.UI.Selectable selectable;
         private bool hovered, pressed;
         private float glow;
 
-        public void Initialize(UnityEngine.UI.Graphic highlightLayer,MR2FLYUISound.Cue cue)
+        public void Initialize(UnityEngine.UI.Graphic highlightLayer,MR2FLYUISound.Cue cue,MR2FLYUISound.Cue hover = MR2FLYUISound.Cue.Hover)
         {
-            highlight = highlightLayer; clickCue = cue;
+            highlight = highlightLayer; clickCue = cue; hoverCue = hover;
             selectable = GetComponent<UnityEngine.UI.Selectable>();
             if (highlight != null) SetGlow(0);
         }
@@ -39,7 +41,7 @@ namespace MR2FLY.NPC
         public void OnPointerEnter(PointerEventData data)
         {
             hovered = true;
-            if (Interactable) MR2FLYUISound.Play(MR2FLYUISound.Cue.Hover);
+            if (Interactable) MR2FLYUISound.Play(hoverCue);
         }
         public void OnPointerExit(PointerEventData data) { hovered = pressed = false; }
         public void OnPointerDown(PointerEventData data) { pressed = true; }
@@ -75,7 +77,7 @@ namespace MR2FLY.NPC
     /// <summary>程式產生的介面音效（不需額外音檔）：移入、選取、確認、拒絕。</summary>
     public static class MR2FLYUISound
     {
-        public enum Cue { Hover, Select, Confirm, Deny }
+        public enum Cue { Hover, Select, Confirm, Deny, CardHover }
         private static AudioSource source;
         private static AudioClip[] clips;
         /// <summary>介面音效總音量（0–1），由 MR2FLYBattlefieldUI 設定。</summary>
@@ -92,11 +94,18 @@ namespace MR2FLY.NPC
                     Tone("UI Select",.09f,t=>Mathf.Sin(t*2*Mathf.PI*(t<.04f ? 880 : 1320))*Mathf.Exp(-t*30)*.5f),
                     Tone("UI Confirm",.22f,t=>Mathf.Sin(t*2*Mathf.PI*(520+t*2600))*Mathf.Clamp01(t*60)*Mathf.Exp(-t*11)*.55f),
                     Tone("UI Deny",.16f,t=>Mathf.Sign(Mathf.Sin(t*2*Mathf.PI*170))*Mathf.Exp(-t*14)*.22f),
+                    Tone("UI Card Hover",.025f,t=>Mathf.Sin(t*2*Mathf.PI*2400)*Mathf.Exp(-t*160)*.35f),
                 };
             // 按鈕按下音效：有放入實錄音檔就取代程式合成的選取／確認音
             var press = Resources.Load<AudioClip>(PressClipPath);
             if (press != null) clips[(int)Cue.Select] = clips[(int)Cue.Confirm] = press;
+            // 目標外貌卡片的滑鼠移入音效：有實錄音檔就取代（其他按鈕維持原本的移入音）
+            var hover = Resources.Load<AudioClip>(HoverClipPath);
+            if (hover != null) clips[(int)Cue.CardHover] = hover;
         }
+
+        /// <summary>目標卡片滑鼠移入音效的 Resources 路徑（Freesound #677861 "UI Button Click" by el_boss，CC0；已去除 MP3 前置靜音）。</summary>
+        public const string HoverClipPath = "MR2FLY/UI/Sounds/UIHover";
 
         /// <summary>按鈕按下音效的 Resources 路徑（Freesound #635915 "Button Push" by earth_cord，CC0）。</summary>
         public const string PressClipPath = "MR2FLY/UI/Sounds/ButtonPush";

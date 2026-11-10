@@ -1,0 +1,4 @@
+yolov8n-pose.onnx
+來源：https://huggingface.co/Xenova/yolov8n-pose （onnx/model.onnx，原始模型為 Ultralytics YOLOv8n-pose）
+授權：AGPL-3.0。遊戲若對外發布，須依 AGPL-3.0 公開原始碼，或向 Ultralytics 購買商業授權。
+下載日期：2026-11-10

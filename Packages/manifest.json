@@ -11,6 +11,7 @@
   "dependencies": {
     "com.cesium.unity": "1.24.0",
     "com.meta.xr.sdk.all": "83.0.1",
+    "com.unity.ai.inference": "2.2.2",
     "com.unity.ai.navigation": "2.0.9",
     "com.unity.cinemachine": "3.1.7",
     "com.unity.collab-proxy": "2.9.3",
