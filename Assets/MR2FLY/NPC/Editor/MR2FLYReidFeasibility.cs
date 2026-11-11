@@ -114,14 +114,13 @@ namespace MR2FLY.NPC.Editor
 
             // 參考圖庫：8 個方位、空拍俯角 35°、距離 25 公尺。
             var gallery = new List<float[]>();
+            var galleryColor = new List<float[]>();
             for (int i=0;i<8;i++)
             {
                 var e = Capture(cam,rt,double_.transform,i*45f,25f,35f,i==0 ? "Logs/AI-Reid-Gallery.png" : null);
-                if (e!=null) gallery.Add(e);
+                if (e!=null) { gallery.Add(e); galleryColor.Add(lastColor); }
             }
-            var portrait = mission.Appearances[0].Portrait;
-            float[] portraitEmbed = portrait!=null ? encoder.Embed(portrait,new Rect(0,0,portrait.width,portrait.height)) : null;
-            sb.AppendLine($"參考圖庫：{gallery.Count}/8 個角度框到人形；簡報照片 {(portraitEmbed!=null?"有":"無")}");
+            sb.AppendLine($"參考圖庫：{gallery.Count}/8 個角度框到人形；顏色樣本 {galleryColor.Count}");
             double_.SetActive(false);
             if (gallery.Count==0) throw new Exception("參考圖庫沒有框到任何人形。");
 
@@ -137,14 +136,14 @@ namespace MR2FLY.NPC.Editor
                     var e = Capture(cam,rt,npc.transform,yaw,dist,35f,npc==target && yaw==20f ? "Logs/AI-Reid-Target.png" : null);
                     if (e==null) continue;
                     float gal = gallery.Max(g=>MR2FLYReidEncoder.Similarity(g,e));
-                    float por = portraitEmbed!=null ? MR2FLYReidEncoder.Similarity(portraitEmbed,e) : 0;
+                    float por = galleryColor.Max(g=>MR2FLYReidEncoder.ColorSimilarity(g,lastColor));
                     results.Add((npc.name+$" @{yaw:0}°/{dist:0}m",npc==target,gal,por));
                 }
             }
 
             sb.AppendLine("\n依「與參考圖庫最高相似度」排序（★ = 任務目標）：");
             foreach (var r in results.OrderByDescending(r=>r.gal))
-                sb.AppendLine($"  {(r.isTarget?"★":" ")} 圖庫 {r.gal:0.000}  照片 {r.por:0.000}  {r.name}");
+                sb.AppendLine($"  {(r.isTarget?"★":" ")} 圖庫 {r.gal:0.000}  顏色 {r.por:0.000}  合計 {r.gal+r.por:0.000}  {r.name}");
             var t = results.Where(r=>r.isTarget).ToList(); var o = results.Where(r=>!r.isTarget).ToList();
             if (t.Count>0 && o.Count>0)
             {
@@ -153,13 +152,16 @@ namespace MR2FLY.NPC.Editor
                 sb.AppendLine($"其他人 {o.Count} 次：圖庫相似度 最高 {oMax:0.000} 平均 {o.Average(r=>r.gal):0.000}");
                 sb.AppendLine(tMin>oMax ? $"結論：可完全分開（間隔 {tMin-oMax:0.000}）" :
                     $"結論：有重疊；高於目標最低值的其他人拍攝 {o.Count(r=>r.gal>=tMin)} 次");
-                sb.AppendLine($"簡報照片：目標平均 {t.Average(r=>r.por):0.000}，其他人平均 {o.Average(r=>r.por):0.000}，其他人最高 {o.Max(r=>r.por):0.000}");
+                sb.AppendLine($"衣服顏色：目標 最低 {t.Min(r=>r.por):0.000} 平均 {t.Average(r=>r.por):0.000}；其他人 最高 {o.Max(r=>r.por):0.000} 平均 {o.Average(r=>r.por):0.000}");
+                float tc = t.Min(r=>r.gal+r.por), oc = o.Max(r=>r.gal+r.por);
+                sb.AppendLine($"外觀＋顏色合計：目標最低 {tc:0.000}，其他人最高 {oc:0.000} → {(tc>oc ? "可完全分開" : "仍有重疊")}");
             }
             File.AppendAllText(Report,sb.ToString());
             Object.Destroy(cam.gameObject); rt.Release();
         }
 
         /// <summary>從指定方位與距離拍一張 640 影像，YOLO 找出包含該人胸口的人形框，再算外觀特徵。</summary>
+        static float[] lastColor;
         static float[] Capture(Camera cam,RenderTexture rt,Transform who,float yaw,float dist,float pitch,string save)
         {
             Vector3 chest = who.position+Vector3.up*1.1f;
@@ -176,7 +178,14 @@ namespace MR2FLY.NPC.Editor
             float[] e = null;
             if (hit.keypoints!=null)
             {
-                e = encoder.Embed(rt,hit.box);
+                e = encoder.Embed(rt,hit.box,out lastColor);
+                if (save!=null)
+                {
+                    // 檢查 GPU 非同步讀回與同步讀回的上下方向是否一致（遊戲中用非同步）。
+                    var req = UnityEngine.Rendering.AsyncGPUReadback.Request(encoder.LastCrop,0,TextureFormat.RGBA32); req.WaitForCompletion();
+                    var asyncColor = MR2FLYReidEncoder.ColorSignature(req.GetData<Color32>().ToArray(),true);
+                    File.AppendAllText(Report,$"讀回方向檢查（{save}）：非同步與同步顏色相似度 {MR2FLYReidEncoder.ColorSimilarity(asyncColor,lastColor):0.000}（1 = 一致）\n");
+                }
                 if (save!=null)
                 {
                     var c = encoder.LastCrop; var ct = new Texture2D(c.width,c.height,TextureFormat.RGBA32,false);

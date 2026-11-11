@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Unity.InferenceEngine;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace MR2FLY.NPC
 {
@@ -13,9 +14,9 @@ namespace MR2FLY.NPC
         public Vector3 ground;
         public Vector3 velocity, samplePos;
         public float sampleTime = -1;
-        /// <summary>AI 依外貌判定為任務目標（外觀相似度平均達門檻）。</summary>
+        /// <summary>AI 依外貌判定為任務目標（訓練好的辨識器機率平均達門檻）。</summary>
         public bool isTarget;
-        /// <summary>與目標參考圖庫的外觀相似度：累計值與次數（取平均，較舊的觀測會逐漸淡出）。</summary>
+        /// <summary>辨識器判定「是任務目標」的機率：累計值與次數（取平均，較舊的觀測會逐漸淡出）。</summary>
         public float similaritySum;
         public int similarityCount;
         public float Similarity => similarityCount > 0 ? similaritySum / similarityCount : 0f;
@@ -38,7 +39,7 @@ namespace MR2FLY.NPC
 
     /// <summary>
     /// 無人機 AI 視覺：以一台與飛行鏡頭同軸、視角較窄的感測鏡頭拍攝中央掃描圈，
-    /// 交給 YOLOv8n-pose 模型找出人形與骨架，再追蹤其位置、移動與姿勢；並以 OSNet 比對外貌，認出任務目標。
+    /// 交給 YOLOv8n-pose 模型找出人形與骨架，再追蹤其位置、移動與姿勢；並以 OSNet 外觀特徵＋衣服顏色，交給以遊戲畫面訓練的辨識器認出任務目標。
     /// 不讀取任何人物物件、Tag 或名單；只使用影像、無人機自身姿態與地形高度。
     /// </summary>
     public sealed class MR2FLYAiVision : MonoBehaviour
@@ -66,25 +67,28 @@ namespace MR2FLY.NPC
         [Tooltip("兩手腕水平間距小於肩寬的多少倍時判定為持槍（握槍時雙手靠攏約 0.6，自然垂手約 1.5）。")]
         [Range(.3f,1.5f)] [SerializeField] private float holdWristSpread = 1f;
         [Header("外貌辨識（任務目標）")]
-        [Tooltip("與目標參考圖庫的平均外觀相似度達到多少即判定為任務目標（可行性測試：目標約 0.91，最像的其他人約 0.86）。")]
-        [Range(.5f,.99f)] [SerializeField] private float targetSimilarity = .89f;
+        [Tooltip("辨識器判定為任務目標的平均機率門檻（0–1）。訓練測驗：門檻 0.8 時目標認出 89–100%、其他人員誤認 0%。")]
+        [Range(.5f,.99f)] [SerializeField] private float targetProbability = .8f;
         [Tooltip("至少累積幾次外觀比對才下判斷（看越多次越準）。")]
         [Range(1,10)] [SerializeField] private int targetMinSamples = 3;
         [Tooltip("人形框在感測影像中至少多高（像素）才做外觀比對；太小時細節不足容易誤判。")]
         [Range(16,200)] [SerializeField] private float reidMinHeight = 40f;
-        [Tooltip("參考圖庫的拍攝距離（公尺）與俯角（度），模擬無人機空拍視角。")]
-        [SerializeField] private Vector2 galleryDistancePitch = new Vector2(25f,35f);
 
         private const float StandingHeight = 1.75f;
         private const int SimilarityWindow = 8;
         private MR2FLYReidEncoder encoder;
-        private readonly List<float[]> gallery = new List<float[]>();
-        private bool buildingGallery;
 
-        /// <summary>目標參考圖庫已建立的外觀特徵數（供驗證使用）。</summary>
-        public int GalleryCount => gallery.Count;
-        /// <summary>參考圖庫是否建立完成（建立期間暫停掃描）。</summary>
-        public bool GalleryReady => !buildingGallery;
+        /// <summary>
+        /// 任務目標辨識器（MR2FLY/AI/Train Target Classifier 以遊戲畫面訓練）：
+        /// 四種目標外觀各一組邏輯迴歸權重，輸入為 OSNet 外觀特徵＋衣服顏色，先以 mean/std 標準化。
+        /// </summary>
+        [System.Serializable]
+        private sealed class TargetClassifier { public int classes; public string[] names; public float[] mean, std, weights; }
+        private TargetClassifier classifier;
+        private int targetClass = -1;
+
+        /// <summary>任務目標辨識器是否已載入且對應到本次目標外觀（供驗證使用）。</summary>
+        public bool Ready => classifier != null && targetClass >= 0;
 
         private const int Tile = MR2FLYPoseDetector.InputSize;
         private int SensorSize => sensorResolution;
@@ -110,13 +114,19 @@ namespace MR2FLY.NPC
         /// <summary>最近一次的感測影像（供驗證截圖）。</summary>
         public RenderTexture SensorImage => sensorImage;
 
-        /// <param name="targetAppearance">簡報中的目標外觀；用來建立外貌參考圖庫。</param>
+        /// <param name="targetAppearance">簡報中的目標外觀；決定要用哪一組辨識器權重。</param>
         public void Begin(Camera flightCamera,MR2FLYNpcAppearance targetAppearance)
         {
             view = flightCamera;
             tracks.Clear();
             if (encoder == null) encoder = new MR2FLYReidEncoder(Resources.Load<ModelAsset>("MR2FLY/AI/osnet"),
                 SystemInfo.supportsComputeShaders ? BackendType.GPUCompute : BackendType.CPU);
+            if (classifier == null)
+            {
+                var json = Resources.Load<TextAsset>("MR2FLY/AI/target-classifier");
+                if (json != null) classifier = JsonUtility.FromJson<TargetClassifier>(json.text);
+            }
+            targetClass = classifier != null && targetAppearance != null ? System.Array.IndexOf(classifier.names,targetAppearance.name) : -1;
             if (detector == null)
             {
                 var model = Resources.Load<ModelAsset>("MR2FLY/AI/yolov8n-pose");
@@ -128,89 +138,77 @@ namespace MR2FLY.NPC
                 tileImage = new RenderTexture(Tile,Tile,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB) { name = "AI Sensor Tile" };
             }
             tileIndex = 0;
+            pendingReid = null;
             if (sensor == null)
             {
                 sensor = new GameObject("AI Sensor Camera").AddComponent<Camera>();
                 sensor.enabled = false;
             }
             sensor.transform.SetParent(view.transform,false);
-            StopAllCoroutines();
-            StartCoroutine(BuildGallery(targetAppearance));
         }
 
-        /// <summary>
-        /// 目標外貌參考圖庫：把簡報中的目標外觀在地圖角落放一個分身，從 8 個方位以空拍視角拍攝，
-        /// 經同一套 YOLO 框選與 OSNet 算出外觀特徵後移除分身。相當於任務簡報給的目標影像。
-        /// </summary>
-        private System.Collections.IEnumerator BuildGallery(MR2FLYNpcAppearance appearance)
+        /// <summary>AI 用的鏡頭不需要陰影、後製與反鋸齒，關掉以降低每次拍攝的負擔（訓練資料也以相同設定拍攝）。</summary>
+        public static void Lighten(Camera cam)
         {
-            gallery.Clear();
-            if (appearance == null || appearance.Prefab == null || Terrain.activeTerrain == null) yield break;
-            buildingGallery = true;
-            while (detector.Busy) { detector.TryCollect(out _); yield return null; }
-            var terrain = Terrain.activeTerrain;
-            Vector3 spot = terrain.transform.position+new Vector3(12,0,12);
-            spot.y = terrain.SampleHeight(spot)+terrain.transform.position.y;
-            var model = Instantiate(appearance.Prefab,spot,Quaternion.identity);
-            model.name = "AI Reference Double";
-            foreach (var c in model.GetComponentsInChildren<Collider>()) c.enabled = false;
-            yield return new WaitForSeconds(.6f);   // 讓待機動畫進入穩定姿勢
+            cam.allowMSAA = false; cam.allowHDR = false;
+            var data = cam.GetUniversalAdditionalCameraData();
+            data.renderShadows = false; data.renderPostProcessing = false;
+            data.antialiasing = AntialiasingMode.None;
+        }
 
-            var cam = new GameObject("AI Reference Camera").AddComponent<Camera>();
-            cam.CopyFrom(view); cam.enabled = false; cam.fieldOfView = 12; cam.aspect = 1;
-            var rt = new RenderTexture(Tile,Tile,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
-            var tex = new Texture2D(Tile,Tile,TextureFormat.RGBA32,false);
-            cam.targetTexture = rt;
-            Vector3 chest = spot+Vector3.up*1.1f;
-            for (int i=0;i<8;i++)
+        // 在偵測框上做一次外貌辨識，累積到該追蹤（只保留最近幾次的平均）。
+        private void CompareAppearance(AiVisionTrack track,float[] e,float[] color)
+        {
+            if (!Ready || color == null) return;
+            int dim = e.Length+color.Length, offset = targetClass*(dim+1);
+            if (dim != classifier.mean.Length || offset+dim >= classifier.weights.Length)
             {
-                Vector3 dir = Quaternion.Euler(galleryDistancePitch.y,i*45f,0)*Vector3.forward;
-                cam.transform.SetPositionAndRotation(chest-dir*galleryDistancePitch.x,Quaternion.LookRotation(dir));
-                cam.Render();
-                RenderTexture.active = rt; tex.ReadPixels(new Rect(0,0,Tile,Tile),0,0); tex.Apply(); RenderTexture.active = null;
-                var found = detector.Detect(tex,.3f);
-                if (found.Count>0)
-                {
-                    var best = found[0];
-                    foreach (var d in found) if (Vector2.Distance(d.box.center,Vector2.one*Tile*.5f)<Vector2.Distance(best.box.center,Vector2.one*Tile*.5f)) best = d;
-                    gallery.Add(encoder.Embed(rt,best.box));
-                }
-                yield return null;
+                Debug.LogWarning($"[AI] 辨識器特徵數不符：外觀 {e.Length}＋顏色 {color.Length}，辨識器 {classifier.mean.Length}，類別 {targetClass}，權重 {classifier.weights.Length}");
+                return;
             }
-            Destroy(tex); rt.Release(); Destroy(cam.gameObject); Destroy(model);
-            buildingGallery = false;
-        }
-
-        // 在偵測框上做一次外觀比對，累積到該追蹤（只保留最近幾次的平均）。
-        private void CompareAppearance(AiVisionTrack track,Rect box)
-        {
-            var e = encoder.Embed(sensorImage,box);
-            float best = -1;
-            foreach (var g in gallery) best = Mathf.Max(best,MR2FLYReidEncoder.Similarity(g,e));
+            float z = classifier.weights[offset+dim];
+            for (int i=0;i<dim;i++)
+            {
+                float x = i<e.Length ? e[i] : color[i-e.Length];
+                z += classifier.weights[offset+i]*(x-classifier.mean[i])/classifier.std[i];
+            }
+            float probability = 1f/(1f+Mathf.Exp(-z));
             if (track.similarityCount>=SimilarityWindow)
             {
                 track.similaritySum *= (SimilarityWindow-1f)/SimilarityWindow;
                 track.similarityCount = SimilarityWindow-1;
             }
-            track.similaritySum += best; track.similarityCount++;
+            track.similaritySum += probability; track.similarityCount++;
             // 判定有遲滯，避免在門檻附近閃爍。
-            float threshold = track.isTarget ? targetSimilarity-.02f : targetSimilarity;
+            float threshold = track.isTarget ? targetProbability-.1f : targetProbability;
             track.isTarget = track.similarityCount>=targetMinSamples && track.Similarity>=threshold;
         }
 
         /// <param name="canvasScale">畫布縮放（1080p 畫布像素轉螢幕像素）。</param>
         public void Tick(float canvasScale)
         {
-            if (view == null || detector == null) return;
-            if (detector.TryCollect(out var found,minConfidence)) Integrate(found);
-            if (!buildingGallery && !detector.Busy && Time.time>=nextShot)
+            if (view == null || detector == null || Paused) return;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            if (encoder.TryCollect(out var feature,out var color) && pendingReid != null) { CompareAppearance(pendingReid,feature,color); pendingReid = null; }
+            if (detector.TryCollect(out var found,minConfidence)) { Integrate(found); Record(0,watch); }
+            if (!detector.Busy && Time.time>=nextShot)
             {
                 nextShot = Time.time+inferenceInterval;
-                if (tileIndex == 0) Shoot(canvasScale);
-                ScheduleTile(tileIndex);
+                if (tileIndex == 0) { watch.Restart(); Shoot(canvasScale); Record(1,watch); }
+                watch.Restart(); ScheduleTile(tileIndex); Record(2,watch);
                 tileIndex = (tileIndex+1)%4;
             }
             Expire();
+        }
+
+        /// <summary>暫停 AI 掃描（供效能比較）。</summary>
+        public bool Paused { get; set; }
+        /// <summary>主執行緒耗時統計（毫秒）：0 取回結果＋追蹤／外貌比對、1 感測影像渲染、2 送出推論。[類別] = (總計, 最大, 次數)。</summary>
+        public readonly double[,] Timing = new double[3,3];
+        private void Record(int kind,System.Diagnostics.Stopwatch watch)
+        {
+            double ms = watch.Elapsed.TotalMilliseconds;
+            Timing[kind,0] += ms; Timing[kind,1] = System.Math.Max(Timing[kind,1],ms); Timing[kind,2]++;
         }
 
         // 感測影像切成 2x2 個 640 區塊（彼此重疊），輪流送進模型；區塊座標為影像左上原點。
@@ -227,6 +225,7 @@ namespace MR2FLY.NPC
         private void Shoot(float canvasScale)
         {
             sensor.CopyFrom(view);
+            Lighten(sensor);
             sensor.transform.SetPositionAndRotation(view.transform.position,view.transform.rotation);
             float circleScreen = scanRadius*2f*canvasScale;                   // 掃描圈直徑（螢幕像素）
             float viewTanHalf = Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad);
@@ -291,14 +290,15 @@ namespace MR2FLY.NPC
                 UpdatePosture(best,Classify(d.keypoints,ratio));
                 if (best.hits>=confirmHits) best.Confirmed = true;
                 // 每批只做一次外觀比對（同步推論較耗時），優先比對過最少次的人。
-                if (gallery.Count>0 && best.Confirmed && d.box.height>=reidMinHeight &&
+                if (Ready && best.Confirmed && d.box.height>=reidMinHeight &&
                     (reidTrack == null || best.similarityCount<reidTrack.similarityCount)) { reidTrack = best; reidBox = d.box; }
             }
-            if (reidTrack != null) CompareAppearance(reidTrack,reidBox);
+            // 外觀比對以非同步送出，結果在之後的幀取回。
+            if (reidTrack != null && !encoder.Busy) { encoder.Schedule(sensorImage,reidBox); pendingReid = reidTrack; }
             reidTrack = null;
         }
 
-        private AiVisionTrack reidTrack;
+        private AiVisionTrack reidTrack, pendingReid;
         private Rect reidBox;
 
         // 區塊座標轉回整張感測影像座標。

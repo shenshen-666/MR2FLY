@@ -372,6 +372,8 @@ namespace MR2FLY.NPC
             flightCamera = mission.Drone.GetComponentInChildren<Camera>();
             flightBody = mission.Drone.GetComponent<Rigidbody>();
             flightCameraData = flightCamera.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            // 飛行畫面不使用後製，HDR 只會白白增加畫面成本；開場過場需要時由過場自行開啟。
+            flightCamera.allowHDR = false;
             originalColorOption = flightCameraData.requiresColorOption;
             reticleFocus = reticleMotion = 0;
             optics.Begin(flightCamera);

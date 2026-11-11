@@ -133,7 +133,7 @@ namespace MR2FLY.Gameplay.Editor
                 var motor = root.AddComponent<AudioSource>();
                 motor.clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{Audio}/missile_motor.wav");
                 motor.loop = true; motor.playOnAwake = false; motor.spatialBlend = 1f; motor.dopplerLevel = 1.2f;
-                motor.rolloffMode = AudioRolloffMode.Logarithmic; motor.minDistance = 40f; motor.maxDistance = 1500f; motor.volume = 1f;
+                motor.rolloffMode = AudioRolloffMode.Logarithmic; motor.minDistance = 70f;   // 使用者：飛行聲再大一點（40→70m，遠處約 +5dB） motor.maxDistance = 1500f; motor.volume = 1f;
 
                 var missile = root.AddComponent<MR2FLYBoundaryMissile>();
                 var so = new SerializedObject(missile);

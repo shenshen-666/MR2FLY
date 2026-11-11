@@ -115,6 +115,8 @@ namespace MR2FLY.NPC
             cam.gameObject.SetActive(true);
             cam.enabled = true;
             float oldFov = cam.fieldOfView, oldFar = cam.farClipPlane;
+            bool oldHdr = cam.allowHDR;
+            cam.allowHDR = true;   // 過場的調色與曝光需要 HDR
             cam.farClipPlane = Mathf.Max(oldFar, 3000f);
             var camData = cam.GetComponent<UniversalAdditionalCameraData>();
             bool oldPost = camData != null && camData.renderPostProcessing;
@@ -184,7 +186,7 @@ namespace MR2FLY.NPC
             fade.color = Color.black;
             driving = false;
 
-            cam.fieldOfView = oldFov; cam.farClipPlane = oldFar;
+            cam.fieldOfView = oldFov; cam.farClipPlane = oldFar; cam.allowHDR = oldHdr;
             if (camData != null) camData.renderPostProcessing = oldPost;
             if (grade != null) Destroy(grade.gameObject);
             if (gradeProfile != null) Destroy(gradeProfile);

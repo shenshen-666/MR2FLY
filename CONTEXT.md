@@ -29,6 +29,7 @@
   - #810922 發行時須標示作者，見 `Gameplay/Audio/Boundary/RadioFX/CREDITS.txt`。
 - 字幕分段依序顯示、不標說話者；擊落回放只留側面慢動作。
 - 作戰區改成與部署畫面的戰場地圖同大：飛出地圖邊界才警告（原本邊界內 90m 就警告，南入口常誤觸），回到邊界內 30m 解除。
+- 飛彈引擎聲：3D 音源的不衰減距離 40→70m（遠處約 +5dB）。已改 `MR2FLYFlightBoundarySetup` 並重跑 `Apply Flight Boundary`，Prefab 已套用（MinDistance 70）。
 - 補給營篝火（`SupplyCamp/Campfire Pit`）改為持續燃燒：三個粒子改為循環＋預熱，移除自動銷毀元件。只改場景實例，共用 WFX Prefab 不動。
 - 已重新烘焙導航（活動點全部可達、NPC 60/60）與遮擋剔除。
 - 待辦：

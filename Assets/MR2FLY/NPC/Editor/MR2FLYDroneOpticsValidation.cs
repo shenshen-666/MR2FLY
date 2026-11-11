@@ -144,8 +144,8 @@ namespace MR2FLY.NPC.Editor
                         else File.AppendAllText(Report,"巡邏哨兵：此刻沒有正在走動的武裝哨兵，略過\n");
                         Next(101); return;
                     }
-                    case 101 when After(.2f) && Optics().Vision.GalleryReady:
-                        Check(Optics().Vision.GalleryCount>=4,$"目標外貌參考圖庫已建立（{Optics().Vision.GalleryCount}/8 個角度）");
+                    case 101 when After(.2f):
+                        Check(Optics().Vision.Ready,"任務目標辨識器已載入並對應到本次目標外觀");
                         Check(patrolOk,"開場即巡邏的哨兵走路時也是低持槍，槍口朝下");
                         TiltCamera(35f);
                         AimAt(new Vector2(420,0)); Next(2); return;
@@ -161,7 +161,7 @@ namespace MR2FLY.NPC.Editor
                         string text = TagText();
                         File.AppendAllText(Report,"名牌內容："+text+"\n");
                         Check(text=="移動中" || text=="靜止","框上只顯示狀態（移動中／靜止），沒有人員標籤與其他數值");
-                        { var st0 = SubjectTrack(); File.AppendAllText(Report,$"非目標外觀相似度 {(st0!=null?st0.Similarity:0):0.000}（比對 {(st0!=null?st0.similarityCount:0)} 次）\n"); }
+                        { var st0 = SubjectTrack(); File.AppendAllText(Report,$"非目標「是目標」機率 {(st0!=null?st0.Similarity:0):0.000}（比對 {(st0!=null?st0.similarityCount:0)} 次）\n"); }
                         Check(!Optics().TagIsTarget(TagIndex()),"非任務目標使用橘色框");
                         ScreenCapture.CaptureScreenshot("Logs/Drone-Optics-Tag.png");
                         Next(5); return;
@@ -276,7 +276,7 @@ namespace MR2FLY.NPC.Editor
                     case 131 when After(5f):
                     {
                         var tt = SubjectTrack();
-                        File.AppendAllText(Report,$"任務目標外觀相似度 {(tt!=null?tt.Similarity:0):0.000}（比對 {(tt!=null?tt.similarityCount:0)} 次）\n");
+                        File.AppendAllText(Report,$"任務目標「是目標」機率 {(tt!=null?tt.Similarity:0):0.000}（比對 {(tt!=null?tt.similarityCount:0)} 次）\n");
                         Check(SubjectTagged() && Optics().TagIsTarget(TagIndex()),"AI 依外貌認出任務目標並使用螢光綠框");
                     }
                         ScreenCapture.CaptureScreenshot("Logs/Drone-Optics-Target.png");

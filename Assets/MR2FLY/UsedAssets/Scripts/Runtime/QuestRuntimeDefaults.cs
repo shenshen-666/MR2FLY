@@ -12,7 +12,8 @@ namespace MR2FLY
         private static void Apply()
         {
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 90;
+            // Quest 等行動裝置維持 90；電腦版上限提高到 120。
+            Application.targetFrameRate = Application.isMobilePlatform ? 90 : 120;
         }
     }
 }
