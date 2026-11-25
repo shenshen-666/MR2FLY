@@ -88,6 +88,12 @@ namespace MR2FLY.NPC
         private UnityEngine.Rendering.Universal.CameraOverrideOption originalColorOption;
         private bool colorCopyEnabled;
         private MR2FLYDroneOptics optics;
+        private GameObject sidebar;
+        private MR2FLYDroneFeeds feeds;
+        /// <summary>飛行時右側欄（任務資訊＋兩個第三人稱監看畫面）的寬度（1920x1080 介面參考像素）。</summary>
+        public const float SidebarWidth = 470;
+        /// <summary>右側欄以外、第一人稱畫面的半寬（以 1920 寬畫布計）；HUD 元件依此貼齊左緣。</summary>
+        public const float FlightAreaHalfWidth = (1920-SidebarWidth)*.5f;
 
         public void Build(MR2FLYBattlefieldMission owner,Texture2D map,MR2FLYOperationDirector operations)
         {
@@ -251,7 +257,11 @@ namespace MR2FLY.NPC
             beginArrow = begin.transform.Find("Arrow").GetComponent<UnityEngine.UI.Text>();
             SetDeployReady(false);
 
-            flight = Root("Flight Briefing",canvas.transform,Vector2.zero,new Vector2(1920,1080)).gameObject;
+            // 飛行 HUD 只佔右側欄以外的區域，中心＝第一人稱畫面中心（飛行鏡頭的 rect 同步縮到這個範圍）
+            var flightRect = Root("Flight Briefing",canvas.transform,Vector2.zero,new Vector2(1920,1080));
+            flightRect.anchorMin = Vector2.zero; flightRect.anchorMax = Vector2.one;
+            flightRect.offsetMin = Vector2.zero; flightRect.offsetMax = new Vector2(-SidebarWidth,0);
+            flight = flightRect.gameObject;
             var blur = Panel("Peripheral Speed Blur",canvas.transform,Vector2.zero,Vector2.zero,Color.white);
             Stretch(blur); blur.SetAsFirstSibling();
             peripheralBlurObject = blur.gameObject;
@@ -260,7 +270,7 @@ namespace MR2FLY.NPC
             peripheralBlurObject.SetActive(false);
             // ── 左上角：圓盤小地圖（北朝上、以無人機為中心），上方只顯示任務用時
             float MiniSize = minimapSize;
-            Vector2 miniCenter = new Vector2(-940+MiniSize*.5f,492-MiniSize*.5f);   // 貼齊左上角，上方留給時間
+            Vector2 miniCenter = new Vector2(-FlightAreaHalfWidth+20+MiniSize*.5f,492-MiniSize*.5f);   // 貼齊左上角，上方留給時間
             var minimapRoot = Root("Minimap",flight.transform,miniCenter,new Vector2(MiniSize,MiniSize+80));
             timer = Label("00:00.0",minimapRoot,new Vector2(0,MiniSize*.5f+24),new Vector2(MiniSize,36),28,MR2FLYFonts.Numeric);
             timer.alignment = TextAnchor.MiddleCenter; timer.color = Yellow; Outline(timer);
@@ -282,30 +292,13 @@ namespace MR2FLY.NPC
             hullValue.alignment = TextAnchor.MiddleCenter; hullValue.color = Yellow; Outline(hullValue);
             damageFeedback = gameObject.AddComponent<MR2FLYDroneDamageFeedback>();
             damageFeedback.Build(flight.transform,font);
-            var dossier = Frame("Target Dossier",flight.transform,new Vector2(692,364),new Vector2(440,292),Surface,Line);
-            Accent(dossier.transform,new Vector2(-205,132),new Vector2(28,3));
-            flightTitle = Label("目標",dossier.transform,new Vector2(0,106),new Vector2(394,42),28,MR2FLYFonts.Heading);
-            Label("OBJ",dossier.transform,new Vector2(150,106),new Vector2(90,42),22,MR2FLYFonts.Label).color = Muted;
-            Rule(dossier.transform,77,394);
-            Corners(dossier.transform,new Vector2(440,292),Yellow);
-            flightPhoto = Photo(dossier.transform,null,new Vector2(-122,-25),new Vector2(132,190));
-            flightTraits = Label("",dossier.transform,new Vector2(85,-25),new Vector2(230,220),22);
-            // 敵方任務狀態：階段文字＋進度條（進度滿＝敵方完成任務＝失敗）
-            var opStatus = Frame("Enemy Operation Status",flight.transform,new Vector2(692,174),new Vector2(440,74),Surface,Line);
-            Label("敵方",opStatus.transform,new Vector2(-170,16),new Vector2(80,30),20,MR2FLYFonts.Heading).color = Muted;
-            operationPhase = Label("",opStatus.transform,new Vector2(40,16),new Vector2(340,30),20);
-            Panel("Progress Track",opStatus.transform,new Vector2(0,-18),new Vector2(400,8),new Color(Line.r,Line.g,Line.b,.5f));
-            operationBar = Panel("Progress Fill",opStatus.transform,new Vector2(-200,-18),new Vector2(0,8),Red);
-            operationBar.pivot = new Vector2(0,.5f); operationBar.anchoredPosition = new Vector2(-200,-18);
             // 操作提示只留按鍵與動詞，縮成一行貼在左下角，不加底框
-            var help = Root("Flight Controls",flight.transform,new Vector2(-520,-500),new Vector2(820,40));
+            var help = Root("Flight Controls",flight.transform,new Vector2(-FlightAreaHalfWidth+30+410,-500),new Vector2(820,40));
             Label("T 起飛   WASD 移動   SPACE/CTRL 升降   SHIFT 俯衝   ESC 暫停",help,Vector2.zero,new Vector2(820,40),20).color = new Color(Muted.r,Muted.g,Muted.b,.8f);
             BuildCompass();
             optics = gameObject.AddComponent<MR2FLYDroneOptics>();
             optics.Build((RectTransform)flight.transform,font,mission);
             // 高度／距離刻度沿鏡框弧線排列，會穿過角落面板：登記這些面板讓刻度在其範圍內不畫
-            optics.AddKeepOut(dossier.rectTransform);
-            optics.AddKeepOut((RectTransform)flight.transform.Find("Enemy Operation Status"));
             optics.AddKeepOut(minimapRoot);
             optics.AddKeepOut(hullValue.rectTransform);
             var aim = Frame("Flight Reticle",flight.transform,Vector2.zero,new Vector2(180,90),normalReticleColor,Color.clear);
@@ -313,6 +306,7 @@ namespace MR2FLY.NPC
             flightReticle = aim;
             aim.rectTransform.localScale = Vector3.one*reticleScale;
             crosshair = aim.rectTransform; flight.SetActive(false);
+            BuildSidebar(canvas.transform);
 
             resultPanel = Panel("Result Background",canvas.transform,Vector2.zero,new Vector2(1920,1080),new Color(Background.r,Background.g,Background.b,.5f)).gameObject;   // 半透明：透出結算時的現場畫面
             Stretch((RectTransform)resultPanel.transform);
@@ -467,13 +461,16 @@ namespace MR2FLY.NPC
             flightCamera.allowHDR = false;
             originalColorOption = flightCameraData.requiresColorOption;
             reticleFocus = reticleMotion = 0;
+            sidebar.SetActive(true);
+            ApplyFlightViewport();
             optics.Begin(flightCamera);
+            feeds.Begin(flightCamera);
             if (damageFeedback != null) damageFeedback.Begin(flightCamera);
             flightPhoto.texture = thumbnail;
-            FitPhoto(flightPhoto,new Vector2(132,190));
+            FitPhoto(flightPhoto,new Vector2(120,170));
             flightTitle.text = op.title;
             string detail = op.objective == OperationObjective.Person && target != null
-                ? target.DisplayName+"\n"+target.VisualTraits.Replace("＋","\n").Replace(" + ","\n")
+                ? target.DisplayName+"\n"+string.Join("\n",target.VisualTraits.Replace("＋","+").Split('+').Select(t => t.Trim()).Where(t => t.Length > 0))   // 每項一行、去掉前後空白，各行左緣對齊
                 : op.briefing;
             flightTraits.text = op.objectiveText+"\n\n"+detail;
             SetOperationStatus("待命",0);
@@ -506,6 +503,76 @@ namespace MR2FLY.NPC
             SetDroneHealth(fraction,true);
             if (damageFeedback != null) damageFeedback.Hit(fraction,shooter);
         }
+        /// <summary>
+        /// 飛行時的右側欄（實色底，與左側第一人稱畫面明確分開）：
+        /// 上方任務資訊（目標卡＋敵方任務進度），下方兩個第三人稱監看畫面（MR2FLYDroneFeeds）。
+        /// 內容以 470x1080 的方塊貼齊右上角排版，y=540 為上緣。
+        /// </summary>
+        private void BuildSidebar(Transform canvasRoot)
+        {
+            var bar = Panel("Flight Sidebar",canvasRoot,Vector2.zero,Vector2.zero,new Color(Background.r,Background.g,Background.b,.97f));
+            bar.anchorMin = new Vector2(1,0); bar.anchorMax = Vector2.one; bar.pivot = new Vector2(1,.5f);
+            bar.offsetMin = new Vector2(-SidebarWidth,0); bar.offsetMax = Vector2.zero;
+            sidebar = bar.gameObject;
+            // 左緣分隔線＋上端黃色短條：第一人稱畫面與側欄的界線
+            var edge = Panel("Edge",bar,Vector2.zero,Vector2.zero,Line);
+            edge.anchorMin = Vector2.zero; edge.anchorMax = new Vector2(0,1); edge.pivot = new Vector2(0,.5f);
+            edge.offsetMin = Vector2.zero; edge.offsetMax = new Vector2(2,0);
+            var mark = Panel("Edge Accent",bar,Vector2.zero,new Vector2(3,120),Yellow);
+            mark.anchorMin = mark.anchorMax = new Vector2(0,1); mark.pivot = new Vector2(0,1); mark.anchoredPosition = Vector2.zero;
+            var content = Root("Sidebar Content",bar,Vector2.zero,new Vector2(SidebarWidth,1080));
+            content.anchorMin = content.anchorMax = new Vector2(.5f,1); content.pivot = new Vector2(.5f,1);
+            content.anchoredPosition = Vector2.zero;
+            // content 的中心在上緣下方 540，以下座標都以此為原點
+            const float W = 430, Left = -W*.5f;
+
+            Label("任務資訊",content,new Vector2(Left+60,506),new Vector2(120,34),22,MR2FLYFonts.Heading);
+            var intel = Label("MISSION INTEL",content,new Vector2(W*.5f-80,506),new Vector2(160,28),15,MR2FLYFonts.Mono);
+            intel.alignment = TextAnchor.MiddleRight; intel.color = Muted;
+            Accent(content,new Vector2(Left+14,486),new Vector2(28,3));
+
+            var dossier = Frame("Target Dossier",content,new Vector2(0,353),new Vector2(W,250),Surface,Line);
+            Corners(dossier.transform,new Vector2(W,250),Yellow);
+            flightTitle = Label("目標",dossier.transform,new Vector2(Left+20+(W-40)*.5f,96),new Vector2(W-40,40),26,MR2FLYFonts.Heading);
+            Rule(dossier.transform,70,W-40);
+            flightPhoto = Photo(dossier.transform,null,new Vector2(Left+20+60,-30),new Vector2(120,170));
+            flightTraits = Label("",dossier.transform,new Vector2(Left+160+125,-30),new Vector2(250,180),19);
+            flightTraits.lineSpacing = .95f;
+
+            // 敵方任務狀態：階段文字＋進度條（進度滿＝敵方完成任務＝失敗）
+            var opStatus = Frame("Enemy Operation Status",content,new Vector2(0,181),new Vector2(W,70),Surface,Line);
+            Label("敵方",opStatus.transform,new Vector2(Left+20+30,14),new Vector2(60,30),19,MR2FLYFonts.Heading).color = Muted;
+            operationPhase = Label("",opStatus.transform,new Vector2(Left+80+165,14),new Vector2(330,30),19);
+            Panel("Progress Track",opStatus.transform,new Vector2(0,-17),new Vector2(W-40,8),new Color(Line.r,Line.g,Line.b,.5f));
+            operationBar = Panel("Progress Fill",opStatus.transform,new Vector2(Left+20,-17),new Vector2(0,8),Red);
+            operationBar.pivot = new Vector2(0,.5f); operationBar.anchoredPosition = new Vector2(Left+20,-17);
+
+            feeds = gameObject.AddComponent<MR2FLYDroneFeeds>();
+            feeds.Build(content,128,mission);
+            // 圖例：監看畫面上的標記
+            var legend = Label("◆ 無人機　　□ 任務目標",content,new Vector2(0,-470),new Vector2(W,26),15,MR2FLYFonts.Body);
+            legend.color = Muted;   // 與其他區塊同一左緣
+            sidebar.SetActive(false);
+        }
+
+        /// <summary>飛行鏡頭只畫在右側欄以外；回傳第一人稱畫面占螢幕寬度的比例。</summary>
+        private float ApplyFlightViewport()
+        {
+            float scale = flight.GetComponentInParent<Canvas>().scaleFactor;
+            float width = Mathf.Clamp01(1-SidebarWidth*scale/Mathf.Max(1,Screen.width));
+            if (flightCamera != null) flightCamera.rect = new Rect(0,0,width,1);
+            Shader.SetGlobalVector("_RotorViewRect",new Vector4(0,0,width,1));
+            return width;
+        }
+
+        private void RestoreFullViewport()
+        {
+            if (flightCamera != null) flightCamera.rect = new Rect(0,0,1,1);
+            Shader.SetGlobalVector("_RotorViewRect",new Vector4(0,0,1,1));
+            if (feeds != null) feeds.End();
+            if (sidebar != null) sidebar.SetActive(false);
+        }
+
         private void BuildCompass()
         {
             var compass = Root("Flight Compass",flight.transform,new Vector2(0,490),new Vector2(520,92));
@@ -530,6 +597,8 @@ namespace MR2FLY.NPC
         private void LateUpdate()
         {
             if (flight == null || !flight.activeSelf || flightCamera == null) return;
+            ApplyFlightViewport();   // 視窗大小改變時即時跟著調整
+            feeds.Tick();
             Vector3 forward = flightCamera.transform.forward;
             // 垂直向下看時保留最近方位，避免微小浮點誤差令羅盤亂轉。
             if (forward.x*forward.x+forward.z*forward.z>.0001f)
@@ -583,12 +652,14 @@ namespace MR2FLY.NPC
             StopPeripheralBlur();
             if (damageFeedback != null) damageFeedback.End();
             flight.SetActive(false);
+            RestoreFullViewport();
         }
         public void ShowResult(bool success,int kills,int score,float elapsed,string failure = null)
         {
             StopPeripheralBlur();
             if (damageFeedback != null) damageFeedback.End();
             flight.SetActive(false); planning.SetActive(false); resultPanel.SetActive(true);
+            RestoreFullViewport();
             padHint.gameObject.SetActive(UnityEngine.InputSystem.Gamepad.current != null);
             resultStatus.text = success ? "任務達成" : "任務失敗";
             resultStatus.color = White;

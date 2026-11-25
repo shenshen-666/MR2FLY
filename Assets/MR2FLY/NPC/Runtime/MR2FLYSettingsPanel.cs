@@ -122,8 +122,9 @@ namespace MR2FLY.NPC
             SliderRow(page,0,ref y,"介面音效","按鈕與選單音效",() => MR2FLYGameSettings.InterfaceVolume,v => MR2FLYGameSettings.InterfaceVolume = v,0,1,keyboardStep,v => Mathf.RoundToInt(v*100)+"%");
             SliderRow(page,0,ref y,"音樂音量","選單與開場音樂",() => MR2FLYGameSettings.MusicVolume,v => MR2FLYGameSettings.MusicVolume = v,0,1,keyboardStep,v => Mathf.RoundToInt(v*100)+"%");
             y -= 8;
-            Section(page,"辨識",ref y);
+            Section(page,"畫面",ref y);
             SwitchRow(page,0,ref y,"AI 視覺辨識","框選人員與目標；關閉可提升效能",() => MR2FLYGameSettings.AiRecognition,v => MR2FLYGameSettings.AiRecognition = v);
+            SwitchRow(page,0,ref y,"第三人稱監看","右側兩個監看畫面；關閉可提升效能",() => MR2FLYGameSettings.ThirdPersonFeeds,v => MR2FLYGameSettings.ThirdPersonFeeds = v);
         }
 
         private void BuildKeyboard(Transform page,float y)

@@ -141,7 +141,7 @@ namespace MR2FLY.NPC
         {
             if (view == null || mission == null) return;
             float scale = canvas != null ? canvas.scaleFactor : 1;
-            Vector2 center = new Vector2(Screen.width,Screen.height)*.5f;
+            Vector2 center = view.pixelRect.center;   // 第一人稱畫面只佔左側時，以其中心為準
 
             var drone = mission.Drone.transform;
             var terrain = Terrain.activeTerrain;
@@ -282,7 +282,7 @@ namespace MR2FLY.NPC
         private float EdgeX(float y)
         {
             float r = lensRadius*1080-70;
-            float halfWidth = 960-60;
+            float halfWidth = MR2FLYBattlefieldUI.FlightAreaHalfWidth-60;   // 右側欄之外的第一人稱畫面
             return Mathf.Min(halfWidth,Mathf.Sqrt(Mathf.Max(0,r*r-y*y)));
         }
 

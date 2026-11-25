@@ -130,7 +130,6 @@ namespace MR2FLY.NPC
             source.clip = music; source.volume = 0; source.spatialBlend = 0; source.playOnAwake = false;
             source.ignoreListenerPause = true;   // 過場期間遊戲世界靜音，只播配樂
             if (music != null) source.Play();
-            double dspStart = AudioSettings.dspTime;
 
             int current = -1;
             Func<float, Pose> path = null;
@@ -140,9 +139,11 @@ namespace MR2FLY.NPC
             {
                 // 用每幀時間平順前進；音訊時鐘是一段一段跳的，只拿來緩慢校正，避免鏡頭一頓一頓
                 t += Time.unscaledDeltaTime;
-                if (music != null)
+                // 以配樂本身的播放位置校正（不用 AudioSettings.dspTime：過場期間 AudioListener.pause 會讓 dspTime 停住，
+                // 時間軸會一直被拉回開頭，畫面在黑幕與第一個鏡頭間反覆閃爍）
+                if (music != null && source.isPlaying)
                 {
-                    float audioT = (float)(AudioSettings.dspTime - dspStart);
+                    float audioT = source.time;
                     if (Mathf.Abs(audioT - t) > .15f) t = audioT;            // 卡頓過久才直接對齊
                     else t += (audioT - t) * Mathf.Min(1f, Time.unscaledDeltaTime * 2f);
                 }

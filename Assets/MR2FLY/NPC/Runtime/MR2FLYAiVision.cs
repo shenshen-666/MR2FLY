@@ -225,11 +225,12 @@ namespace MR2FLY.NPC
         private void Shoot(float canvasScale)
         {
             sensor.CopyFrom(view);
+            sensor.rect = new Rect(0,0,1,1);   // CopyFrom 會連飛行鏡頭的畫面範圍（只佔左側）一起複製，感測影像要整張
             Lighten(sensor);
             sensor.transform.SetPositionAndRotation(view.transform.position,view.transform.rotation);
             float circleScreen = scanRadius*2f*canvasScale;                   // 掃描圈直徑（螢幕像素）
             float viewTanHalf = Mathf.Tan(view.fieldOfView*.5f*Mathf.Deg2Rad);
-            shotTanHalf = viewTanHalf*circleScreen/Screen.height;
+            shotTanHalf = viewTanHalf*circleScreen/view.pixelHeight;
             sensor.fieldOfView = 2f*Mathf.Atan(shotTanHalf)*Mathf.Rad2Deg;
             sensor.aspect = 1;
             sensor.targetTexture = sensorImage;

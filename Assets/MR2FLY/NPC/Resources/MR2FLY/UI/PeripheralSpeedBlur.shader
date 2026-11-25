@@ -20,6 +20,7 @@ Shader "MR2FLY/UI/Peripheral Speed Blur"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
             float _Strength;
+            float4 _RotorViewRect;   // 第一人稱畫面範圍（UV），未設定時視為全螢幕
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float4 screenPos : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
             Varyings Vert(Attributes input)
@@ -34,7 +35,9 @@ Shader "MR2FLY/UI/Peripheral Speed Blur"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                float2 uv = input.screenPos.xy/input.screenPos.w;
+                float4 vr = _RotorViewRect.z > 0 ? _RotorViewRect : float4(0,0,1,1);
+                float2 uv = (input.screenPos.xy/input.screenPos.w-vr.xy)/vr.zw;   // 換成第一人稱畫面內的 UV（場景色彩貼圖也只涵蓋這個範圍）
+                clip(1-uv.x);
                 float2 radial = uv-.5;
                 // 內側保持透明，僅外圍約四分之一畫面逐漸出現模糊。
                 float edge = smoothstep(.26,.49,max(abs(radial.x),abs(radial.y)));

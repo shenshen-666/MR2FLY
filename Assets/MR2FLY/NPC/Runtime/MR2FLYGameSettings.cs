@@ -12,13 +12,14 @@ namespace MR2FLY.NPC
         private const string InterfaceKey = "Rotor.Settings.InterfaceVolume";
         private const string MusicKey = "Rotor.Settings.MusicVolume";
         private const string AiKey = "Rotor.Settings.AiRecognition";
+        private const string FeedsKey = "Rotor.Settings.ThirdPersonFeeds";
 
         public const float DefaultMaster = 1f, DefaultInterface = .8f, DefaultMusic = .7f;
-        public const bool DefaultAi = true;
+        public const bool DefaultAi = true, DefaultFeeds = true;
 
         private static bool loaded;
         private static float master, ui, music;
-        private static bool ai;
+        private static bool ai, feeds;
 
         /// <summary>遊戲聲音（主音量，0–1）。</summary>
         public static float MasterVolume { get { Load(); return master; } set { Load(); master = Mathf.Clamp01(value); Apply(); } }
@@ -28,6 +29,8 @@ namespace MR2FLY.NPC
         public static float MusicVolume { get { Load(); return music; } set { Load(); music = Mathf.Clamp01(value); } }
         /// <summary>無人機 AI 視覺辨識（人形框選與目標判定）。</summary>
         public static bool AiRecognition { get { Load(); return ai; } set { Load(); ai = value; } }
+        /// <summary>飛行畫面右側的兩個第三人稱監看畫面（關閉可提升效能）。</summary>
+        public static bool ThirdPersonFeeds { get { Load(); return feeds; } set { Load(); feeds = value; } }
 
         private static void Load()
         {
@@ -37,6 +40,7 @@ namespace MR2FLY.NPC
             ui = PlayerPrefs.GetFloat(InterfaceKey,DefaultInterface);
             music = PlayerPrefs.GetFloat(MusicKey,DefaultMusic);
             ai = PlayerPrefs.GetInt(AiKey,DefaultAi ? 1 : 0) != 0;
+            feeds = PlayerPrefs.GetInt(FeedsKey,DefaultFeeds ? 1 : 0) != 0;
         }
 
         /// <summary>套用到引擎（主音量）。場景載入時與數值變更時呼叫。</summary>
@@ -53,13 +57,14 @@ namespace MR2FLY.NPC
             PlayerPrefs.SetFloat(InterfaceKey,ui);
             PlayerPrefs.SetFloat(MusicKey,music);
             PlayerPrefs.SetInt(AiKey,ai ? 1 : 0);
+            PlayerPrefs.SetInt(FeedsKey,feeds ? 1 : 0);
             PlayerPrefs.Save();
         }
 
         public static void ResetToDefaults()
         {
             Load();
-            master = DefaultMaster; ui = DefaultInterface; music = DefaultMusic; ai = DefaultAi;
+            master = DefaultMaster; ui = DefaultInterface; music = DefaultMusic; ai = DefaultAi; feeds = DefaultFeeds;
             Apply();
         }
     }

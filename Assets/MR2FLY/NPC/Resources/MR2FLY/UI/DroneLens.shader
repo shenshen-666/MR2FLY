@@ -39,12 +39,16 @@ Shader "MR2FLY/UI/Drone Lens"
                 return output;
             }
             // 預乘透明度的「疊在上方」合成。
+            // 第一人稱畫面在螢幕上的範圍（UV：x、y、寬、高），由 MR2FLYBattlefieldUI 設定；未設定時視為全螢幕
+            float4 _RotorViewRect;
+            float4 ViewRect() { return _RotorViewRect.z > 0 ? _RotorViewRect : float4(0,0,1,1); }
             void Over(inout half4 dst,half3 rgb,half a) { dst.rgb = rgb*a+dst.rgb*(1-a); dst.a = a+dst.a*(1-a); }
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float2 uv = input.screenPos.xy/input.screenPos.w;
-                float2 p = (uv-.5)*float2(_ScreenParams.x/_ScreenParams.y,1);
+                float4 vr = ViewRect();
+                float2 p = ((uv-vr.xy)/vr.zw-.5)*float2(_ScreenParams.x*vr.z/(_ScreenParams.y*vr.w),1);   // 以第一人稱畫面中心為圓心
                 float r = length(p);
                 float R = _LensRadius;
                 half4 c = 0;
