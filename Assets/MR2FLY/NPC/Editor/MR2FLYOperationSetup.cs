@@ -48,6 +48,11 @@ namespace MR2FLY.NPC.Editor
             var troop = BuildVehicle("MR2FLY_TroopTruck", "帆布運兵卡車", vehicleType, 36, 8f, false);
             var cargo = BuildVehicle("MR2FLY_CargoTruck", "迷彩貨卡", vehicleType, 38, 8f, false);
             var tank = BuildTank(vehicleType);
+            // 貨卡後斗開放：坐後斗的人看得到天空與後方（運兵卡車有帆布棚、坦克封閉，看不到）
+            var openBed = new SerializedObject(cargo);
+            openBed.FindProperty("openTop").boolValue = true;
+            openBed.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(cargo);
             var mortar = BuildStatic("MR2FLY_Mortar", "OperationMortar");
             var crate = BuildCrate();
             var thumbs = new[] { Thumbnail(ltv.gameObject, "LTV"), Thumbnail(troop.gameObject, "TroopTruck"), Thumbnail(cargo.gameObject, "CargoTruck"), Thumbnail(tank.gameObject, "Tank") };

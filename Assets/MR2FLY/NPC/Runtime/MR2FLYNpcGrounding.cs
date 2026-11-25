@@ -13,8 +13,8 @@ namespace MR2FLY.NPC
     [RequireComponent(typeof(Animator))]
     public sealed class MR2FLYNpcGrounding : MonoBehaviour
     {
-        [Tooltip("模型高度修正的最大幅度（公尺）；超過代表射線打到別的東西，忽略不修正。")]
-        [Min(.1f)] [SerializeField] private float maxCorrection = .8f;
+        [Tooltip("模型高度修正的最大幅度（公尺）：導航網格與真實地面在陡坡上的落差。")]
+        [Min(.1f)] [SerializeField] private float maxCorrection = 1.5f;
         [Tooltip("高度修正的平滑速度；越大越快貼地。")]
         [Min(1f)] [SerializeField] private float followSpeed = 14f;
         [Tooltip("攝影機在此距離內才啟用腳部 IK，節省遠處人物的運算。")]
@@ -48,10 +48,15 @@ namespace MR2FLY.NPC
         {
             if (body == transform) return;
             float target = offset;
-            if (TryGround(body.position, body.position.y + .9f, out var ground, out _))
+            // 從頭頂高度往下找：陡坡上導航網格可能比真實地面低超過 1 公尺，從膝蓋高度打下去會打不到地面
+            if (TryGround(body.position, body.position.y + 2f, out var ground, out _))
             {
+                // 坡上兩腳一前一後：取身體前後各 0.25m 的地面最高點，上坡那隻腳才不會插進坡裡（沒有腳部 IK 時特別明顯）
+                Vector3 step = body.forward * .25f;
+                if (TryGround(body.position + step, body.position.y + 2f, out float ahead, out _)) ground = Mathf.Max(ground, ahead);
+                if (TryGround(body.position - step, body.position.y + 2f, out float behind, out _)) ground = Mathf.Max(ground, behind);
                 float correction = ground - body.position.y;
-                target = Mathf.Abs(correction) <= maxCorrection ? correction : 0;
+                target = Mathf.Clamp(correction, -maxCorrection, maxCorrection);   // 超過上限也修正到上限，不放棄（否則會整個陷進坡裡）
             }
             offset = Mathf.Lerp(offset, target, 1 - Mathf.Exp(-followSpeed * Time.deltaTime));
             var local = transform.localPosition;
@@ -112,14 +117,15 @@ namespace MR2FLY.NPC
             height = 0;
             normal = Vector3.up;
             var origin = new Vector3(position.x, fromY, position.z);
-            int count = Physics.RaycastNonAlloc(origin, Vector3.down, hits, 3f, ~(1 << DroneLayer), QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, hits, fromY - position.y + 3f, ~(1 << DroneLayer), QueryTriggerInteraction.Ignore);
             bool found = false;
             for (int i = 0; i < count; i++)
             {
                 var collider = hits[i].collider;
                 if (collider.transform.IsChildOf(body) || collider.GetComponentInParent<NavMeshAgent>() != null) continue;
-                if (found && hits[i].point.y <= height) continue;
-                height = hits[i].point.y;
+                float y = MR2FLYMilitaryVehicle.GroundHeight(hits[i]);   // 地形樹碰撞體不算地面
+                if (found && y <= height) continue;
+                height = y;
                 normal = hits[i].normal;
                 found = true;
             }

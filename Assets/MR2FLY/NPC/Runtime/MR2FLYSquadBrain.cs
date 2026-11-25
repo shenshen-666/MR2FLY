@@ -43,7 +43,6 @@ namespace MR2FLY.NPC
         private readonly Dictionary<SquadPlan, float> bias = new Dictionary<SquadPlan, float>();
         private Vector3 coverPoint;
         private MR2FLYMilitaryVehicle grabbed;
-        private static List<Vector3> trees;
 
         public SquadPlan Plan { get; private set; }
         public string PlanLabel => Label(Plan);
@@ -61,7 +60,6 @@ namespace MR2FLY.NPC
             engaged = false; decideAt = -1; Plan = SquadPlan.None; Decisions = 0; History.Clear(); grabbed = null;
             bias.Clear();
             foreach (SquadPlan p in System.Enum.GetValues(typeof(SquadPlan))) bias[p] = Random.Range(-noise, noise);   // 這支小隊的作風
-            if (trees == null) CacheTrees();
         }
 
         /// <summary>某台車或某人發現無人機（無線電通報）。</summary>
@@ -381,20 +379,12 @@ namespace MR2FLY.NPC
 
         // ───────────────────────── 地點 ─────────────────────────
 
-        private static void CacheTrees()
-        {
-            trees = new List<Vector3>();
-            var terrain = Terrain.activeTerrain;
-            if (terrain == null) return;
-            var data = terrain.terrainData;
-            foreach (var t in data.treeInstances) trees.Add(Vector3.Scale(t.position, data.size) + terrain.transform.position);
-        }
-
         /// <summary>找最近、樹夠密的森林邊緣（車輛或人走得到的位置）。</summary>
         private bool FindForest(Vector3 from, bool vehicle, out Vector3 point)
         {
             point = from;
-            if (trees == null || trees.Count == 0) return false;
+            var trees = MR2FLYTreeCover.Trees;
+            if (trees.Count == 0) return false;
             float best = float.MaxValue;
             var candidates = trees.Where(t => (t - from).sqrMagnitude < forestSearchRadius * forestSearchRadius).ToList();
             foreach (var tree in candidates)

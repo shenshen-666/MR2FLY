@@ -44,6 +44,7 @@ namespace MR2FLY.NPC
         private AudioClip music;
         private float volume;
         private string[] titleLines;
+        private int accentIndex = -1;   // 主標中以琥珀色強調的字母位置（-1 不強調）
         private Font displayFont, bodyFont;
 
         private readonly List<CampInfo> camps = new List<CampInfo>();
@@ -94,10 +95,10 @@ namespace MR2FLY.NPC
         public bool IsPlaying { get; private set; }
 
         public void Initialize(MR2FLYBattlefieldMission owner, Camera camera, Terrain field, AudioClip clip, float musicVolume,
-                               string[] title, Font display, Font body)
+                               string[] title, Font display, Font body, int titleAccent = -1)
         {
             mission = owner; cam = camera; terrain = field; music = clip; volume = musicVolume;
-            titleLines = title; displayFont = display; bodyFont = body;
+            titleLines = title; displayFont = display; bodyFont = body; accentIndex = titleAccent;
         }
 
         public IEnumerator Play(Action finished)
@@ -127,6 +128,7 @@ namespace MR2FLY.NPC
 
             source = overlay.AddComponent<AudioSource>();
             source.clip = music; source.volume = 0; source.spatialBlend = 0; source.playOnAwake = false;
+            source.ignoreListenerPause = true;   // 過場期間遊戲世界靜音，只播配樂
             if (music != null) source.Play();
             double dspStart = AudioSettings.dspTime;
 
@@ -165,6 +167,7 @@ namespace MR2FLY.NPC
                 gradeGrain.intensity.value = mission.IntroGrain;
                 UpdateOverlay(t, k);
                 if (Keyboard.current != null && (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame)) skip = true;
+                if (Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame || Gamepad.current.startButton.wasPressedThisFrame)) skip = true;   // 手把 A／Menu 跳過
                 yield return null;
             }
 
@@ -661,7 +664,7 @@ namespace MR2FLY.NPC
         /// <summary>
         /// 標題（整組水平、垂直置中）：
         ///   上方超寬細小字「O P E R A T I O N」
-        ///   主標「MR2FLY」軍用模板字，2 為琥珀色
+        ///   主標「ROTOR」軍用模板字，指定位置的字母為琥珀色
         ///   副標「──── W A R F A R E ────」等寬小字、兩側細線
         /// 主標每個字母各自一個 Text，依實際字形外框（不是行框）排列，字距與置中才準確。
         /// </summary>
@@ -674,7 +677,7 @@ namespace MR2FLY.NPC
             titleGroup = titleRoot.GetComponent<CanvasGroup>(); titleGroup.alpha = 0;
 
             string kicker = titleLines.Length > 0 ? titleLines[0] : "";
-            string main = (titleLines.Length > 1 ? titleLines[1] : "MR2FLY").ToUpperInvariant();
+            string main = (titleLines.Length > 1 ? titleLines[1] : "ROTOR").ToUpperInvariant();
             string tag = (titleLines.Length > 2 ? titleLines[2] : "WARFARE").ToUpperInvariant();
 
             titleBlock = new GameObject("Title Block", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -736,7 +739,7 @@ namespace MR2FLY.NPC
             {
                 char ch = word[i];
                 if (ch == ' ') { x += TitleSize * .3f; continue; }
-                var t = MakeText("Glyph " + ch, titleBlock, displayFont, Mathf.RoundToInt(TitleSize), TextAnchor.MiddleLeft, ch == '2' ? TitleAmber : TitleInk);
+                var t = MakeText("Glyph " + ch, titleBlock, displayFont, Mathf.RoundToInt(TitleSize), TextAnchor.MiddleLeft, i == accentIndex ? TitleAmber : TitleInk);
                 t.text = ch.ToString();
                 var r = t.rectTransform;
                 r.anchorMin = r.anchorMax = new Vector2(.5f, .5f); r.pivot = new Vector2(0, .5f);

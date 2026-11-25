@@ -484,6 +484,7 @@ namespace MR2FLY.NPC
                     {
                         Vector3 p = patrol.transform.position + right * side * reach + patrol.transform.forward * along;
                         if (!NavMesh.SamplePosition(p, out var hit, 5f, filter)) continue;
+                        if (MR2FLYTreeCover.Count(hit.position, 8f) > 0) continue;   // 讓道停車處不能有樹（坦克會開進樹裡）
                         float clearance = RouteClearance(hit.position);
                         if (clearance > bestClearance + 2f) { bestClearance = clearance; best = hit.position; }
                     }

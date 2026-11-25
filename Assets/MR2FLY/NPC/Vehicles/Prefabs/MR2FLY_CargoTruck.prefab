@@ -346,8 +346,12 @@ MonoBehaviour:
   standingOffset: {x: 0, y: 0, z: 0}
   hipsAboveSeat: 0.12
   hideOccupants: 0
-  detectionRange: 130
-  hearingRange: 55
+  detectionRange: 75
+  viewHalfAngle: 70
+  openTop: 1
+  cabMaxElevation: 25
+  confirmSeconds: 1.2
+  hearingRange: 18
   reactionDelay: 1.2
   fireRange: 110
   fireInterval: 0.6

@@ -27,7 +27,7 @@ namespace MR2FLY.NPC.Editor
         const string Shots = "Logs/Operations-2026-11-24";
         const float TimeScale = 8f;
 
-        enum Kind { Complete, Strike, React, ReactClose, ReactFoot, ReactHold, Cannon, Crash }
+        enum Kind { Complete, Strike, React, ReactClose, ReactFoot, ReactHold, Cannon, Crash, Perception }
         struct Case { public int op; public Kind kind; public float strikeAt; public float limit; }
 
         static readonly List<Case> cases = new List<Case>();
@@ -102,6 +102,7 @@ namespace MR2FLY.NPC.Editor
             cases.Add(new Case { op = 7, kind = Kind.ReactHold, strikeAt = 0, limit = 400 });   // 架設迫擊砲中
             cases.Add(new Case { op = 0, kind = Kind.Cannon, strikeAt = 3, limit = 60 });       // 巡邏坦克主砲
             cases.Add(new Case { op = 0, kind = Kind.Crash, strikeAt = 3, limit = 90 });        // 無人機撞上停放的空車
+            cases.Add(new Case { op = 0, kind = Kind.Perception, strikeAt = 8, limit = 90 });   // 車上乘員的視野與發現距離
         }
 
         static void OnLog(string message, string stack, LogType type)
@@ -134,6 +135,7 @@ namespace MR2FLY.NPC.Editor
             deployed = acted = false;
             nextTrace = 0;
             minRadius = float.MaxValue; spins = 0; steerVehicle = null; holdForced = false;
+            vehicleSink = npcSink = 0; vehicleSamples = vehicleDeep = npcSamples = npcDeep = 0; groundFrame = 0; sinkWhere = ""; treeHits.Clear(); treeWhere = ""; treeRoad.Clear();
             phases.Clear(); maxProgress = 0;
             opened = EditorApplication.timeSinceStartup;
             if (index > 0) Object.FindFirstObjectByType<MR2FLYBattlefieldMission>().Restart();
@@ -163,6 +165,7 @@ namespace MR2FLY.NPC.Editor
                 else if (c.kind == Kind.Strike) PollStrike(c, d, t);
                 else if (c.kind == Kind.Cannon) PollCannon(c, d, t);
                 else if (c.kind == Kind.Crash) PollCrash(c, d, t);
+                else if (c.kind == Kind.Perception) PollPerception(c, d, t);
                 else PollReact(c, d, t);
             }
             catch (Exception e)
@@ -236,6 +239,7 @@ namespace MR2FLY.NPC.Editor
                 MeasureSeats(d, c.op);
             }
             MeasureSteering(d);
+            MeasureGround(d);
             if (mission.HasResult)
             {
                 Check(mission.OperationFailed && !mission.TargetKilled, $"敵方完成任務 → 任務失敗結算（{t:0} 秒）");
@@ -245,6 +249,9 @@ namespace MR2FLY.NPC.Editor
                     float far = alive.Count > 0 ? alive.Max(m => Vector3.Distance(m.transform.position, d.Vehicles[0].transform.position)) : 999;
                     Check(alive.Count == d.FootUnits.Count && far < 30f, $"步兵徒步跟隨坦克抵達（{alive.Count} 人，最遠離坦克 {far:0} m）");
                 }
+                Check(vehicleSink < .35f && npcSink < .25f,
+                    $"斜坡貼地：車底最深陷入 {vehicleSink:0.00} m（超過 0.15m 的取樣 {Pct(vehicleDeep, vehicleSamples)}）、人腳最深陷入 {npcSink:0.00} m（超過 0.1m {Pct(npcDeep, npcSamples)}）{sinkWhere}");
+                Check(treeHits.Count == 0, $"行駛中的車沒有穿過樹（穿過 {treeHits.Count} 棵{(treeHits.Count > 0 ? "，例：" + treeWhere + "，離道路中心 " + string.Join("/", treeRoad.Select(x => x.ToString("0.0"))) + " m" : "")}）");
                 if (steerVehicle != null)
                     Check(spins == 0 && minRadius >= SteerLimit(steerVehicle) * .8f,
                         $"{steerVehicle.DisplayName} 前輪轉向：最小迴轉半徑 {minRadius:0.0} m（理論下限 {SteerLimit(steerVehicle):0.0} m）、原地自轉 {spins} 次");
@@ -329,6 +336,138 @@ namespace MR2FLY.NPC.Editor
             Object.DestroyImmediate(rt); Object.DestroyImmediate(tex); Object.DestroyImmediate(go);
         }
 
+        static float vehicleSink, npcSink;
+        static readonly HashSet<Vector3> treeHits = new HashSet<Vector3>();
+        static string treeWhere = "";
+        static readonly List<float> treeRoad = new List<float>();
+        static int vehicleSamples, vehicleDeep, npcSamples, npcDeep, groundFrame;
+        static string sinkWhere = "";
+        static string Pct(int a, int b) => b == 0 ? "0%" : $"{100f * a / b:0.0}%";
+
+        /// <summary>除錯：陷入點的側面、俯視截圖與射線命中清單（設環境變數 MR2FLY_SINK_SHOT 才啟用）。</summary>
+        static void DebugSink(MR2FLYMilitaryVehicle v, Vector3 w)
+        {
+            var hits = Physics.RaycastAll(w + Vector3.up * 30f, Vector3.down, 60f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance)
+                .Select(h => $"{h.collider.name}({h.collider.GetType().Name})@{h.point.y:0.00}/地形高{MR2FLYMilitaryVehicle.GroundHeight(h):0.00}");
+            Write($"  陷入除錯 {v.name} 中心 {v.transform.position} 傾角 {Vector3.Angle(v.transform.up, Vector3.up):0} 取樣本地 {v.transform.InverseTransformPoint(w)} 射線 {string.Join("、", hits)}");
+            var go = new GameObject("Sink Camera");
+            var cam = go.AddComponent<Camera>();
+            var rt = new RenderTexture(1280, 720, 24);
+            cam.targetTexture = rt; cam.fieldOfView = 55;
+            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            foreach (var (tag, pos) in new[] { ("side", w - v.transform.right * 14f + Vector3.up * 4f), ("front", w + v.transform.forward * 14f + Vector3.up * 3f) })
+            {
+                go.transform.position = pos; go.transform.LookAt(v.transform.position + Vector3.up);
+                cam.Render(); RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
+                File.WriteAllBytes($"{Shots}/sink-{tag}-{v.name.Replace(' ', '_')}.png", tex.EncodeToPNG());
+            }
+            RenderTexture.active = null; cam.targetTexture = null;
+            Object.DestroyImmediate(rt); Object.DestroyImmediate(tex); Object.DestroyImmediate(go);
+        }
+
+        static bool TerrainHeight(Vector3 p, out float y)
+        {
+            y = float.MinValue;
+            foreach (var hit in Physics.RaycastAll(new Vector3(p.x, p.y + 30f, p.z), Vector3.down, 60f, ~0, QueryTriggerInteraction.Ignore))
+                if (hit.collider is TerrainCollider) y = Mathf.Max(y, MR2FLYMilitaryVehicle.GroundHeight(hit));
+            return y > float.MinValue;
+        }
+
+        /// <summary>行駛中的車（任務車、巡邏坦克）車底 3×5 點、走路中的人雙腳，量陷進地形多深。</summary>
+        static void MeasureGround(MR2FLYOperationDirector d)
+        {
+            if (++groundFrame % 4 != 0) return;
+            foreach (var v in MR2FLYMilitaryVehicle.All)
+            {
+                if (v == null || v.IsDestroyed) continue;
+                var patrol = v.GetComponent<MR2FLYVehiclePatrol>();
+                if (!v.IsDriving && !(patrol != null && patrol.enabled)) continue;
+                var feet = v.FootprintLocal;          // 履帶／車輪著地範圍
+                if (feet.size == Vector3.zero) continue;
+                // 車身範圍內有樹幹＝穿樹
+                foreach (var tree in MR2FLYTreeCover.Trees)
+                {
+                    if ((tree - v.transform.position).sqrMagnitude > 100f) continue;
+                    Vector3 local = v.transform.InverseTransformPoint(tree);
+                    if (Mathf.Abs(local.x - feet.center.x) < feet.extents.x * .9f && Mathf.Abs(local.z - feet.center.z) < feet.extents.z * .9f && !treeHits.Contains(tree))
+                    { treeHits.Add(tree); treeWhere = $"{v.name} @ {tree}"; treeRoad.Add(MR2FLYMilitaryEnvironmentSetup.RoadDistance(tree)); }
+                }
+                for (int x = -1; x <= 1; x++)
+                    for (int z = -2; z <= 2; z++)
+                    {
+                        Vector3 local = new Vector3(feet.center.x + x * feet.extents.x * .9f, feet.min.y, feet.center.z + z * feet.extents.z * .45f);
+                        Vector3 w = v.transform.TransformPoint(local);
+                        if (!TerrainHeight(w, out float g)) continue;
+                        float sink = g - w.y;
+                        if (sink > 3f) continue;           // 橋下、隧道
+                        vehicleSamples++;
+                        if (sink > .15f) vehicleDeep++;
+                        if (sink > vehicleSink)
+                        {
+                            vehicleSink = sink;
+                            sinkWhere = $"（車 {v.name} @ {w}）";
+                            if (System.Environment.GetEnvironmentVariable("MR2FLY_SINK_SHOT") is string shotAt && sink > float.Parse(shotAt)) DebugSink(v, w);
+                        }
+                    }
+            }
+            foreach (var npc in d.Members.Concat(mission.Roster.Take(40)))
+            {
+                if (npc == null || npc.IsDead || npc.IsRiding || npc.Animator == null || !npc.Animator.isHuman) continue;
+                foreach (var bone in new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot })
+                {
+                    var foot = npc.Animator.GetBoneTransform(bone);
+                    if (foot == null || !TerrainHeight(foot.position, out float g)) continue;
+                    float sink = g - (foot.position.y - .09f);
+                    if (sink > 2f) continue;
+                    npcSamples++;
+                    if (sink > .1f) npcDeep++;
+                    npcSink = Mathf.Max(npcSink, sink);
+                }
+            }
+        }
+
+        static int perceptionStage;
+        static float stageAt;
+
+        /// <summary>
+        /// 運兵車行駛中：無人機在前方 140m 高空（太遠、仰角高、封閉車廂）→ 不該發現；
+        /// 正後方 45m（車廂看不到後方、引擎聲蓋過）→ 不該目視；前方 45m 低仰角 → 數秒內發現。
+        /// </summary>
+        static void PollPerception(Case c, MR2FLYOperationDirector d, float t)
+        {
+            var truck = d.Vehicles[0];
+            Vector3 f = truck.transform.forward; f.y = 0; f.Normalize();
+            if (t < c.strikeAt) { perceptionStage = 0; return; }
+            if (perceptionStage == 0) { perceptionStage = 1; stageAt = t; }
+            float since = t - stageAt;
+            Vector3 eye = truck.transform.position + Vector3.up * 2.4f;
+            if (perceptionStage == 1)
+            {
+                HoldDrone(eye + f * 140f + Vector3.up * 60f);
+                if (since > 8f)
+                {
+                    Check(!truck.HasVisual && !truck.IsAlerted, $"前方 140m、高 60m：乘員沒發現（看見={truck.HasVisual} 警戒={truck.IsAlerted}）");
+                    perceptionStage = 2; stageAt = t;
+                }
+            }
+            else if (perceptionStage == 2)
+            {
+                HoldDrone(eye - f * 45f + Vector3.up * 8f);
+                if (since > 8f)
+                {
+                    Check(!truck.HasVisual, $"正後方 45m：封閉車廂看不到（看見={truck.HasVisual}）");
+                    perceptionStage = 3; stageAt = t;
+                }
+            }
+            else if (perceptionStage == 3)
+            {
+                HoldDrone(eye + f * 45f + Vector3.up * 10f);
+                if (truck.HasVisual) { Check(true, $"前方 45m 低仰角：{since:0.0} 秒後發現"); Next(); return; }
+                if (since > 10f) { Check(false, "前方 45m 低仰角 10 秒內沒發現"); Next(); }
+            }
+        }
+
         static MR2FLYMilitaryVehicle steerVehicle;
         static Vector3 steerPosition, steerForward;
         static float minRadius;
@@ -344,18 +483,24 @@ namespace MR2FLY.NPC.Editor
         }
 
         /// <summary>每幀量輪型車：轉向角變化 ÷ 行進距離 = 曲率；不前進卻轉向就是原地自轉。</summary>
+        static Vector3 lastFramePosition;
+        static float pathSinceSample;
+
+        /// <summary>每幀量輪型車：航向變化 ÷ 實際行駛路程（逐幀累加，倒車再前進也算）＝曲率；沒移動卻轉向就是原地自轉。</summary>
         static void MeasureSteering(MR2FLYOperationDirector d)
         {
             var v = d.Vehicles.FirstOrDefault(x => x != null && !x.IsTracked && !x.IsDestroyed);
             if (v == null) return;
-            if (steerVehicle != v) { steerVehicle = v; steerPosition = v.transform.position; steerForward = Flat(v.transform.forward); return; }
+            if (steerVehicle != v) { steerVehicle = v; steerForward = Flat(v.transform.forward); lastFramePosition = v.transform.position; pathSinceSample = 0; return; }
+            Vector3 step = v.transform.position - lastFramePosition; step.y = 0;
+            pathSinceSample += step.magnitude;
+            lastFramePosition = v.transform.position;
             Vector3 f = Flat(v.transform.forward);
             float yaw = Vector3.Angle(steerForward, f);
-            Vector3 move = v.transform.position - steerPosition; move.y = 0;
             if (yaw < .5f) return;
-            if (move.magnitude < .05f && yaw > 2f) spins++;
-            else if (move.magnitude >= .05f) minRadius = Mathf.Min(minRadius, move.magnitude / (yaw * Mathf.Deg2Rad));
-            steerPosition = v.transform.position; steerForward = f;
+            if (pathSinceSample < .05f && yaw > 2f) spins++;
+            else if (pathSinceSample >= .05f) minRadius = Mathf.Min(minRadius, pathSinceSample / (yaw * Mathf.Deg2Rad));
+            steerForward = f; pathSinceSample = 0;
         }
 
         static Vector3 Flat(Vector3 v) { v.y = 0; return v.normalized; }
@@ -370,12 +515,15 @@ namespace MR2FLY.NPC.Editor
             drone.transform.position = position;
         }
 
+        static MR2FLYMilitaryVehicle cannonTank;
+
         static void PollCannon(Case c, MR2FLYOperationDirector d, float t)
         {
-            var tank = MR2FLYMilitaryVehicle.All.FirstOrDefault(v => v != null && v.IsTracked && v.GetComponent<MR2FLYVehiclePatrol>() is MR2FLYVehiclePatrol p && p.enabled);
+            if (cannonTank == null || !acted) cannonTank = MR2FLYMilitaryVehicle.All.FirstOrDefault(v => v != null && v.IsTracked && v.GetComponent<MR2FLYVehiclePatrol>() is MR2FLYVehiclePatrol p && p.enabled);
+            var tank = cannonTank;
             if (tank == null) { Check(false, "找不到有駕駛在巡邏的坦克"); Next(); return; }
             var cannon = tank.GetComponent<MR2FLYTankCannon>();
-            HoldDrone(tank.transform.position + tank.transform.forward * 140f + Vector3.up * 45f);
+            HoldDrone(tank.transform.position + tank.transform.forward * 60f + Vector3.up * 15f);   // 乘員看得到的距離與仰角
             if (!acted && t > c.strikeAt)
             {
                 acted = true;
@@ -383,9 +531,18 @@ namespace MR2FLY.NPC.Editor
                 Check(!d.Vehicles.Contains(tank), "巡邏坦克不屬於任務編組");
                 tank.Alert(true);
             }
+            if (acted && mission.HasResult)
+            {
+                Check(cannon != null && cannon.ShotsFired > 0, $"主砲開火 {cannon?.ShotsFired} 發、擊落無人機（命中 {mission.DroneHits} 次，機槍點放 {tank.Bursts} 次，模型{(cannon != null && cannon.HasMachineGun ? "有" : "沒有")}機槍）");
+                Next();
+                return;
+            }
             if (acted && cannon != null && cannon.ShotsFired > 0 && t > c.strikeAt + 6)
             {
                 Check(true, $"主砲轉向並開火 {cannon.ShotsFired} 發（無人機被擊中 {mission.DroneHits} 次）");
+                Check(cannon.HasMachineGun || tank.Bursts == 0, $"機槍：模型{(cannon.HasMachineGun ? "有" : "沒有")}機槍，點放 {tank.Bursts} 次");
+                var noMg = MR2FLYMilitaryVehicle.All.Select(v => v != null ? v.GetComponent<MR2FLYTankCannon>() : null).Where(x => x != null && !x.HasMachineGun).Select(x => x.name).ToList();
+                Write($"  沒有機槍的坦克：{(noMg.Count > 0 ? string.Join("、", noMg) : "無")}");
                 Shot(d, c.op, "cannon", true);
                 Next();
                 return;

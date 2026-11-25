@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MR2FLY.NPC
@@ -59,6 +60,36 @@ namespace MR2FLY.NPC
         private bool ready;
 
         public Transform Turret => turret;
+        private readonly List<Transform> coaxGuns = new List<Transform>(), hullGuns = new List<Transform>();
+        public bool HasMachineGun => coaxGuns.Count + hullGuns.Count > 0;
+        private float aimError = 180f;
+
+        /// <summary>
+        /// 有沒有機槍能打到 target：同軸機槍要砲塔與砲管已對準（誤差 5° 內）；車身機槍只能打車頭前方 ±20°、仰角 15° 以下。
+        /// 模型上沒有機槍槍口的坦克一律不能射子彈。
+        /// </summary>
+        public bool TryMachineGun(Vector3 target, out Vector3 origin)
+        {
+            origin = Vector3.zero;
+            if (!ready) return false;
+            foreach (var mg in coaxGuns)
+            {
+                if (aimError > 5f) break;
+                origin = mg.position;
+                return true;
+            }
+            foreach (var mg in hullGuns)
+            {
+                Vector3 to = target - mg.position;
+                Vector3 local = Quaternion.Inverse(transform.rotation) * to;
+                float yawOff = Mathf.Abs(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg);
+                float pitch = Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg;
+                if (yawOff > 20f || pitch > 15f || pitch < -10f) continue;
+                origin = mg.position;
+                return true;
+            }
+            return false;
+        }
         public int ShotsFired { get; private set; }
 
         private void Start()
@@ -74,6 +105,14 @@ namespace MR2FLY.NPC
                 if (part != null && !part.IsChildOf(turret)) part.SetParent(turret, true);
             if (elevation != null && FindSuffix("_Gun") is Transform gun && gun != elevation && !gun.IsChildOf(elevation)) gun.SetParent(elevation, true);
             if (muzzle != null && elevation != null && !muzzle.IsChildOf(elevation)) muzzle.SetParent(elevation, true);
+            // 機槍槍口：離砲盾 3m 內的是同軸機槍（跟著砲管轉），其餘是車身機槍（固定朝前）
+            foreach (var t in GetComponentsInChildren<Transform>(true))
+            {
+                if (!t.name.Contains("_Muzzle_MG")) continue;
+                Transform pivot = elevation != null ? elevation : turret;
+                if (Vector3.Distance(t.position, pivot.position) < 3f) { if (!t.IsChildOf(pivot)) t.SetParent(pivot, true); coaxGuns.Add(t); }
+                else hullGuns.Add(t);
+            }
             turretRest = Quaternion.Inverse(transform.rotation) * turret.rotation;
             if (elevation != null) elevationRest = Quaternion.Inverse(turret.rotation) * elevation.rotation;
             nextShot = Time.time + Random.Range(2f, reloadSeconds);
@@ -90,7 +129,8 @@ namespace MR2FLY.NPC
         private void Update()
         {
             if (!ready || vehicle.IsDestroyed) return;
-            bool engage = mission != null && mission.IsActive && vehicle.IsAlerted && !vehicle.HoldFire && vehicle.HasCrew &&
+            // 自己的乘員親眼看到才轉砲塔交戰（無線電通報只會讓他們開始找）
+            bool engage = mission != null && mission.IsActive && vehicle.IsAlerted && vehicle.HasVisual && !vehicle.HoldFire && vehicle.HasCrew &&
                           mission.Drone != null && mission.Drone.isActiveAndEnabled && mission.Drone.IsFlying;
             float wantYaw = 0, wantPitch = 0;
             Vector3 aimPoint = Vector3.zero;
@@ -108,6 +148,14 @@ namespace MR2FLY.NPC
             float clampedPitch = Mathf.Clamp(wantPitch, -maxDepression, maxElevation);
             pitch = Mathf.MoveTowards(pitch, engage ? clampedPitch : 0, elevationSpeed * Time.deltaTime);
             Pose();
+            if (engage)
+            {
+                // 同軸機槍直接瞄無人機（不需砲彈的提前量）：用目前砲管方向與無人機方向的夾角
+                Vector3 origin = muzzle != null ? muzzle.position : turret.position;
+                Vector3 barrel = transform.rotation * Quaternion.AngleAxis(yaw, Vector3.up) * Quaternion.AngleAxis(-pitch, Vector3.right) * Vector3.forward;
+                aimError = Vector3.Angle(barrel, mission.Drone.transform.position - origin);
+            }
+            else aimError = 180f;
             if (!engage || !inRange) { alignedSince = -1; return; }
             bool aligned = Mathf.Abs(Mathf.DeltaAngle(yaw, wantYaw)) < fireTolerance && Mathf.Abs(pitch - wantPitch) < fireTolerance;
             if (!aligned) { alignedSince = -1; return; }

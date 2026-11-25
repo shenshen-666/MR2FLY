@@ -113,8 +113,8 @@ namespace MR2FLY.NPC
 
         public static void Play(Cue cue)
         {
-            if (source == null || clips == null || Volume <= 0) return;
-            source.PlayOneShot(clips[(int)cue],Volume);
+            if (source == null || clips == null || Volume*MR2FLYGameSettings.InterfaceVolume <= 0) return;
+            source.PlayOneShot(clips[(int)cue],Volume*MR2FLYGameSettings.InterfaceVolume);   // 乘上玩家設定的介面音效音量
         }
 
         private static AudioClip Tone(string name,float seconds,System.Func<float,float> wave)

@@ -84,13 +84,60 @@ namespace MR2FLY.NPC.Editor
                 }
 
             // 停車位置變了、車場坦克改用動態挖洞：重新烘焙場景的導航網格
-            foreach (var surface in Object.FindObjectsByType<NavMeshSurface>(FindObjectsSortMode.None))
+            // 車輛導航另外把每棵樹當障礙物（地形樹沒有可烘焙的碰撞體，坦克會直接穿過樹）；人的導航不受影響
+            int removed = ClearTreesOnRoads();
+            GameObject treeBlockers = null;
+            foreach (var surface in Object.FindObjectsByType<NavMeshSurface>(FindObjectsSortMode.None).OrderBy(x => x.agentTypeID == vehicleType ? 1 : 0))
             {
+                if (surface.agentTypeID == vehicleType && treeBlockers == null) treeBlockers = TreeBlockers();
                 string path = surface.navMeshData != null ? AssetDatabase.GetAssetPath(surface.navMeshData) : null;
                 surface.BuildNavMesh();
                 if (!string.IsNullOrEmpty(path)) MR2FLYBattlefieldVehicleSetup.SaveNavMesh(surface, path);
                 Debug.Log($"[MR2FLY] 重新烘焙導航：{surface.name} → {path}");
             }
+            if (treeBlockers != null) Object.DestroyImmediate(treeBlockers);
+            Debug.Log($"[MR2FLY] 移除道路 11m 內的樹 {removed} 棵；車輛導航已避開樹木。");
+        }
+
+        /// <summary>戰場地形上離道路中心線 11m 內的樹移除：路中間與路肩的樹會被 12m 長的坦克車身擦過。</summary>
+        static int ClearTreesOnRoads()
+        {
+            var terrain = Object.FindObjectsByType<Terrain>(FindObjectsSortMode.None).FirstOrDefault(t => t.name == "Terrain_Main");
+            if (terrain == null) return 0;
+            var data = terrain.terrainData;
+            var kept = new System.Collections.Generic.List<TreeInstance>();
+            int removed = 0;
+            foreach (var tree in data.treeInstances)
+            {
+                Vector3 p = Vector3.Scale(tree.position, data.size) + terrain.transform.position;
+                if (MR2FLYMilitaryEnvironmentSetup.RoadDistance(p) < 11f) { removed++; continue; }
+                kept.Add(tree);
+            }
+            if (removed > 0) { data.treeInstances = kept.ToArray(); EditorUtility.SetDirty(data); AssetDatabase.SaveAssets(); }
+            return removed;
+        }
+
+        /// <summary>烘焙車輛導航用的暫時樹幹障礙（每棵樹一個方柱，烘焙後刪除）。</summary>
+        static GameObject TreeBlockers()
+        {
+            var root = new GameObject("Temporary Tree Blockers");
+            foreach (var terrain in Object.FindObjectsByType<Terrain>(FindObjectsSortMode.None))
+            {
+                var data = terrain.terrainData;
+                foreach (var tree in data.treeInstances)
+                {
+                    Vector3 p = Vector3.Scale(tree.position, data.size) + terrain.transform.position;
+                    var box = new GameObject("Tree").AddComponent<BoxCollider>();
+                    box.transform.SetParent(root.transform, false);
+                    box.transform.position = p + Vector3.up * 3f;
+                    // 2.2m 見方：導航再加上大車半徑，車身中心離樹約 4.7m（再大會把林間窄路整條堵死）
+                    float trunk = 2.2f;
+                    box.size = new Vector3(trunk, 6f, trunk);
+                }
+            }
+            Physics.SyncTransforms();
+            Debug.Log($"[MR2FLY] 暫時樹木障礙 {root.transform.childCount} 個");
+            return root;
         }
 
         /// <summary>每個營區停一台的數量（輕型戰術車、運兵卡車、貨卡輪流）。</summary>
@@ -147,6 +194,10 @@ namespace MR2FLY.NPC.Editor
             so.FindProperty("hitChance").floatValue = .2f;
             so.FindProperty("fireRange").floatValue = 120;
             so.FindProperty("engineMaxDistance").floatValue = 50;
+            // 感知以元件預設為準（舊場景序列化的是較遠的舊值）
+            so.FindProperty("detectionRange").floatValue = 75;
+            so.FindProperty("hearingRange").floatValue = 18;
+            so.FindProperty("openTop").boolValue = false;
             Transform[] wheels;
             Renderer[] tracks;
             if (patrol != null)

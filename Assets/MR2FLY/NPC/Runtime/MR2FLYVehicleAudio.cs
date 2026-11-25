@@ -3,13 +3,13 @@ using UnityEngine;
 namespace MR2FLY.NPC
 {
     /// <summary>
-    /// 任務車輛的程式合成音效（不需外部素材）：柴油引擎循環、車門開關、機槍點放、煞車洩氣、主砲、砲彈爆炸、殘骸零件撞擊。
+    /// 任務車輛的程式合成音效（不需外部素材）：柴油引擎循環、車門開關、機槍點放、煞車洩氣、主砲、砲彈爆炸。
     /// 每種聲音只合成一次並共用。
     /// </summary>
     public static class MR2FLYVehicleAudio
     {
         private const int Rate = 44100;
-        private static AudioClip engine, tankEngine, door, machineGun, brake, horn, cannon, shellBurst, debris;
+        private static AudioClip engine, tankEngine, door, machineGun, brake, horn, cannon, shellBurst;
 
         /// <summary>柴油引擎怠速循環（1 秒，可無縫循環）；以 AudioSource.pitch 表現轉速。</summary>
         public static AudioClip Engine => engine ??= EngineLoop("Diesel Engine Loop", 36f, .35f, 1);
@@ -23,8 +23,6 @@ namespace MR2FLY.NPC
         public static AudioClip Cannon => cannon ??= CannonShot();
         /// <summary>砲彈近炸／落地爆炸。</summary>
         public static AudioClip ShellBurst => shellBurst ??= Burst();
-        /// <summary>車輛被炸時零件四散的金屬撞擊聲。</summary>
-        public static AudioClip Debris => debris ??= DebrisRattle();
 
         private static AudioClip CannonShot()
         {
@@ -59,24 +57,6 @@ namespace MR2FLY.NPC
                 data[i] = white * Mathf.Exp(-t * 25) + low * Mathf.Exp(-t * 2.5f) * 3f + Mathf.Sin(2 * Mathf.PI * 60 * t) * Mathf.Exp(-t * 6);
             }
             return Make("Shell Burst", data, .95f);
-        }
-
-        private static AudioClip DebrisRattle()
-        {
-            int length = (int)(Rate * 1.4f);
-            var data = new float[length];
-            var random = new System.Random(29);
-            for (int k = 0; k < 14; k++)
-            {
-                int start = (int)(Mathf.Pow((float)random.NextDouble(), 1.6f) * length * .85f);
-                float pitch = 300 + (float)random.NextDouble() * 1400, gain = .3f + (float)random.NextDouble() * .7f;
-                for (int i = 0; start + i < length && i < Rate / 5; i++)
-                {
-                    float t = (float)i / Rate;
-                    data[start + i] += (Mathf.Sin(2 * Mathf.PI * pitch * t) * .6f + ((float)random.NextDouble() * 2 - 1) * .5f) * Mathf.Exp(-t * 35) * gain;
-                }
-            }
-            return Make("Wreck Debris", data, .8f);
         }
 
         private static AudioClip EngineLoop(string name, float firing, float rumble, int seed)

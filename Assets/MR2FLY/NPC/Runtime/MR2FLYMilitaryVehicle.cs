@@ -74,10 +74,18 @@ namespace MR2FLY.NPC
         [SerializeField] private bool hideOccupants;
 
         [Header("偵測與反應")]
-        [Tooltip("乘員能目視發現無人機的距離（公尺）。")]
-        [Min(10f)] [SerializeField] private float detectionRange = 130f;
-        [Tooltip("引擎聲中仍聽得到無人機的距離（公尺）；無人機俯衝時加倍。")]
-        [Min(5f)] [SerializeField] private float hearingRange = 55f;
+        [Tooltip("乘員目視發現無人機的最遠距離（公尺）：小型無人機在天空中很難看見，越遠要盯越久才認得出來。")]
+        [Min(10f)] [SerializeField] private float detectionRange = 75f;
+        [Tooltip("駕駛與車廂乘員的視野半角（度）：只看得到前方與兩側。機槍手與敞篷車可環視。")]
+        [Range(20f, 180f)] [SerializeField] private float viewHalfAngle = 70f;
+        [Tooltip("敞篷（機槍手、開放後斗）：乘員看得到上方與後方。封閉車廂（帆布棚、坦克）看不到高仰角的天空。")]
+        [SerializeField] private bool openTop;
+        [Tooltip("封閉車廂往上看得到的最大仰角（度）；無人機在更高處時被車頂擋住。")]
+        [Range(5f, 60f)] [SerializeField] private float cabMaxElevation = 25f;
+        [Tooltip("近距離持續看到多少秒才確認是無人機（距離越遠需要越久，最遠處約三倍）。")]
+        [Min(.1f)] [SerializeField] private float confirmSeconds = 1.2f;
+        [Tooltip("引擎運轉中聽得到無人機的距離（公尺）；停車時加倍，無人機俯衝時再加倍。")]
+        [Min(5f)] [SerializeField] private float hearingRange = 18f;
         [Tooltip("發現到採取行動的反應時間（秒）。")]
         [Min(0f)] [SerializeField] private float reactionDelay = 1.2f;
 
@@ -197,6 +205,29 @@ namespace MR2FLY.NPC
 
         private void Awake() { Setup(); }
 
+        /// <summary>履帶／車輪著地範圍（車體座標）；沒有時為空。</summary>
+        public Bounds FootprintLocal { get; private set; }
+
+        /// <summary>一組 Renderer 在 root 座標下的外框（用網格頂點外框的 8 角換算）。</summary>
+        public static bool Footprint(Transform root, IEnumerable<Renderer> renderers, out Bounds result)
+        {
+            result = new Bounds();
+            bool any = false;
+            foreach (var r in renderers)
+            {
+                if (r == null) continue;
+                Bounds b = r is SkinnedMeshRenderer skin ? skin.localBounds : r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null ? mf.sharedMesh.bounds : new Bounds();
+                if (b.size == Vector3.zero) continue;
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3 corner = b.center + Vector3.Scale(b.extents, new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1));
+                    Vector3 local = root.InverseTransformPoint(r.transform.TransformPoint(corner));
+                    if (!any) { result = new Bounds(local, Vector3.zero); any = true; } else result.Encapsulate(local);
+                }
+            }
+            return any;
+        }
+
         private readonly List<(MR2FLYNpcDutyAgent npc, SeatSlot seat, float until)> settling = new List<(MR2FLYNpcDutyAgent, SeatSlot, float)>();
 
         /// <summary>
@@ -219,8 +250,33 @@ namespace MR2FLY.NPC
                 npc.transform.position += Vector3.ClampMagnitude(seat.point.TransformVector(correction), .05f);
             }
         }
-        private void OnEnable() { if (!All.Contains(this)) All.Add(this); }
+        private void OnEnable()
+        {
+            if (!All.Contains(this)) All.Add(this);
+            // Play 中重新編譯（熱重載）後，不可序列化的欄位會被清空且 Awake 不會再跑：補回，避免每幀報錯
+            if (initialized && properties == null) properties = new MaterialPropertyBlock();
+            if (initialized && rest.Count == 0) RecordRestPoses();
+        }
+
+        /// <summary>停放的車：開場依車底地形擬合高度與傾斜，貼在坡面上而不是水平插進坡裡或浮空。</summary>
+        private void Start()
+        {
+            if (driving || ExternallyDriven || IsDestroyed) return;
+            if (!FitGround(transform.position, out float y, out Vector3 normal)) return;
+            transform.SetPositionAndRotation(new Vector3(transform.position.x, y, transform.position.z), OnSlope(Flat(transform.forward), normal));
+            previousPosition = transform.position;
+        }
         private void OnDestroy() { All.Remove(this); if (divertPoint != null) Destroy(divertPoint.gameObject); }
+
+        /// <summary>記錄車輪、車門、尾門、砲塔的初始姿態（動畫以此為基準）。</summary>
+        private void RecordRestPoses()
+        {
+            foreach (var t in wheels) if (t != null) rest[t] = t.localRotation;
+            foreach (var t in doors) if (t != null) { rest[t] = t.localRotation; openAmount[t] = 0; openTarget[t] = 0; openSign[t] = OpenSign(t, Vector3.up); }
+            if (tailgate != null) { rest[tailgate] = tailgate.localRotation; openAmount[tailgate] = 0; openTarget[tailgate] = 0; openSign[tailgate] = OpenSign(tailgate, Vector3.right); }
+            if (turret != null) rest[turret] = turret.localRotation;
+            if (gun != null) rest[gun] = gun.localRotation;
+        }
 
         private void Setup()
         {
@@ -239,11 +295,15 @@ namespace MR2FLY.NPC
                 Vector3 s = Vector3.Scale(box.size, transform.lossyScale);
                 halfLength = s.z * .5f * .85f; halfWidth = s.x * .5f * .85f; footprintCenterZ = box.center.z * transform.lossyScale.z;
             }
-            foreach (var t in wheels) if (t != null) rest[t] = t.localRotation;
-            foreach (var t in doors) if (t != null) { rest[t] = t.localRotation; openAmount[t] = 0; openTarget[t] = 0; openSign[t] = OpenSign(t, Vector3.up); }
-            if (tailgate != null) { rest[tailgate] = tailgate.localRotation; openAmount[tailgate] = 0; openTarget[tailgate] = 0; openSign[tailgate] = OpenSign(tailgate, Vector3.right); }
-            if (turret != null) rest[turret] = turret.localRotation;
-            if (gun != null) rest[gun] = gun.localRotation;
+            // 貼地範圍用履帶／車輪實際著地的範圍（碰撞盒含砲管、保險桿，會量到車外的坡面）
+            var contact = new List<Renderer>(tracks);
+            foreach (var w in wheels) if (w != null) contact.AddRange(w.GetComponentsInChildren<Renderer>());
+            if (Footprint(transform, contact, out Bounds feet))
+            {
+                halfLength = feet.extents.z * .85f; halfWidth = feet.extents.x * .85f; footprintCenterZ = feet.center.z;
+                FootprintLocal = feet;
+            }
+            RecordRestPoses();
             foreach (var point in seats)
             {
                 if (point == null) continue;
@@ -724,7 +784,8 @@ namespace MR2FLY.NPC
             }
             bool hasGround = FitGround(next, out float groundY, out Vector3 groundNormal);
             if (hasGround) next.y = groundY;
-            transform.position = next;
+            // 俯仰側傾每幀都貼合坡面（停車時也一樣）；航向在下面依行進方向轉
+            transform.SetPositionAndRotation(next, OnSlope(Flat(transform.forward), hasGround ? groundNormal : Vector3.up));
             Vector3 movement = transform.position - previousPosition;
             previousPosition = transform.position;
             float distance = movement.magnitude;
@@ -749,7 +810,8 @@ namespace MR2FLY.NPC
                 agent.speed = SpeedLimit() * Mathf.Lerp(.3f, 1f, Mathf.InverseLerp(70, 12, Mathf.Abs(angle)));
                 agent.acceleration = IsSprinting ? 6f : 3f;
                 Vector3 normal = hasGround ? groundNormal : Vector3.up;
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(Vector3.ProjectOnPlane(direction, normal), normal), turnSpeed * Time.deltaTime);
+                // 航向受轉速限制，俯仰側傾直接貼合坡面（坡度突變時車頭才不會插進坡裡）
+                transform.rotation = OnSlope(Vector3.RotateTowards(Flat(transform.forward), direction.normalized, turnSpeed * Mathf.Deg2Rad * Time.deltaTime, 0), normal);
                 targetSteer = Mathf.Clamp(angle, -maxSteerAngle, maxSteerAngle);
             }
             AnimateWheels(signed, targetSteer);
@@ -966,16 +1028,40 @@ namespace MR2FLY.NPC
 
         public bool HasCrew { get { foreach (var s in seatList) if (s.occupant != null && !s.occupant.IsDead) return true; return false; } }
 
+        private float sightEvidence, lastSeen = -100f;
+        /// <summary>乘員自己親眼看到無人機（最近 2 秒內）；開火一定要自己看得到。</summary>
+        public bool HasVisual => Time.time - lastSeen < 2f;
+        public bool OpenTop => openTop || GunnerSeat != null;
+        /// <summary>乘員最後一次親眼看到無人機的位置與時間。</summary>
+        public Vector3 LastSeenPosition { get; private set; }
+        public float LastSeenTime => lastSeen;
+
+        /// <summary>
+        /// 乘員感知：視線要在視野內（車廂只看前方兩側、封閉車頂看不到高空）、不被地形物體或樹冠擋住，
+        /// 而且要持續看到一段時間才確認（越遠越久）；引擎聲中只聽得到很近的無人機。
+        /// </summary>
         private void Sense()
         {
             if (mission == null || !mission.IsActive || Time.time < nextSense || !HasCrew) return;
             nextSense = Time.time + .3f;
             var drone = mission.Drone;
-            if (drone == null || !drone.isActiveAndEnabled || !drone.IsFlying) return;
+            if (drone == null || !drone.isActiveAndEnabled || !drone.IsFlying) { sightEvidence = 0; return; }
             Vector3 eye = transform.position + transform.up * 2.4f;
-            float distance = Vector3.Distance(eye, drone.transform.position);
-            bool heard = distance <= hearingRange * (drone.IsStrikeMode ? 2f : 1f);
-            bool seen = distance <= detectionRange && ClearSight(eye, drone.transform.position);
+            Vector3 to = drone.transform.position - eye;
+            float distance = to.magnitude;
+            Vector3 flat = new Vector3(to.x, 0, to.z);
+            float elevation = Mathf.Atan2(to.y, flat.magnitude) * Mathf.Rad2Deg;
+            bool lookout = OpenTop;
+            bool inView = lookout || Vector3.Angle(Flat(transform.forward), flat) <= viewHalfAngle;
+            if (!lookout && elevation > cabMaxElevation) inView = false;
+            bool visible = distance <= detectionRange && inView && ClearSight(eye, drone.transform.position) && !MR2FLYTreeCover.Blocks(eye, drone.transform.position);
+            // 越遠越難認出（最遠處要盯三倍時間）；俯衝中體積變大、聲音變大，較快發現
+            float need = confirmSeconds * Mathf.Lerp(1f, 3f, distance / detectionRange) * (drone.IsStrikeMode ? .5f : 1f);
+            sightEvidence = visible ? sightEvidence + .3f : Mathf.Max(0, sightEvidence - .6f);
+            bool seen = visible && sightEvidence >= need;
+            if (seen) { lastSeen = Time.time; LastSeenPosition = drone.transform.position; }
+            bool moving = IsDriving || ExternallyDriven;
+            bool heard = distance <= hearingRange * (moving ? 1f : 2f) * (drone.IsStrikeMode ? 2f : 1f);
             if (seen || heard) LastContact = Time.time;
             if (!IsAlerted)
             {
@@ -1014,11 +1100,11 @@ namespace MR2FLY.NPC
         {
             IsFiring = false;
             if (!IsAlerted || HoldFire || mission == null || !mission.IsActive) return;
-            var gunnerSeat = GunnerSeat;
-            bool crewGun = tracked && HasCrew;   // 坦克：車內機槍手
-            if (gunnerSeat == null && !crewGun) return;
             var drone = mission.Drone;
             if (!drone.isActiveAndEnabled || !drone.IsFlying) return;
+            if (tracked) { TankMachineGun(drone); return; }
+            var gunnerSeat = GunnerSeat;
+            if (gunnerSeat == null) return;
             Vector3 origin = muzzle != null ? muzzle.position : gun != null ? gun.position + gun.forward * 1.1f : transform.position + transform.up * 3.2f;
             Vector3 aim = drone.transform.position - origin;
             if (turret != null)
@@ -1033,11 +1119,27 @@ namespace MR2FLY.NPC
                 gun.localRotation = Quaternion.RotateTowards(gun.localRotation, rest[gun] * Quaternion.AngleAxis(-pitch, Vector3.right), 90f * Time.deltaTime);
             }
             float distance = aim.magnitude;
-            if (gunnerSeat != null) gunnerSeat.occupant.SetRidePose(distance <= fireRange ? "Shoot" : "Aim");
-            if (distance > fireRange || Time.time < nextBurst) return;
+            gunnerSeat.occupant.SetRidePose(distance <= fireRange && HasVisual ? "Shoot" : "Aim");
+            if (!HasVisual || distance > fireRange || Time.time < nextBurst) return;   // 自己沒看到就不開火
             Vector3 barrel = gun != null ? gun.forward : aim.normalized;
             if (turret != null && Vector3.Angle(barrel, aim) > 12f) return;   // 還沒轉到位
             if (!ClearSight(origin, drone.transform.position)) return;
+            Burst(origin, drone);
+        }
+
+        /// <summary>坦克機槍：模型上有同軸機槍（砲塔對準才射）或車身機槍（只能射前方低仰角）才開火；沒有機槍的坦克不射子彈。</summary>
+        private void TankMachineGun(MR2FLYDroneController drone)
+        {
+            var cannon = GetComponent<MR2FLYTankCannon>();
+            if (cannon == null || !HasVisual || Time.time < nextBurst) return;
+            if (Vector3.Distance(transform.position, drone.transform.position) > fireRange) return;
+            if (!cannon.TryMachineGun(drone.transform.position, out Vector3 origin)) return;
+            if (!ClearSight(origin, drone.transform.position)) return;
+            Burst(origin, drone);
+        }
+
+        private void Burst(Vector3 origin, MR2FLYDroneController drone)
+        {
             nextBurst = Time.time + fireInterval;
             IsFiring = true;
             Bursts++;
@@ -1141,25 +1243,46 @@ namespace MR2FLY.NPC
                 if (!(hit.collider is TerrainCollider) && (surface == null || !surface.overrideArea || surface.area != 0)) continue;
                 if (!ground.HasValue || hit.distance < ground.Value.distance) ground = hit;
             }
-            y = ground.HasValue ? ground.Value.point.y : 0;
+            y = ground.HasValue ? GroundHeight(ground.Value) : 0;
             normal = ground.HasValue ? ground.Value.normal : Vector3.up;
             return ground.HasValue;
         }
 
+        /// <summary>命中地形時取地形本身的高度：地形樹的碰撞體也回報為 TerrainCollider，打到樹幹會被當成地面。</summary>
+        public static float GroundHeight(RaycastHit hit)
+        {
+            if (hit.collider is TerrainCollider && hit.collider.TryGetComponent<Terrain>(out var terrain))
+                return terrain.SampleHeight(hit.point) + terrain.transform.position.y;
+            return hit.point.y;
+        }
+
+        /// <summary>
+        /// 車底貼地：沿車身全長取 5 排、全寬取 3 列量地面（坡面彎曲處 3 排會漏掉中間隆起），以前後、左右擬合坡面決定俯仰側傾，
+        /// 再把車抬到沒有任何一點陷進地面（坡頂、坑洞處也不會讓車底插進土裡）。
+        /// </summary>
         private bool FitGround(Vector3 p, out float y, out Vector3 normal)
         {
             if (!SurfaceAt(p, out float center, out normal)) { y = 0; return false; }
-            Vector3 fwd = transform.forward; fwd.y = 0; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : Vector3.forward;
+            Vector3 fwd = Flat(transform.forward);
             Vector3 right = Vector3.Cross(Vector3.up, fwd);
             Vector3 mid = p + fwd * footprintCenterZ;
             float H(Vector3 q) => SurfaceAt(q, out float h, out _) ? h : center;
-            Vector3 front = mid + fwd * halfLength, back = mid - fwd * halfLength, r = mid + right * halfWidth, l = mid - right * halfWidth;
-            front.y = H(front); back.y = H(back); r.y = H(r); l.y = H(l);
+            float length = halfLength / .85f, width = halfWidth / .85f;   // 量到車體外緣
+            var samples = new Vector3[15];
+            for (int i = 0; i < 5; i++)
+                for (int k = 0; k < 3; k++)
+                {
+                    Vector3 q = mid + fwd * (length * (i - 2) * .5f) + right * (width * (k - 1));
+                    q.y = H(q);
+                    samples[i * 3 + k] = q;
+                }
+            Vector3 front = (samples[12] + samples[13] + samples[14]) / 3f, back = (samples[0] + samples[1] + samples[2]) / 3f;
+            Vector3 r = (samples[2] + samples[8] + samples[14]) / 3f, l = (samples[0] + samples[6] + samples[12]) / 3f;
             Vector3 fitted = Vector3.Cross(front - back, r - l).normalized;
             if (fitted.y < 0) fitted = -fitted;
             if (fitted.y > .5f) normal = fitted;
-            y = (front.y + back.y + r.y + l.y) * .25f;
-            foreach (var q in new[] { front, back, r, l, new Vector3(p.x, center, p.z) })
+            y = (front.y + back.y) * .5f;
+            foreach (var q in samples)
             {
                 Vector3 offset = q - p; offset.y = 0;
                 float planeAt = y - (normal.x * offset.x + normal.z * offset.z) / Mathf.Max(normal.y, .5f);

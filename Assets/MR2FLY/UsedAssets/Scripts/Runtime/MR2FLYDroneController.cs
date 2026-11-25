@@ -91,6 +91,10 @@ namespace MR2FLY
 
         public bool IsFlying => flying;
         public bool IsStrikeMode => strikeMode;
+        /// <summary>機身外觀模型根節點（主選單複製一份展示用）。</summary>
+        public Transform BodyVisual => bodyVisual;
+        /// <summary>槳葉 Transform（主選單展示模型依相對路徑找對應槳葉來旋轉）。</summary>
+        public Transform[] Rotors => rotors;
         public Vector2 StrikeAimOffset => strikeAimOffset;
         public event System.Action<Vector3> StrikeImpact;
 
@@ -390,6 +394,9 @@ namespace MR2FLY
         {
             if (Application.platform == RuntimePlatform.Android || viewPivot == null || Mouse.current == null)
                 return;
+            // 暫停選單開啟中（時間停止）：不轉視角、點選單按鈕也不會重新鎖定游標
+            if (Time.timeScale <= 0f)
+                return;
 
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
@@ -399,6 +406,24 @@ namespace MR2FLY
             }
             if (!flying)
                 return;
+            // 手把右搖桿：不需鎖定游標，靈敏度與反轉由設定決定（每秒約 140 度 × 倍率）
+            Vector2 stick = MR2FLYControls.Look.ReadValue<Vector2>();
+            if (MR2FLYControls.PadInvertY) stick.y = -stick.y;
+            if (stick.sqrMagnitude > 0.0001f)
+            {
+                if (strikeMode)
+                {
+                    // 俯衝中搖桿直接推動準星（1.6 = 推到底約 0.6 秒到瞄準極限），回正仍由 UpdateStrikeAim 處理
+                    strikeAimOffset = Vector2.ClampMagnitude(strikeAimOffset + stick * (1.6f + strikeAimReturnSpeed) * Time.deltaTime, 1f);
+                }
+                else
+                {
+                    Vector2 turn = stick * (140f * MR2FLYControls.PadSensitivity * Time.deltaTime);
+                    mouseYaw += turn.x;
+                    mousePitch = Mathf.Clamp(mousePitch - turn.y, -maximumLookPitch, maximumLookPitch);
+                    viewPivot.localRotation = viewPivotStartRotation * Quaternion.Euler(mousePitch, mouseYaw, 0f);
+                }
+            }
             if (Cursor.lockState != CursorLockMode.Locked)
             {
                 if (strikeMode)
@@ -411,7 +436,9 @@ namespace MR2FLY
                 return;
             }
 
-            Vector2 mouseDelta = Mouse.current.delta.ReadValue();
+            // 滑鼠靈敏度倍率與反轉 Y 軸來自設定（MR2FLYControls）
+            Vector2 mouseDelta = Mouse.current.delta.ReadValue() * MR2FLYControls.MouseSensitivity;
+            if (MR2FLYControls.MouseInvertY) mouseDelta.y = -mouseDelta.y;
             if (strikeMode)
             {
                 UpdateStrikeAim(mouseDelta);
@@ -503,13 +530,8 @@ namespace MR2FLY
 
         private Vector2 ReadMove()
         {
-            Vector2 value = Vector2.zero;
-            if (KeyPressed(Key.W)) value.y += 1f;
-            if (KeyPressed(Key.S)) value.y -= 1f;
-            if (KeyPressed(Key.A)) value.x -= 1f;
-            if (KeyPressed(Key.D)) value.x += 1f;
-            if (Gamepad.current != null && Gamepad.current.leftStick.ReadValue().magnitude > value.magnitude)
-                value = Gamepad.current.leftStick.ReadValue();
+            // 鍵盤 WASD 與手把左搖桿（可在設定中重新綁定）
+            Vector2 value = MR2FLYControls.Move.ReadValue<Vector2>();
             if (TryAxis(XRNode.LeftHand, out Vector2 xrMove) && xrMove.magnitude > value.magnitude)
                 value = xrMove;
             return Vector2.ClampMagnitude(value, 1f);
@@ -517,13 +539,8 @@ namespace MR2FLY
 
         private float ReadVertical()
         {
-            float up = KeyPressed(Key.Space) ? 1f : 0f;
-            float down = KeyPressed(Key.LeftCtrl) || KeyPressed(Key.C) ? 1f : 0f;
-            if (Gamepad.current != null)
-            {
-                up += Gamepad.current.rightShoulder.isPressed ? 1f : 0f;
-                down += Gamepad.current.leftShoulder.isPressed ? 1f : 0f;
-            }
+            float up = MR2FLYControls.Ascend.IsPressed() ? 1f : 0f;
+            float down = MR2FLYControls.Descend.IsPressed() ? 1f : 0f;
             TryButton(XRNode.RightHand, XRCommonUsages.primaryButton, out bool xrUp);
             TryButton(XRNode.RightHand, XRCommonUsages.secondaryButton, out bool xrDown);
             return Mathf.Clamp((up + (xrUp ? 1f : 0f)) - (down + (xrDown ? 1f : 0f)), -1f, 1f);
@@ -533,13 +550,8 @@ namespace MR2FLY
         {
             TryButton(XRNode.LeftHand, XRCommonUsages.primaryButton, out bool xrTakeoff);
             TryButton(XRNode.LeftHand, XRCommonUsages.secondaryButton, out bool xrLand);
-            takeoff = KeyPressed(Key.T) || xrTakeoff || (Gamepad.current != null && Gamepad.current.buttonSouth.isPressed);
-            land = KeyPressed(Key.G) || xrLand || (Gamepad.current != null && Gamepad.current.buttonEast.isPressed);
-        }
-
-        private static bool KeyPressed(Key key)
-        {
-            return Keyboard.current != null && Keyboard.current[key].isPressed;
+            takeoff = MR2FLYControls.Takeoff.IsPressed() || xrTakeoff;
+            land = MR2FLYControls.Land.IsPressed() || xrLand;
         }
 
         private static bool TryAxis(XRNode node, out Vector2 value)

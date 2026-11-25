@@ -28,19 +28,15 @@ namespace MR2FLY.NPC
         [Min(0)] [SerializeField] private int firstDestination;
         [Tooltip("接獲攔截請求後，停在距離無人機最後位置多少公尺處開火。")]
         [Min(5f)] [SerializeField] private float interceptStandoff = 30f;
-        [Tooltip("車載機槍有效射程，單位公尺。")]
+        [Tooltip("攔截時開到距離無人機多近才停（公尺）；開火由車上乘員自己看到才進行。")]
         [Min(10f)] [SerializeField] private float interceptFireRange = 120f;
-        [Tooltip("機槍每次點放的間隔秒數。")]
-        [Min(.1f)] [SerializeField] private float interceptFireInterval = .5f;
-        [Tooltip("近距離靜止目標的單發基礎命中率；距離與無人機速度會再降低。")]
-        [Range(0f, 1f)] [SerializeField] private float interceptHitChance = .2f;
         [Tooltip("攔截任務最長持續秒數；逾時或失去目標後回到原巡邏路線。")]
         [Min(5f)] [SerializeField] private float interceptSeconds = 45f;
         [Tooltip("只接受此距離內的攔截請求，單位公尺。")]
         [Min(10f)] [SerializeField] private float interceptRadius = 450f;
         private MR2FLYBattlefieldMission interceptMission;
         private Vector3 interceptPoint;
-        private float interceptUntil, nextRetarget, nextBurst;
+        private float interceptUntil, nextRetarget;
         private NavMeshAgent agent;
         private int nextPoint;
         private float waitUntil;
@@ -101,7 +97,7 @@ namespace MR2FLY.NPC
             yieldSpot = null;
             ReleaseBridges();
             interceptMission = mission;
-            interceptUntil = Time.time+interceptSeconds;
+            interceptUntil = Time.time+interceptSeconds;   // 前往通報位置搜索；親眼看到才延長
             if (!Retarget(position)) { interceptMission = null; return false; }
             waiting = false;
             destination = null;
@@ -141,28 +137,31 @@ namespace MR2FLY.NPC
             agent.ResetPath();
         }
 
+        [Tooltip("失去無人機蹤影後在原地警戒多久（秒）才回到巡邏路線。")]
+        [Min(3f)] [SerializeField] private float lostContactHold = 20f;
+
+        /// <summary>
+        /// 攔截：車上乘員親眼看得到無人機時才跟著調整位置；看不到（無人機飛走）就停在原地警戒，
+        /// 一段時間沒再發現就回巡邏路線。開火由車上的 MR2FLYMilitaryVehicle／MR2FLYTankCannon 依目視決定。
+        /// </summary>
         private void UpdateIntercept()
         {
-            var drone = interceptMission.Drone;
             if (!interceptMission.IsActive || Time.time>interceptUntil) { EndIntercept(); return; }
-            Vector3 turret = transform.position+Vector3.up*3.2f;
-            bool flying = drone.isActiveAndEnabled && drone.IsFlying;
-            float distance = flying ? Vector3.Distance(turret,drone.transform.position) : float.PositiveInfinity;
-            if (flying && Time.time>=nextRetarget && distance>interceptStandoff*1.3f && distance<interceptRadius) Retarget(drone.transform.position);
-            if (!flying || distance>interceptFireRange || Time.time<nextBurst) return;
-            Vector3 aim = drone.transform.position-turret;
-            foreach (var hit in Physics.RaycastAll(turret,aim.normalized,distance,~0,QueryTriggerInteraction.Ignore))
-                if (!hit.transform.IsChildOf(transform) && !hit.transform.IsChildOf(drone.transform)) return; // 視線被擋
-            nextBurst = Time.time+interceptFireInterval;
-            InterceptBursts++;
-            interceptUntil = Mathf.Max(interceptUntil,Time.time+10f);
-            bool hitDrone = interceptMission.TryHitDrone(turret,interceptHitChance,interceptFireRange);
-            var tracer = new GameObject("Tank MG Tracer").AddComponent<LineRenderer>();
-            tracer.sharedMaterial = interceptMission.WarningShotMaterial;
-            tracer.startWidth = .05f; tracer.endWidth = .015f; tracer.positionCount = 2;
-            tracer.SetPosition(0,turret+aim.normalized*2.5f);
-            tracer.SetPosition(1,drone.transform.position+(hitDrone ? Vector3.zero : Random.insideUnitSphere*3f));
-            Destroy(tracer.gameObject,.06f);
+            var vehicle = GetComponent<MR2FLYMilitaryVehicle>();
+            bool sees = vehicle!=null && vehicle.HasVisual;
+            if (sees)
+            {
+                interceptUntil = Mathf.Max(interceptUntil,Time.time+lostContactHold);
+                float distance = Vector3.Distance(transform.position,vehicle.LastSeenPosition);
+                if (Time.time>=nextRetarget && distance>interceptStandoff*1.3f && distance<interceptRadius) Retarget(vehicle.LastSeenPosition);
+            }
+            else if (vehicle!=null && Time.time-vehicle.LastSeenTime>4f && agent.hasPath && !agent.pathPending && vehicle.LastSeenTime>0)
+            {
+                agent.ResetPath();          // 看不到了：不追，停下警戒
+                agent.isStopped = true;
+            }
+            var cannon = GetComponent<MR2FLYTankCannon>();
+            InterceptBursts = cannon!=null ? cannon.ShotsFired : 0;
         }
 
         private float halfLength = 2.5f, halfWidth = 1.2f, footprintCenterZ;
@@ -178,12 +177,12 @@ namespace MR2FLY.NPC
                 if (!(hit.collider is TerrainCollider) && (surface==null || !surface.overrideArea || surface.area!=0)) continue;
                 if (!ground.HasValue || hit.distance<ground.Value.distance) ground=hit;
             }
-            y = ground.HasValue ? ground.Value.point.y : 0;
+            y = ground.HasValue ? MR2FLYMilitaryVehicle.GroundHeight(ground.Value) : 0;
             normal = ground.HasValue ? ground.Value.normal : Vector3.up;
             return ground.HasValue;
         }
 
-        /// <summary>四角加中心量地面，回傳車體樞紐（履帶底）應在的高度與擬合坡面的法線。</summary>
+        /// <summary>沿車身全長取 5 排、全寬取 3 列量地面（坡面彎曲處 3 排會漏掉中間隆起），擬合坡面決定俯仰／側傾，並把車抬到沒有任何一點陷進地面。</summary>
         private bool FitGround(Vector3 p,out float y,out Vector3 normal)
         {
             if (!SurfaceAt(p,out float center,out normal)) { y = 0; return false; }
@@ -191,15 +190,22 @@ namespace MR2FLY.NPC
             Vector3 right = Vector3.Cross(Vector3.up,fwd);
             Vector3 mid = p+fwd*footprintCenterZ;
             float H(Vector3 q) => SurfaceAt(q,out float h,out _) ? h : center;
-            Vector3 front = mid+fwd*halfLength, back = mid-fwd*halfLength, r = mid+right*halfWidth, l = mid-right*halfWidth;
-            front.y = H(front); back.y = H(back); r.y = H(r); l.y = H(l);
+            float length = halfLength/.85f, width = halfWidth/.85f;   // 量到車體外緣
+            var samples = new Vector3[15];
+            for (int i=0;i<5;i++)
+                for (int k=0;k<3;k++)
+                {
+                    Vector3 q = mid+fwd*(length*(i-2)*.5f)+right*(width*(k-1));
+                    q.y = H(q);
+                    samples[i*3+k] = q;
+                }
+            Vector3 front = (samples[12]+samples[13]+samples[14])/3f, back = (samples[0]+samples[1]+samples[2])/3f;
+            Vector3 r = (samples[2]+samples[8]+samples[14])/3f, l = (samples[0]+samples[6]+samples[12])/3f;
             Vector3 fitted = Vector3.Cross(front-back,r-l).normalized;
             if (fitted.y<0) fitted = -fitted;
             if (fitted.y>.5f) normal = fitted;
-            // 以擬合坡面放樞紐，再檢查四角與中心，任何一點低於地面就整台抬高
-            float planeY = (front.y+back.y+r.y+l.y)*.25f;
-            y = planeY;
-            foreach (var q in new[] { front,back,r,l,new Vector3(p.x,center,p.z) })
+            y = (front.y+back.y)*.5f;
+            foreach (var q in samples)
             {
                 Vector3 offset = q-p; offset.y = 0;
                 float planeAt = y-(normal.x*offset.x+normal.z*offset.z)/Mathf.Max(normal.y,.5f);
@@ -216,6 +222,13 @@ namespace MR2FLY.NPC
                 Vector3 s = Vector3.Scale(box.size,transform.lossyScale);
                 halfLength = s.z*.5f*.85f; halfWidth = s.x*.5f*.85f; footprintCenterZ = box.center.z*transform.lossyScale.z;
             }
+            // 貼地範圍用履帶與負重輪實際著地範圍（碰撞盒含長砲管，會量到車外的坡面）
+            var contact = new System.Collections.Generic.List<Renderer>(tracks);
+            foreach (var w in wheels) if (w!=null) contact.AddRange(w.GetComponentsInChildren<Renderer>());
+            if (MR2FLYMilitaryVehicle.Footprint(transform,contact,out Bounds feet))
+            {
+                halfLength = feet.extents.z*.85f; halfWidth = feet.extents.x*.85f; footprintCenterZ = feet.center.z;
+            }
             agent = GetComponent<NavMeshAgent>();
             agent.updateRotation = false;
             agent.updatePosition = false;
@@ -231,6 +244,9 @@ namespace MR2FLY.NPC
                 enabled = false;
             }
         }
+
+        // Play 中重新編譯（熱重載）後 MaterialPropertyBlock 會被清空且 Start 不會再跑：補回，避免每幀報錯
+        private void OnEnable() { if (properties == null) properties = new MaterialPropertyBlock(); }
 
         private void Update()
         {
@@ -251,7 +267,10 @@ namespace MR2FLY.NPC
             // 原本只量車體中心一點，在凹凸坡面上車頭或車尾會插進土裡。
             bool hasGround = FitGround(nextPosition,out float groundY,out Vector3 groundNormal);
             if (hasGround) nextPosition.y = groundY;
-            transform.position = nextPosition;
+            // 俯仰側傾每幀都貼合坡面（停車等候、讓道、警戒時也一樣），否則停在坡上會一邊陷進坡、一邊浮空
+            Vector3 level = transform.forward; level.y = 0; level = level.sqrMagnitude>1e-4f ? level.normalized : Vector3.forward;
+            Vector3 up = hasGround ? groundNormal : Vector3.up;
+            transform.SetPositionAndRotation(nextPosition,Quaternion.LookRotation(level-Vector3.up*(Vector3.Dot(up,level)/Mathf.Max(up.y,.3f)),up));
             Vector3 movement = transform.position-previousPosition;
             previousPosition = transform.position;
             float distance = movement.magnitude;
@@ -330,7 +349,10 @@ namespace MR2FLY.NPC
             float speed = destination!=null ? Mathf.Min(patrolSpeed,destination.speedLimitKph/3.6f) : patrolSpeed;
             agent.speed = speed*Mathf.Lerp(.3f,1f,Mathf.InverseLerp(70,12,angle));
             Vector3 normal = hasGround ? groundNormal : Vector3.up;
-            transform.rotation = Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(Vector3.ProjectOnPlane(direction,normal),normal),turnSpeed*Time.deltaTime);
+            // 航向（水平轉向）受轉速限制；俯仰側傾直接貼合坡面，否則過河岸等坡度突變處車頭會插進坡裡
+            Vector3 flat = transform.forward; flat.y = 0; flat = flat.sqrMagnitude>1e-4f ? flat.normalized : Vector3.forward;
+            Vector3 heading = Vector3.RotateTowards(flat,direction.normalized,turnSpeed*Mathf.Deg2Rad*Time.deltaTime,0);
+            transform.rotation = Quaternion.LookRotation(heading-Vector3.up*(Vector3.Dot(normal,heading)/Mathf.Max(normal.y,.3f)),normal);
         }
     }
 }

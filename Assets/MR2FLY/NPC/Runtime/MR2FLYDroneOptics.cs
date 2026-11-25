@@ -60,6 +60,9 @@ namespace MR2FLY.NPC
         public int VisibleTagCount { get; private set; }
         /// <summary>AI 視覺追蹤器。</summary>
         public MR2FLYAiVision Vision => vision;
+        private MR2FLYTacticalGraphic scanRing;
+        private UnityEngine.UI.Text aiOffLabel;
+        private bool? ringAiState;
         /// <summary>第 i 個顯示中名牌的人形框（畫面中心為原點的 1080p 畫布座標）。</summary>
         public Rect TagFrame(int i) => new Rect(tags[i].frame.anchoredPosition-tags[i].frame.sizeDelta*.5f,tags[i].frame.sizeDelta);
         /// <summary>第 i 個顯示中名牌的文字。</summary>
@@ -92,6 +95,11 @@ namespace MR2FLY.NPC
             float scanCircleRadius = vision.SensorRadius;
             var ring = Graphic("Lens Center Ring",root,Vector2.zero,Vector2.one*scanCircleRadius*2);
             ring.Configure(MR2FLYTacticalGraphic.GraphicShape.Area,Color.clear,new Color(Cyan.r,Cyan.g,Cyan.b,.35f),1);
+            scanRing = ring;
+            // AI 辨識關閉時圓圈仍保留（轉灰），下方標示「AI 辨識關閉」
+            aiOffLabel = Text("AI 辨識關閉",root,new Vector2(0,-scanCircleRadius-18),new Vector2(200,24),16,TextAnchor.MiddleCenter);
+            aiOffLabel.color = new Color(1,1,1,.55f);
+            aiOffLabel.gameObject.SetActive(false);
             for (int i=0;i<4;i++)
             {
                 float a = (45+i*90)*Mathf.Deg2Rad;
@@ -143,6 +151,20 @@ namespace MR2FLY.NPC
             bool ranged = NearestHit(aimRay,1500,out var aimHit);
             UpdateLadder(range,ranged ? aimHit.distance : 0,ranged ? aimHit.distance.ToString("0")+" m" : "---");
 
+            // 設定中關閉 AI 辨識：不掃描、不畫人形框，也收起感測範圍圈（飛行中切換立即生效）
+            bool aiOn = MR2FLYGameSettings.AiRecognition;
+            if (scanRing != null && ringAiState != aiOn)
+            {
+                ringAiState = aiOn;
+                scanRing.BorderColor = aiOn ? new Color(Cyan.r,Cyan.g,Cyan.b,.35f) : new Color(1,1,1,.18f);
+                aiOffLabel.gameObject.SetActive(!aiOn);
+            }
+            if (!aiOn)
+            {
+                VisibleTagCount = 0;
+                foreach (var tagView in tags) tagView.frame.gameObject.SetActive(false);
+                return;
+            }
             vision.Tick(scale);
             ShowTags(center,scale);
         }

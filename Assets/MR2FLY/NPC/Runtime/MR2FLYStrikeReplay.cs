@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -9,7 +9,7 @@ namespace MR2FLY.NPC
 {
     /// <summary>
     /// 俯衝打擊回放：飛行時持續記錄最近幾秒的無人機路徑、所有人員（位置、動作、手上道具）、坦克與瞭望員。
-    /// 擊中後立刻回放：只用一個現場鏡頭，慢動作看無人機衝下來 →
+    /// 擊中後立刻回放：撞擊點旁的現場鏡頭（避開遮擋），慢動作看無人機衝下來（不切視角）→
     /// 在回放的撞擊瞬間才發生爆炸、布偶拋飛與震倒 → 從同一位置接著慢慢繞現場 → 顯示結算。空白鍵／Esc 可跳過。
     /// </summary>
     public sealed class MR2FLYStrikeReplay : MonoBehaviour
@@ -111,6 +111,9 @@ namespace MR2FLY.NPC
         private IEnumerator PlayRoutine(Vector3 impact, Action onImpact, Action onFinished)
         {
             playing = true; skip = false;
+            // 撞擊是在物理碰撞回呼裡觸發的；那時不能 DestroyImmediate（建替身時要刪掉 VR 鏡頭），
+            // 刪不掉會複製出第二個 OVRCameraRig 並中斷回放，畫面停在第一人稱。等下一幀再開始。
+            yield return null;
             Freeze(true);
             var ghost = BuildGhostDrone();
             BuildOverlay();
@@ -125,9 +128,8 @@ namespace MR2FLY.NPC
             replayCamera.fieldOfView = 55f;
 
             float end = frames[frames.Count - 1].time;
-            // 使用者要求：不切多個視角，只播撞擊前最後幾秒的現場慢動作鏡頭
+            // 使用者決定：用撞擊點旁的現場鏡頭（無人機看起來比較大），只播撞擊前最後幾秒慢動作，不切視角
             float clock = Mathf.Max(frames[0].time, end - slowMotionSeconds);
-            // 現場鏡頭：撞擊點側後方，看得到無人機衝下來
             Vector3 approach = SampleDrone(Mathf.Max(frames[0].time, end - 1f)) - impact; approach.y = 0;
             approach = approach.sqrMagnitude > 1 ? approach.normalized : Vector3.forward;
             Vector3 sceneCam = ChooseSceneCam(impact, approach, end, ghost.transform);
@@ -152,7 +154,7 @@ namespace MR2FLY.NPC
             Time.timeScale = skip ? 1f : slowMotionScale;
             // 爆炸後從現場鏡頭目前的位置接著慢慢繞，不跳鏡
             float angle = Mathf.Atan2(sceneCam.z - impact.z, sceneCam.x - impact.x);
-            float radius = new Vector2(sceneCam.x - impact.x, sceneCam.z - impact.z).magnitude, height = sceneCam.y - impact.y;
+            float radius = Mathf.Max(8f, new Vector2(sceneCam.x - impact.x, sceneCam.z - impact.z).magnitude), height = Mathf.Max(3f, sceneCam.y - impact.y);
             while (!skip && t < aftermathSeconds)
             {
                 t += Step();
@@ -278,8 +280,9 @@ namespace MR2FLY.NPC
 
         private void Update()
         {
-            if (!playing || Keyboard.current == null) return;
-            if (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame) skip = true;
+            if (!playing) return;
+            if (Keyboard.current != null && (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame)) skip = true;
+            if (Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame || Gamepad.current.startButton.wasPressedThisFrame)) skip = true;   // 手把 A／Menu 跳過
         }
 
         /// <summary>回放期間停住所有人與坦克的自主行為，改由記錄驅動。</summary>

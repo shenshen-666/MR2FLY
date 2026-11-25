@@ -372,6 +372,7 @@ namespace MR2FLY.NPC
 
             if (best==Reaction) return;
             if (best==NpcReaction.Duty) { ReturnToDuty(); return; }
+            if (best==NpcReaction.Respond) hasRespondTarget = false;
             Reaction = best;
             if (best!=NpcReaction.Counterfire) { engagedSince = 0; repositioning = false; repositionedOnce = false; }
             if (best!=NpcReaction.ArmUp) armUntil = 0;
@@ -488,21 +489,32 @@ namespace MR2FLY.NPC
         /// 士兵前往支援：遠處先接近；已經在無人機附近（約 40m 內）就不再往它底下跑，
         /// 改找保持距離、看得到天空、最好旁邊有掩體的射擊位置。
         /// </summary>
+        private Vector3 respondTarget;
+        private bool hasRespondTarget;
+
+        /// <summary>
+        /// 支援：前往「通報當時」的位置（只靠聽到的不會一路跟著移動中的無人機跑），親眼看到才更新目的地；
+        /// 失去蹤影 8 秒（無人機飛走了）就原地警戒、持槍四處搜索，不再追。
+        /// </summary>
         private void Respond()
         {
-            float distance = Vector3.Distance(transform.position,LastKnownPosition);
+            if (!hasRespondTarget || HasVisualContact) { respondTarget = LastKnownPosition; hasRespondTarget = true; }
+            float distance = Vector3.Distance(transform.position,respondTarget);
+            bool lost = Time.time-lastContact>8f && !HasVisualContact;
             if (Time.time>=nextMove)
             {
                 nextMove = Time.time+2.5f;
-                if (distance>40f) MoveNear(LastKnownPosition,22f,3.4f);
-                else if (TryFindFiringPosition(LastKnownPosition,out var spot)) MoveTo(spot,3.6f);
+                if (lost) agent.isStopped = true;
+                else if (distance>40f) MoveNear(respondTarget,22f,3.4f);
+                else if (TryFindFiringPosition(respondTarget,out var spot)) MoveTo(spot,3.6f);
                 else agent.isStopped = true;
             }
-            if (agent.velocity.sqrMagnitude>0.05f) Play("Run");
+            if (agent.velocity.sqrMagnitude>0.05f && !lost) Play("Run");
             else
             {
-                Vector3 look = LastKnownPosition-transform.position; look.y = 0;
-                if (look.sqrMagnitude>.1f) transform.rotation = Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(look),120f*Time.deltaTime);
+                Vector3 look = respondTarget-transform.position; look.y = 0;
+                if (lost) transform.rotation *= Quaternion.Euler(0,Mathf.Sin(Time.time*.9f)*45f*Time.deltaTime,0);   // 警戒：持槍左右搜索
+                else if (look.sqrMagnitude>.1f) transform.rotation = Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(look),120f*Time.deltaTime);
                 Play("Aim");
             }
         }

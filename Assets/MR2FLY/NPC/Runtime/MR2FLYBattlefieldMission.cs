@@ -103,8 +103,10 @@ namespace MR2FLY.NPC
         [Range(0,1)] [SerializeField] private float introMusicVolume = .7f;
         [Tooltip("標題上方小字。")]
         [SerializeField] private string introTitleKicker = "OPERATION";
-        [Tooltip("主標；其中的「2」為琥珀色。")]
-        [SerializeField] private string introTitleMain = "MR2FLY";
+        [Tooltip("主標（遊戲名稱 Operation: Rotor 的 ROTOR）。")]
+        [SerializeField] private string introTitleMain = "ROTOR";
+        [Tooltip("主標中以琥珀色強調的字母位置（從 0 起算；ROTOR 的 2 = 中間的 T）；-1 為不強調。")]
+        [Min(-1)] [SerializeField] private int introTitleAccent = 2;
         [Tooltip("主標下方副標（等寬小字、兩側細線）。")]
         [SerializeField] private string introTitleSecondLine = "WARFARE";
         [Tooltip("主標字型（空白時使用 Big Shoulders Stencil）。")]
@@ -117,7 +119,7 @@ namespace MR2FLY.NPC
         [Range(0,1)] [SerializeField] private float introGrain = .26f;
         private bool introRunning;
         /// <summary>開場配樂音量；過場每一幀讀取，播放中在 Inspector 調整會立即生效。</summary>
-        public float IntroMusicVolume => introMusicVolume;
+        public float IntroMusicVolume => introMusicVolume*MR2FLYGameSettings.MusicVolume;
         public float IntroExposure => introExposure;
         public float IntroGrain => introGrain;
         private Vector3? resultFocus;   // 結算畫面背景：鏡頭繞此點緩慢旋轉
@@ -162,6 +164,11 @@ namespace MR2FLY.NPC
         public int TargetScore => targetScore;
         public Vector3 SelectedCenter => selectedCenter;
         public Material WarningShotMaterial => warningShotMaterial;
+        public Camera BriefingCamera => briefingCamera;
+        /// <summary>起飛點已標定且有效。</summary>
+        public bool RegionSelected => regionSelected;
+        public MR2FLYBattlefieldUI UI => ui;
+        private MR2FLYMainMenu menu;
 
         private void Start()
         {
@@ -183,6 +190,71 @@ namespace MR2FLY.NPC
             SelectOperation(0);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            // 重新載入場景時確保沒有殘留暫停狀態，並套用玩家設定（音量、AI 辨識）
+            Time.timeScale = 1;
+            AudioListener.pause = false;
+            MR2FLYGameSettings.Apply();
+            gameObject.AddComponent<MR2FLYPauseMenu>().Initialize(this);
+            menu = gameObject.AddComponent<MR2FLYMainMenu>();
+            menu.Initialize(this);
+            if (MR2FLYMainMenu.SkipNextMenu) { MR2FLYMainMenu.SkipNextMenu = false; ShowDeployment(); }
+            else menu.Show(true);
+        }
+
+        /// <summary>主選單「任務部署」：顯示部署畫面（選任務、標定起飛點）。</summary>
+        public void ShowDeployment()
+        {
+            briefingCamera.gameObject.SetActive(true);
+            ui.ShowPlanning();
+        }
+
+        /// <summary>部署畫面返回主選單（保留已選任務與起飛點）。</summary>
+        public void BackToMenu()
+        {
+            if (IsActive || HasResult || introRunning) return;
+            ui.HidePlanning();
+            menu.Show(false);
+        }
+
+        /// <summary>
+        /// 主選單「開始訓練」：沿用部署畫面的任務與起飛點直接出擊；尚未標定時自動找一個安全起飛點，
+        /// 目前任務無法部署時依序改試其他任務。失敗時回傳原因。
+        /// </summary>
+        public bool QuickStart(out string problem)
+        {
+            problem = null;
+            if (IsActive || HasResult || introRunning) { problem = "任務進行中"; return false; }
+            int first = operationIndex;
+            for (int n=0;n<director.Offered.Length;n++)
+            {
+                int index = (first+n)%director.Offered.Length;
+                if (index != operationIndex) { regionSelected = false; SelectOperation(index); }
+                if (!regionSelected && !AutoSelectLaunch()) { problem = "找不到安全的起飛點"; continue; }
+                briefingCamera.gameObject.SetActive(true);
+                if (BeginMission()) return true;
+                problem = "目前任務無法部署";
+            }
+            return false;
+        }
+
+        /// <summary>在地圖上隨機找一個符合所有部署條件的起飛點並標定。</summary>
+        private bool AutoSelectLaunch()
+        {
+            for (int i=0;i<160;i++)
+            {
+                var uv = new Vector2(Random.Range(.08f,.92f),Random.Range(.08f,.92f));
+                if (RegionProblem(uv,out _) != null) continue;
+                SelectRegion(uv);
+                if (regionSelected) return true;
+            }
+            return false;
+        }
+
+        /// <summary>返回主選單：重新載入場景（任務、人員與車輛全部重置）。</summary>
+        public void ReturnToMainMenu()
+        {
+            MR2FLYMainMenu.SkipNextMenu = false;
+            Reload();
         }
 
         private void OnDestroy() { if (drone != null) drone.StrikeImpact -= ResolveImpact; }
@@ -190,14 +262,32 @@ namespace MR2FLY.NPC
         private void Update()
         {
             if (HasResult && resultFocus.HasValue && (replay == null || !replay.IsPlaying)) OrbitResultCamera();
+            // 結算畫面的手把操作：A 重新部署、B 返回主選單
+            var pad = Gamepad.current;
+            if (HasResult && ui.ResultVisible && pad != null)
+            {
+                if (pad.buttonSouth.wasPressedThisFrame) { MR2FLYUISound.Play(MR2FLYUISound.Cue.Confirm); Restart(); return; }
+                if (pad.buttonEast.wasPressedThisFrame) { MR2FLYUISound.Play(MR2FLYUISound.Cue.Select); ReturnToMainMenu(); return; }
+            }
             if (!IsActive) return;
-            bool strike = Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed;
+            bool strike = MR2FLYControls.Strike.IsPressed();   // 預設 Left Shift／手把 RT，可在設定中重新綁定
             if (strike && !drone.IsStrikeMode)
                 drone.BeginStrike(strikeSpeed,strikeAcceleration,strikeTurnResponsiveness,strikeSteeringLimitDegrees,
                     strikeAimMouseSensitivity,strikeAimReturnSpeed);
             else if (!strike && drone.IsStrikeMode) drone.EndStrike();
             ui.SetFlight(Time.time-startedAt,drone.StrikeAimOffset);
             ui.SetOperationStatus(director.StatusText,director.Progress);
+        }
+
+        /// <summary>
+        /// 遊戲世界的聲音（車輛、人員、槍砲、無人機）只在操控無人機（未暫停）與回放時聽得到；
+        /// 主選單、部署、開場過場、結算期間以 AudioListener.pause 靜音。
+        /// 介面音效、選單音樂、開場配樂與結算爆炸聲設定 ignoreListenerPause，不受影響。
+        /// </summary>
+        private void LateUpdate()
+        {
+            bool world = (IsActive && Time.timeScale > 0) || (replay != null && replay.IsPlaying);
+            if (AudioListener.pause == world) AudioListener.pause = !world;
         }
 
         /// <summary>選擇本局提供的第 index 個任務；地圖改顯示該任務的敵方路線。</summary>
@@ -218,23 +308,30 @@ namespace MR2FLY.NPC
         {
             if (IsActive || HasResult) return;
             uv = new Vector2(Mathf.Clamp01(uv.x),Mathf.Clamp01(uv.y));
-            selectedCenter = terrain.transform.position + new Vector3(uv.x*terrain.terrainData.size.x,0,uv.y*terrain.terrainData.size.z);
-            selectedCenter.y = Height(selectedCenter);
+            string problem = RegionProblem(uv,out selectedCenter);
+            regionSelected = problem == null;
+            ui.ShowRegion(uv,regionSelected,regionSelected ? "起飛點已標定" : problem+" · 重新標定");
+        }
+
+        /// <summary>檢查地圖 UV 位置能否當起飛點；可以時回傳 null，否則回傳原因。</summary>
+        private string RegionProblem(Vector2 uv,out Vector3 center)
+        {
+            center = terrain.transform.position + new Vector3(uv.x*terrain.terrainData.size.x,0,uv.y*terrain.terrainData.size.z);
+            center.y = Height(center);
             string problem = null;
             var op = SelectedOperation;
             if (op != null && director.TryPlan(op,out var plan))
             {
                 float nearest = float.MaxValue;
-                Vector2 launch = new Vector2(selectedCenter.x,selectedCenter.z);
+                Vector2 launch = new Vector2(center.x,center.z);
                 foreach (var point in plan.Points) nearest = Mathf.Min(nearest,Vector2.Distance(new Vector2(point.x,point.z),launch));
                 if (Vector2.Distance(new Vector2(plan.StartPoint.x,plan.StartPoint.z),launch)<minimumDroneDistance)
                     problem = $"離敵方出發點太近（需 {Mathf.RoundToInt(minimumDroneDistance)} m 以上）";
                 else if (nearest<launchRouteClearance) problem = $"離敵方路線太近（需 {Mathf.RoundToInt(launchRouteClearance)} m 以上）";
             }
-            if (problem == null && boundary != null && boundary.EdgeDistance(selectedCenter)<boundary.SafeMargin+40f) problem = "太靠近作戰區邊界";
-            if (problem == null && !TryLaunchPoint(selectedCenter,out _)) problem = "沒有可起飛的地面";
-            regionSelected = problem == null;
-            ui.ShowRegion(uv,regionSelected,regionSelected ? "起飛點已標定" : problem+" · 重新標定");
+            if (problem == null && boundary != null && boundary.EdgeDistance(center)<boundary.SafeMargin+40f) problem = "太靠近作戰區邊界";
+            if (problem == null && !TryLaunchPoint(center,out _)) problem = "沒有可起飛的地面";
+            return problem;
         }
 
         private bool TryLaunchPoint(Vector3 center,out Vector3 position)
@@ -274,7 +371,7 @@ namespace MR2FLY.NPC
                 intro.Initialize(this,briefingCamera,terrain,introMusic,introMusicVolume,
                     new[] { introTitleKicker, introTitleMain, introTitleSecondLine },
                     introDisplayFont != null ? introDisplayFont : MR2FLYFonts.Display,
-                    introBodyFont != null ? introBodyFont : MR2FLYMissionHUD.CreateChineseFont());
+                    introBodyFont != null ? introBodyFont : MR2FLYMissionHUD.CreateChineseFont(),introTitleAccent);
                 StartCoroutine(intro.Play(() => { introRunning = false; StartFlight(dronePosition); }));
             }
             else StartFlight(dronePosition);
@@ -490,6 +587,7 @@ namespace MR2FLY.NPC
             var go = new GameObject("Explosion Sound");
             var source = go.AddComponent<AudioSource>();
             source.clip = clip; source.spatialBlend = 0; source.volume = volume; source.playOnAwake = false;
+            source.ignoreListenerPause = true;   // 撞擊／擊落當下的爆炸聲在結算畫面也要聽得到
             source.Play();
             Destroy(go,clip.length+.2f);
             // 無人機（原本的聽者）此時已關閉，確保簡報攝影機有聽者
@@ -602,8 +700,17 @@ namespace MR2FLY.NPC
             Cursor.visible = true;
         }
 
+        /// <summary>結算或暫停選單的「重新部署」：重新載入場景後直接進入部署畫面（略過主選單）。</summary>
         public void Restart()
         {
+            MR2FLYMainMenu.SkipNextMenu = true;
+            Reload();
+        }
+
+        private void Reload()
+        {
+            Time.timeScale = 1;
+            AudioListener.pause = false;
 #if UNITY_EDITOR
             UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(SceneManager.GetActiveScene().path,new LoadSceneParameters(LoadSceneMode.Single));
 #else

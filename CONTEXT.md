@@ -31,9 +31,20 @@
 - OVRCameraRig 重複錯誤：
   - 原因：回放複製玩家無人機當替身，連 VR 鏡頭一起複製；元件停用時 Awake 仍會執行。
   - 修正：替身先刪掉整組 OVRCameraRig 與攝影機再啟用。實測攔截回放後此錯誤 0 次。
-- 擊殺回放（俯衝打擊）比照攔截回放：拿掉追尾鏡頭，只播撞擊前 1.4 秒的現場慢動作，爆炸後從同一位置接著慢慢繞（每秒 0.2 弧度，原本 0.35）。
-  - `replaySeconds`、`chaseDistance` 因此不再使用而移除。
-  - 擊殺回放本身尚未在 Play 實測（需實際打擊目標）。
+- **擊殺回放最終版（使用者決定改回現場鏡頭，第三人稱追尾版的無人機顯得太小）**：
+  - 用撞擊點旁、避開遮擋的現場鏡頭（`ChooseSceneCam`），只播撞擊前 1.4 秒慢動作，不切視角；爆炸後從同一位置接著慢慢繞。
+  - `replaySeconds`、`chaseDistance` 移除。
+  - Play 實測：無人機從遠處衝向鏡頭旁，看得清楚；OVRCameraRig 錯誤 0。
+  - **使用者實玩仍看到第一人稱**：Console 顯示「Destroying GameObjects immediately is not permitted during physics trigger/contact」＋ OVRCameraRig 錯誤。
+    - 原因：實際撞擊由 `MR2FLYDroneController.OnCollisionEnter`（打擊模式）觸發，回放在碰撞回呼裡同步開始，建替身時不能 `DestroyImmediate`，VR 鏡頭刪不掉、回放中斷，畫面停在第一人稱。
+    - 修正：`PlayRoutine` 開頭先等一幀再建替身。
+    - 測試腳本無法用手動移動的無人機觸發真正的碰撞，只驗證了直接呼叫路徑正常；使用者實際俯衝確認回放已正常（現場鏡頭）。
+  - 以下第三人稱版紀錄已作廢，留作歷程。
+- （已作廢）擊殺回放（俯衝打擊）：使用者要求第三人稱、不切視角。
+  - 全程由第三人稱鏡頭追在無人機後上方 7m（`chaseDistance`），從撞擊前 4 秒（`replaySeconds`）開始，最後 1.4 秒慢動作，鏡頭不切換。
+  - 爆炸後從鏡頭當下位置接著慢慢繞現場（每秒 0.2 弧度）。
+  - 原本切到現場鏡頭的 `ChooseSceneCam`、`ClearSight` 已不用而移除。
+  - Play 實測（模擬 3 秒俯衝撞向 NPC）：全程不切鏡；替身一直在畫面正中央；鏡頭跟隨距離約 10.7m（平滑時間 0.25→0.08，原本落後到 16m）；爆炸後接著繞場；OVRCameraRig 錯誤 0。紀錄與截圖在 `strike-replay.txt`、`strike-replay-*.png`。
 - 作戰區改成與部署畫面的戰場地圖同大：飛出地圖邊界才警告（原本邊界內 90m 就警告，南入口常誤觸），回到邊界內 30m 解除。
 - 飛彈引擎聲：3D 音源的不衰減距離 40→70m（遠處約 +5dB）。已改 `MR2FLYFlightBoundarySetup` 並重跑 `Apply Flight Boundary`，Prefab 已套用（MinDistance 70）。
 - 補給營篝火（`SupplyCamp/Campfire Pit`）改為持續燃燒：三個粒子改為循環＋預熱，移除自動銷毀元件。只改場景實例，共用 WFX Prefab 不動。

@@ -5,7 +5,7 @@ namespace MR2FLY.NPC
 {
     /// <summary>
     /// 載具被炸毀的共用效果：車身燒黑、指定零件（車輪、車門、砲塔…）脫離車體以物理飛散、
-    /// 噴出數塊車殼碎片、殘骸起火與零件撞擊聲。飛散物落地靜止後移除剛體以節省效能。
+    /// 噴出數塊車殼碎片、殘骸起火（聲音只用任務的爆炸聲）。飛散物落地靜止後移除剛體以節省效能。
     /// </summary>
     public static class MR2FLYVehicleWreck
     {
@@ -61,7 +61,6 @@ namespace MR2FLY.NPC
                 var flames = Object.Instantiate(fire, bounds.center + Vector3.up * bounds.extents.y * .3f, Quaternion.identity, root);
                 foreach (var ps in flames.GetComponentsInChildren<ParticleSystem>()) { var main = ps.main; main.loop = true; ps.Play(); }
             }
-            MR2FLYVehicleAudio.PlayAt(MR2FLYVehicleAudio.Debris, bounds.center, .9f, 220f);
         }
 
         private static void Launch(Transform part, Vector3 blast, float scale, bool debris)

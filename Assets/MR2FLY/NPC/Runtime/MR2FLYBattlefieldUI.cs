@@ -56,7 +56,8 @@ namespace MR2FLY.NPC
         private MR2FLYTacticalGraphic areaGraphic;
         private UnityEngine.UI.Text message, timer, result, resultStatus, summary;
         private UnityEngine.UI.Text targetValue, killsValue, bonusValue, elapsedValue;
-        private UnityEngine.UI.Text statusSymbol;
+        private UnityEngine.UI.Text statusSymbol, padHint;
+        public bool ResultVisible => resultPanel != null && resultPanel.activeSelf;
         private UnityEngine.UI.Text hullValue;
         private UnityEngine.UI.RawImage minimap;
         private RectTransform minimapDrone;
@@ -109,7 +110,9 @@ namespace MR2FLY.NPC
             planning = Panel("Deployment",canvas.transform,Vector2.zero,new Vector2(1920,1080),Background).gameObject;
             Stretch((RectTransform)planning.transform);
             var root = Root("Deployment Content",planning.transform,Vector2.zero,new Vector2(1920,1080));
-            Header(root,"戰場部署","MISSION\nPREPARATION");
+            Header(root,"FPV 戰術模擬","MISSION\nPREPARATION");
+            // 標題列右側：返回主選單（Esc 亦可）
+            GhostButton("‹  主選單",root,new Vector2(705,482.6f),new Vector2(170,46),()=>mission.BackToMenu());
 
             // ── 左欄：戰區地圖（正方形，與地形 1:1，不再被拉伸）
             const float MapSide = 840;
@@ -296,7 +299,7 @@ namespace MR2FLY.NPC
             operationBar.pivot = new Vector2(0,.5f); operationBar.anchoredPosition = new Vector2(-200,-18);
             // 操作提示只留按鍵與動詞，縮成一行貼在左下角，不加底框
             var help = Root("Flight Controls",flight.transform,new Vector2(-520,-500),new Vector2(820,40));
-            Label("T 起飛   WASD 移動   SPACE/CTRL 升降   SHIFT 俯衝   ESC 游標",help,Vector2.zero,new Vector2(820,40),20).color = new Color(Muted.r,Muted.g,Muted.b,.8f);
+            Label("T 起飛   WASD 移動   SPACE/CTRL 升降   SHIFT 俯衝   ESC 暫停",help,Vector2.zero,new Vector2(820,40),20).color = new Color(Muted.r,Muted.g,Muted.b,.8f);
             BuildCompass();
             optics = gameObject.AddComponent<MR2FLYDroneOptics>();
             optics.Build((RectTransform)flight.transform,font,mission);
@@ -337,7 +340,10 @@ namespace MR2FLY.NPC
             Label("總分",sheet.transform,new Vector2(-260,-250),new Vector2(360,74),36,MR2FLYFonts.Heading);
             result = Label("",sheet.transform,new Vector2(285,-250),new Vector2(340,110),88,MR2FLYFonts.Numeric);
             result.alignment = TextAnchor.MiddleRight; result.color = Yellow;
-            Button("重新部署",sheet.transform,new Vector2(0,-355),new Vector2(930,90),()=>mission.Restart());
+            Button("重新部署",sheet.transform,new Vector2(-235,-355),new Vector2(460,90),()=>mission.Restart());
+            GhostButton("返 回 主 選 單",sheet.transform,new Vector2(235,-355),new Vector2(460,90),()=>mission.ReturnToMainMenu(),38);   // 與「重 新 部 署」同字級、同字距
+            padHint = Label("A 重新部署　B 返回主選單",sheet.transform,new Vector2(0,-460),new Vector2(930,30),18);   // 只在接上手把時顯示
+            padHint.alignment = TextAnchor.MiddleCenter; padHint.color = Muted;
             resultPanel.SetActive(false);
         }
 
@@ -446,8 +452,11 @@ namespace MR2FLY.NPC
                 marker.anchoredPosition = markerHome+Vector2.right*Mathf.Sin(t*Mathf.PI*6)*markerShakeDistance*ease;
             }
         }
-        /// <summary>開場過場期間隱藏部署介面。</summary>
+        /// <summary>開場過場或主選單期間隱藏部署介面。</summary>
         public void HidePlanning() { planning.SetActive(false); }
+        /// <summary>顯示部署介面（由主選單「任務部署」進入）。</summary>
+        public void ShowPlanning() { planning.SetActive(true); }
+        public bool PlanningVisible => planning != null && planning.activeSelf;
         public void EnterFlight(MR2FLYOperation op,Texture thumbnail,MR2FLYNpcAppearance target)
         {
             planning.SetActive(false); flight.SetActive(true);
@@ -580,6 +589,7 @@ namespace MR2FLY.NPC
             StopPeripheralBlur();
             if (damageFeedback != null) damageFeedback.End();
             flight.SetActive(false); planning.SetActive(false); resultPanel.SetActive(true);
+            padHint.gameObject.SetActive(UnityEngine.InputSystem.Gamepad.current != null);
             resultStatus.text = success ? "任務達成" : "任務失敗";
             resultStatus.color = White;
             statusRing.BorderColor = success ? new Color(.56f,.71f,.6f) : Red;
@@ -604,11 +614,12 @@ namespace MR2FLY.NPC
         {
             // 標題列全部用介面元件排出（不再使用美術圖），部署與結算共用同一套
             var bar = Root(subtitle == null ? "Result Header" : "Deployment Header",parent,new Vector2(0,482.6f),new Vector2(1920,114.8f));
-            if (subtitle != null) title = string.Join(" ",title.ToCharArray());
-            var mr2 = Label("MR2",bar,Vector2.zero,new Vector2(400,80),46,MR2FLYFonts.Wide);
+            if (subtitle != null) title = SpaceChinese(title);
+            // 遊戲字標「Operation: Rotor」：Operation: 白色、Rotor 黃色（沿用原 MR2FLY 字標的配色）
+            var mr2 = Label("Operation: ",bar,Vector2.zero,new Vector2(600,80),40,MR2FLYFonts.Wide);
             float mr2Width = mr2.preferredWidth;
-            Place(mr2.rectTransform,new Vector2(-890+200,0),new Vector2(400,80));
-            var fly = Label("FLY",bar,new Vector2(-890+mr2Width+200,0),new Vector2(400,80),46,MR2FLYFonts.Wide);
+            Place(mr2.rectTransform,new Vector2(-890+300,0),new Vector2(600,80));
+            var fly = Label("Rotor",bar,new Vector2(-890+mr2Width+200,0),new Vector2(400,80),40,MR2FLYFonts.Wide);
             fly.color = Yellow;
             float logoEnd = -890+mr2Width+fly.preferredWidth;
             Panel("Header Divider",bar,new Vector2(logoEnd+28,0),new Vector2(2,46),new Color(White.r,White.g,White.b,.55f));
@@ -628,6 +639,30 @@ namespace MR2FLY.NPC
             for (int i=0;i<6;i++)
                 Panel("Status Tick",bar,new Vector2(840+i*14,0),new Vector2(4,14),i>=4 ? Yellow : new Color(Muted.r,Muted.g,Muted.b,.6f));
             Panel("Header Accent",bar,new Vector2(-882,-46),new Vector2(28,3),Yellow);
+        }
+        /// <summary>中文字之間加空格（英數保持原樣），例如「FPV 戰術模擬」→「FPV 戰 術 模 擬」。</summary>
+        private static string SpaceChinese(string text)
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i=0;i<text.Length;i++)
+            {
+                sb.Append(text[i]);
+                if (i+1<text.Length && text[i]>0x2E7F && text[i+1]>0x2E7F) sb.Append(' ');
+            }
+            return sb.ToString();
+        }
+        /// <summary>次要按鈕：深色切角框＋白字，移入高亮（返回、取消等）。</summary>
+        private UnityEngine.UI.Button GhostButton(string text,Transform parent,Vector2 position,Vector2 size,UnityEngine.Events.UnityAction action,int fontSize = 22)
+        {
+            var graphic = Frame(text,parent,position,size,Surface,Line); graphic.raycastTarget = true;
+            var button = graphic.gameObject.AddComponent<UnityEngine.UI.Button>();
+            button.targetGraphic = graphic; button.transition = UnityEngine.UI.Selectable.Transition.None;
+            button.onClick.AddListener(action);
+            var glow = Panel("Hover Highlight",graphic.transform,Vector2.zero,size-Vector2.one*6,new Color(1,1,1,0));
+            var caption = Label(text,graphic.transform,Vector2.zero,size,fontSize,MR2FLYFonts.Heading);
+            caption.alignment = TextAnchor.MiddleCenter; caption.color = White;
+            button.gameObject.AddComponent<MR2FLYUIFeedback>().Initialize(glow.GetComponent<UnityEngine.UI.Image>(),MR2FLYUISound.Cue.Select);
+            return button;
         }
         private void Location(Transform parent,string text,Vector2 point,float halfSide,int order)
         {
