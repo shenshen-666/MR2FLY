@@ -9,8 +9,8 @@ namespace MR2FLY.NPC
 {
     /// <summary>
     /// 俯衝打擊回放：飛行時持續記錄最近幾秒的無人機路徑、所有人員（位置、動作、手上道具）、坦克與瞭望員。
-    /// 擊中後立刻以第三人稱回放：追尾鏡頭跟著無人機俯衝 → 接近目標時切到現場鏡頭並慢動作 →
-    /// 在回放的撞擊瞬間才發生爆炸、布偶拋飛與震倒 → 繞現場一圈 → 顯示結算。空白鍵／Esc 可跳過。
+    /// 擊中後立刻回放：只用一個現場鏡頭，慢動作看無人機衝下來 →
+    /// 在回放的撞擊瞬間才發生爆炸、布偶拋飛與震倒 → 從同一位置接著慢慢繞現場 → 顯示結算。空白鍵／Esc 可跳過。
     /// </summary>
     public sealed class MR2FLYStrikeReplay : MonoBehaviour
     {
@@ -18,16 +18,12 @@ namespace MR2FLY.NPC
         [Min(2f)] [SerializeField] private float recordSeconds = 8f;
         [Tooltip("每秒記錄幾次。")]
         [Range(10, 60)] [SerializeField] private int sampleRate = 30;
-        [Tooltip("回放從撞擊前幾秒開始。")]
-        [Min(1f)] [SerializeField] private float replaySeconds = 6f;
-        [Tooltip("撞擊前最後幾秒改為現場鏡頭並慢動作。")]
+        [Tooltip("回放只播撞擊前最後幾秒（現場鏡頭、慢動作）。")]
         [Min(.2f)] [SerializeField] private float slowMotionSeconds = 1.4f;
         [Tooltip("慢動作倍率（0.3 = 三成速度）。")]
         [Range(.05f, 1f)] [SerializeField] private float slowMotionScale = .3f;
         [Tooltip("爆炸後繞現場觀看的秒數。")]
         [Min(1f)] [SerializeField] private float aftermathSeconds = 5f;
-        [Tooltip("追尾鏡頭與無人機的距離（公尺）。")]
-        [Min(2f)] [SerializeField] private float chaseDistance = 7f;
 
         private struct Snap { public Vector3 pos; public Quaternion rot; public float visualY; public int state; public float normTime; public bool rifle; public bool carry; }
         private sealed class Frame { public float time; public Vector3 dronePos; public Quaternion droneRot; public Snap[] actors; public Vector3[] tankPos; public Quaternion[] tankRot; public bool missile; public Vector3 missilePos; public Quaternion missileRot; }
@@ -47,7 +43,7 @@ namespace MR2FLY.NPC
         private MR2FLYBattlefieldMission mission;
         private readonly List<Frame> frames = new List<Frame>();
         private MR2FLYNpcDutyAgent[] actors = new MR2FLYNpcDutyAgent[0];
-        private MR2FLYVehiclePatrol[] tanks = new MR2FLYVehiclePatrol[0];
+        private Behaviour[] tanks = new Behaviour[0];   // 巡邏坦克與任務車輛
         private float nextSample;
         private bool playing, skip;
         private Camera replayCamera;
@@ -63,13 +59,18 @@ namespace MR2FLY.NPC
         }
 
         /// <summary>任務開始時決定要記錄的對象（含任務目標）。</summary>
+        private readonly Dictionary<MR2FLYVehiclePatrol, bool> patrolWasOn = new Dictionary<MR2FLYVehiclePatrol, bool>();
+
         public void BeginRecording()
         {
             frames.Clear();
             var list = new List<MR2FLYNpcDutyAgent>();
             foreach (var npc in mission.Roster) if (npc != null) list.Add(npc);
             actors = list.ToArray();
-            tanks = FindObjectsByType<MR2FLYVehiclePatrol>(FindObjectsSortMode.None);
+            var vehicles = new List<Behaviour>(FindObjectsByType<MR2FLYMilitaryVehicle>(FindObjectsSortMode.None));
+            foreach (var patrol in FindObjectsByType<MR2FLYVehiclePatrol>(FindObjectsSortMode.None))
+                if (patrol.GetComponent<MR2FLYMilitaryVehicle>() == null) vehicles.Add(patrol);   // 同一台車只記一次
+            tanks = vehicles.ToArray();
         }
 
         // ───────────────────────── 記錄 ─────────────────────────
@@ -124,34 +125,21 @@ namespace MR2FLY.NPC
             replayCamera.fieldOfView = 55f;
 
             float end = frames[frames.Count - 1].time;
-            float start = Mathf.Max(frames[0].time, end - replaySeconds);
-            float clock = start;
-            Vector3 camPos = frames[0].dronePos - frames[0].droneRot * Vector3.forward * chaseDistance + Vector3.up * 2.5f;
-            Vector3 camVel = Vector3.zero;
+            // 使用者要求：不切多個視角，只播撞擊前最後幾秒的現場慢動作鏡頭
+            float clock = Mathf.Max(frames[0].time, end - slowMotionSeconds);
             // 現場鏡頭：撞擊點側後方，看得到無人機衝下來
-            Vector3 approach = SampleDrone(Mathf.Max(start, end - 1f)) - impact; approach.y = 0;
+            Vector3 approach = SampleDrone(Mathf.Max(frames[0].time, end - 1f)) - impact; approach.y = 0;
             approach = approach.sqrMagnitude > 1 ? approach.normalized : Vector3.forward;
-            Vector3 side = Vector3.Cross(Vector3.up, approach);
             Vector3 sceneCam = ChooseSceneCam(impact, approach, end, ghost.transform);
 
             while (clock < end && !skip)
             {
-                bool slow = clock > end - slowMotionSeconds;
-                clock = Mathf.Min(end, clock + Step() * (slow ? slowMotionScale : 1f));
+                clock = Mathf.Min(end, clock + Step() * slowMotionScale);
                 Apply(clock);
                 Vector3 dronePos = SampleDrone(clock);
                 ghost.transform.SetPositionAndRotation(dronePos, SampleDroneRot(clock));
-                SpinRotors(ghost, slow ? slowMotionScale : 1f);
-                if (!slow)
-                {
-                    Vector3 vel = SampleDrone(Mathf.Min(end, clock + .1f)) - dronePos;
-                    Vector3 dir = vel.sqrMagnitude > 1e-4f ? vel.normalized : ghost.transform.forward;
-                    Vector3 want = Unblocked(dronePos, AboveGround(dronePos - dir * chaseDistance + Vector3.up * 2.2f + side * 1.2f, 1.5f), ghost.transform);
-                    camPos = Vector3.SmoothDamp(camPos, want, ref camVel, .25f, Mathf.Infinity, Step());
-                    camPos = Unblocked(dronePos, camPos, ghost.transform);
-                    replayCamera.transform.SetPositionAndRotation(camPos, Quaternion.LookRotation(dronePos + dir * 4f - camPos));
-                }
-                else replayCamera.transform.SetPositionAndRotation(sceneCam, Quaternion.LookRotation(Vector3.Lerp(dronePos, impact, .5f) - sceneCam));
+                SpinRotors(ghost, slowMotionScale);
+                replayCamera.transform.SetPositionAndRotation(sceneCam, Quaternion.LookRotation(Vector3.Lerp(dronePos, impact, .5f) - sceneCam));
                 yield return null;
             }
 
@@ -162,13 +150,15 @@ namespace MR2FLY.NPC
             onImpact?.Invoke();
             float t = 0;
             Time.timeScale = skip ? 1f : slowMotionScale;
+            // 爆炸後從現場鏡頭目前的位置接著慢慢繞，不跳鏡
             float angle = Mathf.Atan2(sceneCam.z - impact.z, sceneCam.x - impact.x);
+            float radius = new Vector2(sceneCam.x - impact.x, sceneCam.z - impact.z).magnitude, height = sceneCam.y - impact.y;
             while (!skip && t < aftermathSeconds)
             {
                 t += Step();
                 Time.timeScale = Mathf.Lerp(slowMotionScale, 1f, Mathf.Clamp01((t - .8f) / .8f));
-                float a = angle + t * .35f;
-                Vector3 eye = Unblocked(impact + Vector3.up, AboveGround(impact + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (11f + t * .8f) + Vector3.up * (4f + t * .5f), 2.5f), null);
+                float a = angle + t * .2f;
+                Vector3 eye = Unblocked(impact + Vector3.up, AboveGround(impact + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (radius + t * .8f) + Vector3.up * (height + t * .5f), 2.5f), null);
                 replayCamera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(impact + Vector3.up * .6f - eye));
                 yield return null;
             }
@@ -308,6 +298,7 @@ namespace MR2FLY.NPC
                     foreach (var g in a.GetComponentsInChildren<MR2FLYNpcGrounding>()) g.enabled = false;
                     a.Animator.speed = 0f;
                 }
+                else if (a.IsRiding) { a.Animator.speed = 1f; a.enabled = true; }   // 乘車中：貼地與警覺保持關閉
                 else
                 {
                     a.Animator.speed = 1f;
@@ -321,6 +312,14 @@ namespace MR2FLY.NPC
             {
                 if (tank == null) continue;
                 tank.enabled = !on;
+                // 巡邏腳本在開的車：腳本與車輛元件掛在同一物件，回放時一起凍結，結束後恢復原狀（被炸毀的不恢復）
+                var patrol = tank.GetComponent<MR2FLYVehiclePatrol>();
+                if (patrol != null && patrol != tank)
+                {
+                    if (on) { patrolWasOn[patrol] = patrol.enabled; patrol.enabled = false; }
+                    else if (patrolWasOn.TryGetValue(patrol, out bool was))
+                        patrol.enabled = was && !(tank is MR2FLYMilitaryVehicle vehicle && vehicle.IsDestroyed);
+                }
                 var agent = tank.GetComponent<NavMeshAgent>();
                 if (!on && agent != null && agent.enabled) agent.Warp(tank.transform.position);
             }
@@ -331,6 +330,9 @@ namespace MR2FLY.NPC
             int i = FrameIndex(time);
             var a = frames[i]; var b = frames[Mathf.Min(i + 1, frames.Count - 1)];
             float t = b.time > a.time ? Mathf.Clamp01((time - a.time) / (b.time - a.time)) : 0f;
+            // 車輛先就位，車上乘員是車的子物件，之後再設定世界座標才不會被車帶偏
+            for (int k = 0; k < tanks.Length; k++)
+                if (tanks[k] != null) tanks[k].transform.SetPositionAndRotation(Vector3.Lerp(a.tankPos[k], b.tankPos[k], t), Quaternion.Slerp(a.tankRot[k], b.tankRot[k], t));
             for (int k = 0; k < actors.Length; k++)
             {
                 var npc = actors[k];
@@ -343,8 +345,6 @@ namespace MR2FLY.NPC
                 if (sa.state != 0) npc.Animator.Play(sa.state, 0, norm);
                 npc.SetReplayProps(sa.rifle, sa.carry);
             }
-            for (int k = 0; k < tanks.Length; k++)
-                if (tanks[k] != null) tanks[k].transform.SetPositionAndRotation(Vector3.Lerp(a.tankPos[k], b.tankPos[k], t), Quaternion.Slerp(a.tankRot[k], b.tankRot[k], t));
         }
 
         private int FrameIndex(float time)
@@ -451,6 +451,10 @@ namespace MR2FLY.NPC
             var ghost = Instantiate(drone);
             drone.SetActive(wasActive);
             ghost.name = "Replay Drone";
+            // 複製品不需要第一人稱 VR 鏡頭：元件即使停用，啟用物件時仍會執行 Awake，複製出第二個 OVRCameraRig 而報錯，所以整組刪掉
+            foreach (var c in ghost.GetComponentsInChildren<MonoBehaviour>(true))
+                if (c != null && c.GetType().Name == "OVRCameraRig") DestroyImmediate(c.gameObject);
+            foreach (var cam in ghost.GetComponentsInChildren<Camera>(true)) DestroyImmediate(cam.gameObject);
             foreach (var c in ghost.GetComponentsInChildren<Component>(true))
             {
                 if (c is Transform || c is MeshFilter || c is Renderer) continue;
@@ -460,7 +464,6 @@ namespace MR2FLY.NPC
                 if (c is Behaviour behaviour) behaviour.enabled = false;
                 if (c is AudioSource audio) audio.enabled = false;
             }
-            foreach (var cam in ghost.GetComponentsInChildren<Camera>(true)) cam.gameObject.SetActive(false);
             ghost.SetActive(true);
             return ghost;
         }

@@ -155,7 +155,7 @@ namespace MR2FLY.NPC.Editor
                     Check(reaction.LastDodgeAnimation=="DodgeSlide" && worker.GetComponentInChildren<Animator>().GetCurrentAnimatorStateInfo(0).IsName("DodgeSlide"),"非武裝 NPC 實際播放低身滑步動畫");
                     Capture(worker,"NPC-Emergency-Dodge-Slide");
                     mission.ResolveImpact(worker.transform.position);
-                    Check(worker.IsDead && mission.CollateralKills>=1,"閃避中仍照原爆炸範圍受傷，沒有無敵判定");
+                    Check(worker.IsDead && mission.EnemyKills>=1,"閃避中仍照原爆炸範圍受傷，沒有無敵判定");
                     File.AppendAllText(Report,"PASS\n");
                     Finish();
                 }

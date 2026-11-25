@@ -20,6 +20,11 @@ namespace MR2FLY.NPC
         [Min(.5f)] [SerializeField] private float reticleScale = 1.4f;
         [Tooltip("俯衝加速時畫面邊緣的放射模糊強度；0為關閉，只影響電腦畫面。")]
         [Range(0,.08f)] [SerializeField] private float peripheralBlurStrength = .035f;
+        [Header("小地圖")]
+        [Tooltip("左上角圓盤小地圖從中心到邊緣涵蓋的實際距離（公尺）；數值越大看得越廣、細節越小。")]
+        [Range(50,1000)] [SerializeField] private float minimapRadius = 400f;
+        [Tooltip("左上角圓盤小地圖的直徑（以 1920x1080 介面參考像素計）；進入飛行前調整才有效。")]
+        [Range(160,480)] [SerializeField] private float minimapSize = 360f;
         [Header("介面回饋")]
         [Tooltip("介面音效（移入、選取、確認、拒絕）的音量；0 為關閉。")]
         [Range(0,1)] [SerializeField] private float feedbackVolume = .35f;
@@ -49,10 +54,12 @@ namespace MR2FLY.NPC
         private GameObject planning, flight, resultPanel;
         private RectTransform mapRect, marker, crosshair;
         private MR2FLYTacticalGraphic areaGraphic;
-        private UnityEngine.UI.Text message, traits, timer, result, resultStatus, summary;
-        private UnityEngine.UI.Text targetValue, collateralValue, penaltyValue, elapsedValue;
+        private UnityEngine.UI.Text message, timer, result, resultStatus, summary;
+        private UnityEngine.UI.Text targetValue, killsValue, bonusValue, elapsedValue;
         private UnityEngine.UI.Text statusSymbol;
         private UnityEngine.UI.Text hullValue;
+        private UnityEngine.UI.RawImage minimap;
+        private RectTransform minimapDrone;
         private float hullFlashUntil, hullFraction = 1;
         private MR2FLYDroneDamageFeedback damageFeedback;
         public MR2FLYDroneDamageFeedback DamageFeedback => damageFeedback;
@@ -61,7 +68,10 @@ namespace MR2FLY.NPC
         public Font UIFont => font;
         private MR2FLYTacticalGraphic statusRing;
         private UnityEngine.UI.RawImage flightPhoto;
-        private UnityEngine.UI.Text flightTraits;
+        private UnityEngine.UI.Text flightTraits, flightTitle, operationPhase;
+        private RectTransform operationBar, routeLayer;
+        private MR2FLYOperationDirector director;
+        private UnityEngine.UI.Text briefing;
         private UnityEngine.UI.Button begin;
         private MR2FLYTacticalGraphic[] cards;
         private MR2FLYTacticalGraphic flightReticle;
@@ -78,9 +88,11 @@ namespace MR2FLY.NPC
         private bool colorCopyEnabled;
         private MR2FLYDroneOptics optics;
 
-        public void Build(MR2FLYBattlefieldMission owner,Texture2D map,MR2FLYNpcAppearance[] appearances)
+        public void Build(MR2FLYBattlefieldMission owner,Texture2D map,MR2FLYOperationDirector operations)
         {
             mission = owner;
+            director = operations;
+            var offered = operations.Offered;
             font = MR2FLYMissionHUD.CreateChineseFont();
             var canvas = new GameObject("Battlefield Briefing UI",typeof(RectTransform),typeof(Canvas),typeof(UnityEngine.UI.CanvasScaler),typeof(UnityEngine.UI.GraphicRaycaster));
             canvas.transform.SetParent(transform,false);
@@ -126,7 +138,9 @@ namespace MR2FLY.NPC
                 Label(((char)('A'+i)).ToString(),mapRect,new Vector2(center,MapSide*.5f-14),new Vector2(40,24),16,MR2FLYFonts.Label).alignment = TextAnchor.MiddleCenter;
                 Label((i+1).ToString(),mapRect,new Vector2(-MapSide*.5f+14,-center),new Vector2(24,24),16,MR2FLYFonts.Label).alignment = TextAnchor.MiddleCenter;
             }
-            areaGraphic = Frame("Approximate Deployment Area",mapRect,Vector2.zero,new Vector2(100,100),new Color(Yellow.r,Yellow.g,Yellow.b,.1f),Yellow);
+            // 敵方路線（選任務後重畫）畫在地名下方、起飛點標記上方
+            routeLayer = Root("Operation Route",mapRect,Vector2.zero,new Vector2(MapSide,MapSide));
+            areaGraphic = Frame("Drone Launch Point",mapRect,Vector2.zero,new Vector2(100,100),new Color(Yellow.r,Yellow.g,Yellow.b,.1f),Yellow);
             areaGraphic.Configure(MR2FLYTacticalGraphic.GraphicShape.Area,areaGraphic.color,Yellow,2);
             marker = areaGraphic.rectTransform;
             marker.gameObject.SetActive(false);
@@ -154,15 +168,15 @@ namespace MR2FLY.NPC
 
             // ── 右欄：目標識別 → 外觀清單 → 狀態列 → 規則 → 部署按鈕（由上而下，不重疊）
             const float ColumnX = 470, ColumnWidth = 820;
-            var selectionTitle = Frame("Appearance Heading",root,new Vector2(ColumnX,362),new Vector2(ColumnWidth,76),Color.clear,Line);
+            var selectionTitle = Frame("Operation Heading",root,new Vector2(ColumnX,362),new Vector2(ColumnWidth,76),Color.clear,Line);
             Corners(selectionTitle.transform,new Vector2(ColumnWidth,76),Yellow);
-            Label("目標識別",selectionTitle.transform,new Vector2(-135,0),new Vector2(490,64),42,MR2FLYFonts.Heading);
-            var titleCode = Label("TARGET ID",selectionTitle.transform,new Vector2(290,0),new Vector2(180,48),22,MR2FLYFonts.Label);
+            Label("任務選擇",selectionTitle.transform,new Vector2(-135,0),new Vector2(490,64),42,MR2FLYFonts.Heading);
+            var titleCode = Label("MISSION SELECT",selectionTitle.transform,new Vector2(260,0),new Vector2(240,48),22,MR2FLYFonts.Label);
             titleCode.color = Muted; titleCode.alignment = TextAnchor.MiddleRight;
 
             const float CardHeight = 110, CardGap = 12;
             float listHeight = CardHeight*4+CardGap*3;
-            var scrollObject = new GameObject("Appearance List",typeof(RectTransform),typeof(UnityEngine.UI.ScrollRect));
+            var scrollObject = new GameObject("Operation List",typeof(RectTransform),typeof(UnityEngine.UI.ScrollRect));
             scrollObject.transform.SetParent(root,false);
             Place((RectTransform)scrollObject.transform,new Vector2(ColumnX,306-listHeight*.5f),new Vector2(ColumnWidth,listHeight));
             var viewport = Panel("Viewport",scrollObject.transform,Vector2.zero,new Vector2(ColumnWidth,listHeight),Color.white);
@@ -179,13 +193,14 @@ namespace MR2FLY.NPC
             var scroll = scrollObject.GetComponent<UnityEngine.UI.ScrollRect>();
             scroll.viewport = viewport; scroll.content = content; scroll.horizontal = false;
             scroll.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 45;
-            cards = new MR2FLYTacticalGraphic[appearances.Length];
-            cardFeedback = new MR2FLYUIFeedback[appearances.Length];
+            cards = new MR2FLYTacticalGraphic[offered.Length];
+            cardFeedback = new MR2FLYUIFeedback[offered.Length];
             float half = ColumnWidth*.5f;
-            for (int i=0;i<appearances.Length;i++)
+            for (int i=0;i<offered.Length;i++)
             {
                 int index = i;
-                var card = Frame("Appearance " + i,content,Vector2.zero,new Vector2(ColumnWidth,CardHeight),Surface,Line);
+                var op = offered[i];
+                var card = Frame("Operation " + i,content,Vector2.zero,new Vector2(ColumnWidth,CardHeight),Surface,Line);
                 Corners(card.transform,new Vector2(ColumnWidth,CardHeight),Line);
                 card.raycastTarget = true;
                 var element = card.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
@@ -193,35 +208,40 @@ namespace MR2FLY.NPC
                 cards[i] = card;
                 var button = card.gameObject.AddComponent<UnityEngine.UI.Button>();
                 button.targetGraphic = card; button.transition = UnityEngine.UI.Selectable.Transition.None;
-                button.onClick.AddListener(()=>mission.SelectAppearance(index));
+                button.onClick.AddListener(()=>mission.SelectOperation(index));
                 var glow = Panel("Hover Highlight",card.transform,Vector2.zero,new Vector2(ColumnWidth-6,CardHeight-6),new Color(1,1,1,0));
                 cardFeedback[i] = card.gameObject.AddComponent<MR2FLYUIFeedback>();
                 cardFeedback[i].Initialize(glow.GetComponent<UnityEngine.UI.Image>(),MR2FLYUISound.Cue.Select,MR2FLYUISound.Cue.CardHover);
                 var number = Label((i+1).ToString("00"),card.transform,new Vector2(-half+44,0),new Vector2(42,50),27,MR2FLYFonts.Numeric);
                 number.color = Muted; number.gameObject.name = "Number";
-                Photo(card.transform,appearances[i].Portrait,new Vector2(-half+142,0),new Vector2(104,CardHeight-4));
+                FitPhoto(Photo(card.transform,operations.Thumbnail(op),new Vector2(-half+142,0),new Vector2(104,CardHeight-4)),new Vector2(104,CardHeight-4));
                 Panel("Portrait Divider",card.transform,new Vector2(-half+198,0),new Vector2(1,CardHeight),Line);
-                Label(appearances[i].DisplayName,card.transform,new Vector2(-half+228+260,22),new Vector2(520,46),32,MR2FLYFonts.Heading);
-                Label(appearances[i].VisualTraits,card.transform,new Vector2(-half+228+260,-24),new Vector2(520,40),24).color = Muted;
+                Label(op.title,card.transform,new Vector2(-half+228+200,26),new Vector2(400,46),32,MR2FLYFonts.Heading);
+                var code = Label(op.codename,card.transform,new Vector2(half-130,28),new Vector2(230,30),16,MR2FLYFonts.Label);
+                code.color = Muted; code.alignment = TextAnchor.MiddleRight;
+                Label(op.objectiveText,card.transform,new Vector2(-half+228+280,-8),new Vector2(560,34),22).color = White;
+                string route = mission.MapLandmarks[op.from].name+"  →  "+mission.MapLandmarks[op.to].name;
+                Label(route,card.transform,new Vector2(-half+228+280,-38),new Vector2(560,28),18).color = Muted;
             }
 
             // 狀態列：方塊燈號＋文字，顏色隨標定結果變化
             var status = Root("Deployment Status",root,new Vector2(ColumnX,-196),new Vector2(ColumnWidth,30));
             statusLight = Panel("Status Light",status,new Vector2(-half+6,0),new Vector2(10,10),Muted).GetComponent<UnityEngine.UI.Image>();
             message = Label("",status,new Vector2(22,0),new Vector2(ColumnWidth-12,30),20);
-            SetMessage("在左側地圖點選部署區域");
+            SetMessage("在左側地圖點選無人機起飛點");
 
             var instruction = Frame("Identification Rules",root,new Vector2(ColumnX,-276),new Vector2(ColumnWidth,116),Color.clear,Line);
             Corners(instruction.transform,new Vector2(ColumnWidth,116),Yellow);
             Label("▤",instruction.transform,new Vector2(-half+40,27),new Vector2(44,44),30).color = Muted;
-            traits = Label("目視確認",instruction.transform,new Vector2(-half+76+300,27),new Vector2(600,44),30,MR2FLYFonts.Heading);
+            briefing = Label("",instruction.transform,new Vector2(-half+76+360,24),new Vector2(720,56),20);
+            briefing.color = White; briefing.lineSpacing = .95f;
             var targetIcon = Frame("Target Rule Icon",instruction.transform,new Vector2(-half+40,-26),new Vector2(30,30),Yellow,Color.clear);
             targetIcon.Configure(MR2FLYTacticalGraphic.GraphicShape.Reticle,Yellow,Color.clear);
-            Label("目標",instruction.transform,new Vector2(-half+76+60,-26),new Vector2(120,40),24).color = Muted;
+            Label("主目標",instruction.transform,new Vector2(-half+76+60,-26),new Vector2(120,40),24).color = Muted;
             Label("+"+mission.TargetScore,instruction.transform,new Vector2(-half+196+70,-26),new Vector2(140,44),34,MR2FLYFonts.Numeric).color = Yellow;
-            Label("⊗",instruction.transform,new Vector2(30,-26),new Vector2(40,44),34).color = Red;
-            Label("誤傷／人",instruction.transform,new Vector2(60+75,-26),new Vector2(150,40),24).color = Muted;
-            Label("-"+mission.CollateralPenalty,instruction.transform,new Vector2(220+70,-26),new Vector2(140,44),34,MR2FLYFonts.Numeric).color = Red;
+            Label("⊕",instruction.transform,new Vector2(30,-26),new Vector2(40,44),34).color = Yellow;
+            Label("擊殺／人",instruction.transform,new Vector2(60+75,-26),new Vector2(150,40),24).color = Muted;
+            Label("+"+(director != null ? director.EscortBonus : 0),instruction.transform,new Vector2(220+70,-26),new Vector2(140,44),34,MR2FLYFonts.Numeric).color = Yellow;
             begin = Button("部署",root,new Vector2(ColumnX,-420),new Vector2(ColumnWidth,96),()=>mission.BeginMission(),MR2FLYUISound.Cue.Confirm);
             beginGraphic = (MR2FLYTacticalGraphic)begin.targetGraphic;
             beginCaption = begin.transform.Find("Caption").GetComponent<UnityEngine.UI.Text>();
@@ -235,25 +255,45 @@ namespace MR2FLY.NPC
             peripheralBlur = new Material(Resources.Load<Shader>("MR2FLY/UI/PeripheralSpeedBlur"));
             blur.GetComponent<UnityEngine.UI.Image>().material = peripheralBlur;
             peripheralBlurObject.SetActive(false);
-            var clock = Frame("Mission Clock",flight.transform,new Vector2(-672,468),new Vector2(480,84),Surface,Line);
-            Accent(clock.transform,new Vector2(-226,28),new Vector2(28,3));
-            Label("搜索",clock.transform,new Vector2(-150,0),new Vector2(140,50),30,MR2FLYFonts.Heading);
-            Label("T+",clock.transform,new Vector2(-40,0),new Vector2(60,50),26,MR2FLYFonts.Label).color = Muted;
-            timer = Label("00:00.0",clock.transform,new Vector2(114,0),new Vector2(220,54),40,MR2FLYFonts.Numeric); timer.color = Yellow;
-            var hull = Frame("Drone Hull",flight.transform,new Vector2(-672,388),new Vector2(480,52),Surface,Line);
-            Label("HULL",hull.transform,new Vector2(-110,0),new Vector2(220,44),24,MR2FLYFonts.Label).color = Muted;
-            hullValue = Label("100%",hull.transform,new Vector2(150,0),new Vector2(140,44),30,MR2FLYFonts.Numeric);
-            hullValue.alignment = TextAnchor.MiddleRight; hullValue.color = Yellow;
+            // ── 左上角：圓盤小地圖（北朝上、以無人機為中心），上方只顯示任務用時
+            float MiniSize = minimapSize;
+            Vector2 miniCenter = new Vector2(-940+MiniSize*.5f,492-MiniSize*.5f);   // 貼齊左上角，上方留給時間
+            var minimapRoot = Root("Minimap",flight.transform,miniCenter,new Vector2(MiniSize,MiniSize+80));
+            timer = Label("00:00.0",minimapRoot,new Vector2(0,MiniSize*.5f+24),new Vector2(MiniSize,36),28,MR2FLYFonts.Numeric);
+            timer.alignment = TextAnchor.MiddleCenter; timer.color = Yellow; Outline(timer);
+            var disc = Frame("Minimap Mask",minimapRoot,Vector2.zero,Vector2.one*MiniSize,Color.white,Color.clear);
+            disc.Configure(MR2FLYTacticalGraphic.GraphicShape.Area,Background,Color.clear,.5f);   // 地圖範圍外顯示深色底
+            disc.gameObject.AddComponent<UnityEngine.UI.Mask>();
+            var colorMap = Resources.Load<Texture2D>("MR2FLY/UI/FlightMinimap");   // 只有場景色塊，由「MR2FLY/UI/重新烘焙戰術地圖」一併產生
+            minimap = Photo(disc.transform,colorMap != null ? colorMap : mapObject.GetComponent<UnityEngine.UI.RawImage>().texture,Vector2.zero,Vector2.one*MiniSize);
+            var rim = Frame("Minimap Rim",minimapRoot,Vector2.zero,Vector2.one*MiniSize,Color.clear,Line);
+            rim.Configure(MR2FLYTacticalGraphic.GraphicShape.Area,Color.clear,White,2);
+            var north = Label("N",minimapRoot,new Vector2(0,MiniSize*.5f-16),new Vector2(30,24),18,MR2FLYFonts.Label);
+            north.alignment = TextAnchor.MiddleCenter; north.color = Yellow; Outline(north);
+            // 無人機標記：實心黃色箭頭三角形（深色描邊），隨機頭方位旋轉
+            var arrow = Frame("Drone Marker",minimapRoot,Vector2.zero,new Vector2(22,28),Yellow,Color.black);
+            arrow.Configure(MR2FLYTacticalGraphic.GraphicShape.Arrow,Yellow,Color.black,2);
+            minimapDrone = arrow.rectTransform;
+            // ── 畫面正下方：無人機機體完整度，只顯示百分比
+            hullValue = Label("100%",flight.transform,new Vector2(0,-492),new Vector2(160,48),34,MR2FLYFonts.Numeric);
+            hullValue.alignment = TextAnchor.MiddleCenter; hullValue.color = Yellow; Outline(hullValue);
             damageFeedback = gameObject.AddComponent<MR2FLYDroneDamageFeedback>();
             damageFeedback.Build(flight.transform,font);
             var dossier = Frame("Target Dossier",flight.transform,new Vector2(692,364),new Vector2(440,292),Surface,Line);
             Accent(dossier.transform,new Vector2(-205,132),new Vector2(28,3));
-            Label("目標",dossier.transform,new Vector2(0,106),new Vector2(394,42),28,MR2FLYFonts.Heading);
-            Label("TGT",dossier.transform,new Vector2(150,106),new Vector2(90,42),22,MR2FLYFonts.Label).color = Muted;
+            flightTitle = Label("目標",dossier.transform,new Vector2(0,106),new Vector2(394,42),28,MR2FLYFonts.Heading);
+            Label("OBJ",dossier.transform,new Vector2(150,106),new Vector2(90,42),22,MR2FLYFonts.Label).color = Muted;
             Rule(dossier.transform,77,394);
             Corners(dossier.transform,new Vector2(440,292),Yellow);
             flightPhoto = Photo(dossier.transform,null,new Vector2(-122,-25),new Vector2(132,190));
-            flightTraits = Label("",dossier.transform,new Vector2(85,-25),new Vector2(230,220),24);
+            flightTraits = Label("",dossier.transform,new Vector2(85,-25),new Vector2(230,220),22);
+            // 敵方任務狀態：階段文字＋進度條（進度滿＝敵方完成任務＝失敗）
+            var opStatus = Frame("Enemy Operation Status",flight.transform,new Vector2(692,174),new Vector2(440,74),Surface,Line);
+            Label("敵方",opStatus.transform,new Vector2(-170,16),new Vector2(80,30),20,MR2FLYFonts.Heading).color = Muted;
+            operationPhase = Label("",opStatus.transform,new Vector2(40,16),new Vector2(340,30),20);
+            Panel("Progress Track",opStatus.transform,new Vector2(0,-18),new Vector2(400,8),new Color(Line.r,Line.g,Line.b,.5f));
+            operationBar = Panel("Progress Fill",opStatus.transform,new Vector2(-200,-18),new Vector2(0,8),Red);
+            operationBar.pivot = new Vector2(0,.5f); operationBar.anchoredPosition = new Vector2(-200,-18);
             // 操作提示只留按鍵與動詞，縮成一行貼在左下角，不加底框
             var help = Root("Flight Controls",flight.transform,new Vector2(-520,-500),new Vector2(820,40));
             Label("T 起飛   WASD 移動   SPACE/CTRL 升降   SHIFT 俯衝   ESC 游標",help,Vector2.zero,new Vector2(820,40),20).color = new Color(Muted.r,Muted.g,Muted.b,.8f);
@@ -262,8 +302,9 @@ namespace MR2FLY.NPC
             optics.Build((RectTransform)flight.transform,font,mission);
             // 高度／距離刻度沿鏡框弧線排列，會穿過角落面板：登記這些面板讓刻度在其範圍內不畫
             optics.AddKeepOut(dossier.rectTransform);
-            optics.AddKeepOut(clock.rectTransform);
-            optics.AddKeepOut(hull.rectTransform);
+            optics.AddKeepOut((RectTransform)flight.transform.Find("Enemy Operation Status"));
+            optics.AddKeepOut(minimapRoot);
+            optics.AddKeepOut(hullValue.rectTransform);
             var aim = Frame("Flight Reticle",flight.transform,Vector2.zero,new Vector2(180,90),normalReticleColor,Color.clear);
             aim.Configure(MR2FLYTacticalGraphic.GraphicShape.FlightReticle,normalReticleColor,Color.clear,1.7f);
             flightReticle = aim;
@@ -289,8 +330,8 @@ namespace MR2FLY.NPC
             summary.color = Muted;
             Rule(sheet.transform,153,930);
             targetValue = ResultRow(sheet.transform,"目標",95);
-            collateralValue = ResultRow(sheet.transform,"誤傷",20);
-            penaltyValue = ResultRow(sheet.transform,"扣分",-55); penaltyValue.color = Red;
+            killsValue = ResultRow(sheet.transform,"擊殺",20);
+            bonusValue = ResultRow(sheet.transform,"戰果",-55); bonusValue.color = Yellow;
             elapsedValue = ResultRow(sheet.transform,"用時",-130);
             Rule(sheet.transform,-185,930);
             Label("總分",sheet.transform,new Vector2(-260,-250),new Vector2(360,74),36,MR2FLYFonts.Heading);
@@ -300,7 +341,48 @@ namespace MR2FLY.NPC
             resultPanel.SetActive(false);
         }
 
-        public void ShowAppearance(int index,MR2FLYNpcAppearance appearance)
+        /// <summary>選定任務：卡片高亮、說明文字、地圖畫出敵方路線（出發點、路線、目的地／架設點）。</summary>
+        public void ShowOperation(int index,MR2FLYOperation op,MR2FLYOperationDirector.Plan plan)
+        {
+            HighlightCard(index);
+            briefing.text = op.briefing;
+            foreach (Transform child in routeLayer) Destroy(child.gameObject);
+            if (plan.Points == null || plan.Points.Length < 2) return;
+            Vector2 MapPoint(Vector3 world) => Vector2.Scale(mission.WorldToMapUv(world)-Vector2.one*.5f,mapRect.rect.size);
+            var routeColor = new Color(Red.r,Red.g,Red.b,.95f);
+            for (int i=1;i<plan.Points.Length;i++)
+            {
+                Vector2 a = MapPoint(plan.Points[i-1]), b = MapPoint(plan.Points[i]);
+                var shadow = Panel("Route Shadow",routeLayer,(a+b)*.5f,new Vector2((b-a).magnitude+2,7),new Color(0,0,0,.55f));
+                shadow.localRotation = Quaternion.Euler(0,0,Mathf.Atan2(b.y-a.y,b.x-a.x)*Mathf.Rad2Deg);
+                var line = Panel("Route",routeLayer,(a+b)*.5f,new Vector2((b-a).magnitude+1,3.5f),routeColor);
+                line.localRotation = shadow.localRotation;
+                if (i%3==0)
+                {
+                    // 行進方向箭頭
+                    var arrow = Label("›",routeLayer,(a+b)*.5f,new Vector2(30,30),30,MR2FLYFonts.Label);
+                    arrow.alignment = TextAnchor.MiddleCenter; arrow.color = White;
+                    arrow.rectTransform.localRotation = line.localRotation;
+                }
+            }
+            RouteMarker(MapPoint(plan.StartPoint),"敵方出發",White);
+            bool setup = op.flow == OperationFlow.DriveThenSetup || op.flow == OperationFlow.DriveThenObserve;
+            RouteMarker(MapPoint(plan.EndPoint),setup ? (op.flow == OperationFlow.DriveThenSetup ? "預判架設區" : "預判下車點") : "敵方目的地",Red);
+        }
+
+        private void RouteMarker(Vector2 position,string text,Color tint)
+        {
+            var ring = Frame("Route Marker",routeLayer,position,new Vector2(26,26),new Color(0,0,0,.4f),tint);
+            ring.Configure(MR2FLYTacticalGraphic.GraphicShape.Area,new Color(0,0,0,.4f),tint,3);
+            bool flip = position.x > mapRect.rect.width*.5f-200;
+            var label = Label(text,routeLayer,position+new Vector2(flip ? -100 : 100,0),new Vector2(170,30),20,MR2FLYFonts.Heading);
+            label.alignment = flip ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+            label.color = tint;
+            var outline = label.gameObject.AddComponent<UnityEngine.UI.Outline>();
+            outline.effectColor = new Color(0,0,0,.9f); outline.effectDistance = new Vector2(1.5f,-1.5f);
+        }
+
+        private void HighlightCard(int index)
         {
             for (int i=0;i<cards.Length;i++)
             {
@@ -318,7 +400,7 @@ namespace MR2FLY.NPC
             markerHome = Vector2.Scale(uv-Vector2.one*.5f,mapRect.rect.size);
             marker.anchoredPosition = markerHome;
             var worldSize = mission.DeploymentMapSize;
-            marker.sizeDelta = new Vector2(mapRect.rect.width*mission.DeploymentRadius*2/worldSize.x,mapRect.rect.height*mission.DeploymentRadius*2/worldSize.y);
+            marker.sizeDelta = new Vector2(38,38);   // 起飛點：固定大小的圈
             Color tint = valid ? Yellow : Red;
             areaGraphic.BorderColor = tint; areaGraphic.color = new Color(tint.r,tint.g,tint.b,.1f);
             markerValid = valid; markerAnimAt = Time.unscaledTime;
@@ -342,7 +424,7 @@ namespace MR2FLY.NPC
             beginGraphic.canvasRenderer.SetColor(Color.white);   // 清掉先前預設染色殘留的暗色
             beginGraphic.color = ready ? Yellow : Surface;
             beginGraphic.BorderColor = ready ? Yellow : Line;
-            beginCaption.text = ready ? "部 署" : "先 在 地 圖 上 標 定 部 署 區 域";
+            beginCaption.text = ready ? "部 署" : "先 在 地 圖 上 標 定 無 人 機 起 飛 點";
             beginCaption.fontSize = ready ? 38 : 26;
             beginCaption.color = ready ? Ink : Muted;
             beginArrow.gameObject.SetActive(ready);
@@ -366,7 +448,7 @@ namespace MR2FLY.NPC
         }
         /// <summary>開場過場期間隱藏部署介面。</summary>
         public void HidePlanning() { planning.SetActive(false); }
-        public void EnterFlight(MR2FLYNpcAppearance appearance)
+        public void EnterFlight(MR2FLYOperation op,Texture thumbnail,MR2FLYNpcAppearance target)
         {
             planning.SetActive(false); flight.SetActive(true);
             flightCamera = mission.Drone.GetComponentInChildren<Camera>();
@@ -378,14 +460,29 @@ namespace MR2FLY.NPC
             reticleFocus = reticleMotion = 0;
             optics.Begin(flightCamera);
             if (damageFeedback != null) damageFeedback.Begin(flightCamera);
-            flightPhoto.texture = appearance.Portrait;
-            flightTraits.text = appearance.DisplayName+"\n\n"+appearance.VisualTraits.Replace("＋","\n").Replace(" + ","\n");
+            flightPhoto.texture = thumbnail;
+            FitPhoto(flightPhoto,new Vector2(132,190));
+            flightTitle.text = op.title;
+            string detail = op.objective == OperationObjective.Person && target != null
+                ? target.DisplayName+"\n"+target.VisualTraits.Replace("＋","\n").Replace(" + ","\n")
+                : op.briefing;
+            flightTraits.text = op.objectiveText+"\n\n"+detail;
+            SetOperationStatus("待命",0);
         }
         public void SetFlight(float elapsed,Vector2 aim)
         {
             timer.text = FormatTime(elapsed); crosshair.anchoredPosition = aim*180;
             if (hullValue != null) hullValue.color = Time.time<hullFlashUntil ? (Mathf.Repeat(Time.time*8,1)<.5f ? Red : White) : hullFraction<.35f ? Red : Yellow;
         }
+        /// <summary>飛行中的敵方任務狀態（階段文字與進度）。</summary>
+        public void SetOperationStatus(string phase,float progress)
+        {
+            if (operationPhase == null) return;
+            operationPhase.text = phase;
+            operationBar.sizeDelta = new Vector2(400*Mathf.Clamp01(progress),8);
+            operationBar.GetComponent<UnityEngine.UI.Image>().color = progress>.8f && Mathf.Repeat(Time.time*3,1)<.5f ? White : Red;
+        }
+
         /// <summary>更新無人機機體完整度；被擊中時閃爍提示。</summary>
         public void SetDroneHealth(float fraction,bool hit)
         {
@@ -436,6 +533,13 @@ namespace MR2FLY.NPC
                 if (visible) compassTicks[i].anchoredPosition = new Vector2(delta*4,0);
             }
             headingValue.text = (Mathf.RoundToInt(heading)%360).ToString("000")+"°";
+            Vector2 droneUv = mission.WorldToMapUv(flightCamera.transform.position);
+            // 整張地圖依比例放大後平移，讓無人機位置對準圓心；超出地圖的部分露出深色底，不會拉伸邊緣
+            float pixelsPerMeter = minimapSize*.5f/minimapRadius;
+            Vector2 mapPixels = mission.DeploymentMapSize*pixelsPerMeter;
+            minimap.rectTransform.sizeDelta = mapPixels;
+            minimap.rectTransform.anchoredPosition = Vector2.Scale(Vector2.one*.5f-droneUv,mapPixels);
+            minimapDrone.localEulerAngles = new Vector3(0,0,-heading);
             bool strike = mission.Drone.IsStrikeMode;
             float speed = Mathf.Clamp01(flightBody.linearVelocity.magnitude/reticleFullSpeed);
             float blend = 1-Mathf.Exp(-reticleResponse*Time.deltaTime);
@@ -471,23 +575,24 @@ namespace MR2FLY.NPC
             if (damageFeedback != null) damageFeedback.End();
             flight.SetActive(false);
         }
-        public void ShowResult(bool success,int collateral,int score,float elapsed,string failure = null)
+        public void ShowResult(bool success,int kills,int score,float elapsed,string failure = null)
         {
             StopPeripheralBlur();
             if (damageFeedback != null) damageFeedback.End();
             flight.SetActive(false); planning.SetActive(false); resultPanel.SetActive(true);
-            resultStatus.text = success ? "目標清除" : "任務失敗";
+            resultStatus.text = success ? "任務達成" : "任務失敗";
             resultStatus.color = White;
             statusRing.BorderColor = success ? new Color(.56f,.71f,.6f) : Red;
             statusSymbol.text = success ? "✓" : "!";
             statusSymbol.color = statusRing.BorderColor;
-            summary.text = success ? "TARGET ELIMINATED" : (failure ?? "TARGET ALIVE").Replace("　","  ·  ");   // 多個原因用間隔點分開，靠左排列時較易讀
+            summary.text = success ? "OBJECTIVE COMPLETE" : (failure ?? "TARGET ALIVE").Replace("　","  ·  ");   // 多個原因用間隔點分開，靠左排列時較易讀
             // 英文標籤字型沒有中文字：失敗原因是中文（例如違反軍令）時改用中文字型、改成醒目的紅色
             bool chinese = summary.text.Any(c => c > 0x2E7F);
             summary.font = chinese ? MR2FLYFonts.Heading : MR2FLYFonts.Label;
             summary.color = chinese ? Red : Muted;
+            int bonus = kills*(director != null ? director.EscortBonus : 0);
             targetValue.text = success ? "+"+mission.TargetScore : "0";
-            collateralValue.text = collateral.ToString(); penaltyValue.text = collateral==0 ? "0" : "-"+(collateral*mission.CollateralPenalty);
+            killsValue.text = kills.ToString(); bonusValue.text = "+"+bonus;
             elapsedValue.text = FormatTime(elapsed); result.text = score.ToString();
         }
         private static string FormatTime(float elapsed)
@@ -548,6 +653,12 @@ namespace MR2FLY.NPC
             var value = Label("",parent,new Vector2(280,y),new Vector2(340,60),38,MR2FLYFonts.Numeric);
             value.gameObject.name = name+" Value"; value.alignment = TextAnchor.MiddleRight; return value;
         }
+        /// <summary>沒有底框的 HUD 文字加深色描邊，在亮色地面上也看得清楚。</summary>
+        private static void Outline(UnityEngine.UI.Text text)
+        {
+            var outline = text.gameObject.AddComponent<UnityEngine.UI.Outline>();
+            outline.effectColor = new Color(0,0,0,.85f); outline.effectDistance = new Vector2(1.5f,-1.5f);
+        }
         private static void Rule(Transform parent,float y,float width) { Panel("Divider",parent,new Vector2(0,y),new Vector2(width,1),Line); }
         private static void Accent(Transform parent,Vector2 position,Vector2 size) { Panel("Yellow Accent",parent,position,size,Yellow); }
         private UnityEngine.UI.Text Label(string text,Transform parent,Vector2 position,Vector2 size,int fontSize,Font face = null)
@@ -593,6 +704,14 @@ namespace MR2FLY.NPC
             var photo = new GameObject("Appearance Photo",typeof(RectTransform),typeof(UnityEngine.UI.RawImage)).GetComponent<UnityEngine.UI.RawImage>();
             photo.transform.SetParent(parent,false); Place(photo.rectTransform,position,size);
             photo.texture = image; photo.raycastTarget = false; return photo;
+        }
+        /// <summary>照片依原圖比例完整縮放進框內（不拉伸、不裁切），多出的空間留白置中。</summary>
+        private static void FitPhoto(UnityEngine.UI.RawImage photo,Vector2 box)
+        {
+            var image = photo.texture;
+            if (image == null || image.height == 0) { photo.rectTransform.sizeDelta = box; return; }
+            float aspect = (float)image.width/image.height;
+            photo.rectTransform.sizeDelta = aspect > box.x/box.y ? new Vector2(box.x,box.x/aspect) : new Vector2(box.y*aspect,box.y);
         }
         private static MR2FLYTacticalGraphic Frame(string name,Transform parent,Vector2 position,Vector2 size,Color fill,Color edge)
         {

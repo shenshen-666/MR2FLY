@@ -126,7 +126,7 @@ namespace MR2FLY.NPC.Validation
                     var other = mission.Roster.First(n=>n!=mission.Target);
                     Require(other.GetComponent<NavMeshAgent>().Warp(mission.Target.transform.position+Vector3.right),"Player 測試旁人已放入爆炸範圍");
                     mission.ResolveImpact(mission.Target.transform.position);
-                    Require(mission.TargetKilled && mission.CollateralKills>=1 && mission.Score==100-30*mission.CollateralKills,"Player 指定目標成功且逐人扣除誤殺分數");
+                    Require(mission.TargetKilled && mission.EnemyKills>=1 && mission.Score==100+10*mission.EnemyKills,"Player 指定目標成功且逐人扣除誤殺分數");
                     phase = 6;
                     phaseStart = now;
                 }

@@ -211,7 +211,7 @@ namespace MR2FLY.NPC
             var map = new Dictionary<int, CampInfo>();
             foreach (var npc in mission.Roster)
             {
-                if (npc == null || npc == mission.Target || npc.IsDead) continue;
+                if (npc == null || npc == mission.Target || npc.IsDead || npc.Camp < 0) continue;   // 任務編組（沒有營地）不算營地人員
                 if (!map.TryGetValue(npc.Camp, out var c)) map[npc.Camp] = c = new CampInfo { index = npc.Camp };
                 c.people.Add(npc);
             }
@@ -469,7 +469,7 @@ namespace MR2FLY.NPC
 
             // 6. 16.3–19.2 裝甲：中距離（40～55m、高 7～11m）固定機位，坦克朝鏡頭斜前方駛來，
             //    畫面同時帶到前方道路與周邊地形，看得出戰車在哪裡、正往哪裡巡邏
-            var tanks = FindObjectsByType<MR2FLYVehiclePatrol>(FindObjectsSortMode.None);
+            var tanks = System.Array.FindAll(FindObjectsByType<MR2FLYVehiclePatrol>(FindObjectsSortMode.None), p => p.enabled);   // 只拍有在巡邏的坦克
             if (tanks.Length > 0) AddDynamic(16.3f, 19.2f, 44f, () =>
             {
                 Vector3 bestEye = Vector3.zero; Transform bestTank = null; float bestScore = float.MinValue;

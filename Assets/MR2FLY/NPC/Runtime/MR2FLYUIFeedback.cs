@@ -87,6 +87,7 @@ namespace MR2FLY.NPC
         {
             if (!host.TryGetComponent(out source)) source = host.AddComponent<AudioSource>();
             source.playOnAwake = false; source.spatialBlend = 0; source.ignoreListenerPause = true;
+            source.priority = 0;   // 最高優先：場上車輛引擎等聲源再多也不會擠掉介面音效
             if (clips == null)
                 clips = new[]
                 {

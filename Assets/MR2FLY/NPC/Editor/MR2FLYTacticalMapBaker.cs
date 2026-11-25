@@ -14,7 +14,9 @@ namespace MR2FLY.NPC.Editor
     public static class MR2FLYTacticalMapBaker
     {
         const string Output = "Assets/MR2FLY/NPC/Resources/MR2FLY/UI/DeploymentTacticalMap.png";
+        const string MinimapOutput = "Assets/MR2FLY/NPC/Resources/MR2FLY/UI/FlightMinimap.png";
         const int Resolution = 2048;
+        const int MinimapBlock = 4;   // 小地圖解析度 = 戰術地圖 / 4，只留色塊
         const float MinorContour = 5f, MajorContour = 25f;
         const float SceneColor = .9f;    // 1 = 完全保留場景色彩，0 = 灰階
         const float Brightness = 1.08f;  // 整體亮度倍率
@@ -42,6 +44,7 @@ namespace MR2FLY.NPC.Editor
             var light = new Vector3(-.5f,.75f,.45f).normalized;   // 西北方高角度光
 
             var output = new Color[width*height];
+            var flat = new Color[width*height];   // 飛行小地圖用：只有場景色塊，不畫等高線與地形陰影
             for (int y=0;y<height;y++)
                 for (int x=0;x<width;x++)
                 {
@@ -50,6 +53,7 @@ namespace MR2FLY.NPC.Editor
                     {
                         bool edge = x>0 && x<width-1 && y>0 && y<height-1 && (!water[i-1] || !water[i+1] || !water[i-width] || !water[i+width]);
                         output[i] = edge ? WaterEdge : Water;
+                        flat[i] = Water;
                         continue;
                     }
                     Color source = pixels[i];
@@ -57,6 +61,7 @@ namespace MR2FLY.NPC.Editor
                     // 保留場景原色（草地、道路、林地、岩石），只略降飽和並加一點戰術橄欖色調
                     Color graded = Color.Lerp(new Color(luminance,luminance,luminance),source,SceneColor)*Brightness;
                     graded = Color.Lerp(graded,Olive,OliveTint);
+                    flat[i] = new Color(graded.r,graded.g,graded.b,1);
 
                     float h = heights[i];
                     float dx = (heights[y*width+Mathf.Min(width-1,x+1)]-heights[y*width+Mathf.Max(0,x-1)])*.5f;
@@ -83,7 +88,32 @@ namespace MR2FLY.NPC.Editor
             importer.maxTextureSize = 2048; importer.mipmapEnabled = false; importer.wrapMode = TextureWrapMode.Clamp;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
             importer.SaveAndReimport();
+            SaveMinimap(flat,width,height);
             Debug.Log($"[戰術地圖] 已輸出 {Output}（{width}×{height}，地形範圍 X {origin.x:0}~{origin.x+size.x:0}、Z {origin.z:0}~{origin.z+size.z:0}，河道像素 {Count(water)}）");
+        }
+
+        // 飛行小地圖：每 MinimapBlock×MinimapBlock 像素取平均，得到柔和的場景色塊
+        static void SaveMinimap(Color[] flat,int width,int height)
+        {
+            int w = width/MinimapBlock, h = height/MinimapBlock;
+            var texture = new Texture2D(w,h,TextureFormat.RGB24,false);
+            var blocks = new Color[w*h];
+            for (int y=0;y<h;y++)
+                for (int x=0;x<w;x++)
+                {
+                    Color sum = Color.clear;
+                    for (int by=0;by<MinimapBlock;by++)
+                        for (int bx=0;bx<MinimapBlock;bx++) sum += flat[(y*MinimapBlock+by)*width+x*MinimapBlock+bx];
+                    sum /= MinimapBlock*MinimapBlock; sum.a = 1;
+                    blocks[y*w+x] = sum;
+                }
+            texture.SetPixels(blocks); texture.Apply();
+            File.WriteAllBytes(MinimapOutput,texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(MinimapOutput,ImportAssetOptions.ForceUpdate);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(MinimapOutput);
+            importer.mipmapEnabled = false; importer.wrapMode = TextureWrapMode.Clamp;
+            importer.SaveAndReimport();
         }
 
         // 等高線距離（像素）：高度到最近等高面的距離除以每像素高差

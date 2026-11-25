@@ -92,7 +92,14 @@ namespace MR2FLY.NPC.Editor
                         var map = Object.FindFirstObjectByType<MR2FLYNpcDeploymentMap>();
                         var point = RectTransformUtility.WorldToScreenPoint(null,map.transform.TransformPoint(new Vector3(-66,-300,0)));
                         ExecuteEvents.Execute(map.gameObject,new PointerEventData(EventSystem.current){position=point},ExecuteEvents.pointerClickHandler);
-                        Check(mission.BeginMission(),"部署並進入飛行");
+                        // 任務路線是隨機的，固定點可能落在禁區：依序改試其他格點直到能部署。
+                        bool begun = mission.BeginMission();
+                        for (int i=0;i<25 && !begun;i++)
+                        {
+                            mission.SelectRegion(new Vector2(.1f+i%5*.2f,.1f+i/5*.2f));
+                            begun = mission.BeginMission();
+                        }
+                        Check(begun,"部署並進入飛行");
                         Check(Optics()!=null && Optics().Vision!=null,"光學 HUD 與 AI 視覺元件已建立");
                         // 選一名非指定目標的武裝哨兵，停住並放在空地上。
                         subject = mission.Roster.First(n=>n!=mission.Target && n.Duty==NpcDuty.Guard);

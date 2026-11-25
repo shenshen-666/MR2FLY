@@ -60,9 +60,46 @@ namespace MR2FLY.NPC
         public bool CanIntercept => enabled && agent!=null && agent.isOnNavMesh && interceptMission==null &&
             (destination==null || destination.bridge==null); // 排隊過橋或在橋上的車不抽調，避免卡住橋梁排隊
 
+        private Vector3? yieldSpot;
+        /// <summary>正在路邊讓道給任務車隊。</summary>
+        public bool IsYielding => yieldSpot.HasValue;
+
+        /// <summary>開到路邊 spot 停下讓道（任務車隊要通過）；到不了就原地停車。</summary>
+        public void PullOver(Vector3 spot)
+        {
+            if (!enabled || agent==null || !agent.isOnNavMesh || interceptMission!=null) return;
+            ReleaseBridges();
+            var path = new NavMeshPath();
+            yieldSpot = spot;
+            waiting = false;
+            if (agent.CalculatePath(spot,path) && path.status==NavMeshPathStatus.PathComplete)
+            {
+                agent.autoBraking = true;
+                agent.isStopped = false;
+                agent.SetPath(path);
+            }
+            else { agent.ResetPath(); agent.isStopped = true; }
+        }
+
+        private void ReleaseBridges()
+        {
+            foreach (var bridge in FindObjectsByType<MR2FLYBridgeTraffic>(FindObjectsSortMode.None)) bridge.Release(this);
+        }
+
+        /// <summary>車隊過去了：回到巡邏路線（重新開往下一個巡邏點）。</summary>
+        public void ResumePatrol()
+        {
+            if (!yieldSpot.HasValue) return;
+            yieldSpot = null;
+            waiting = true;
+            waitUntil = Time.time+1f;
+        }
+
         public bool BeginIntercept(MR2FLYBattlefieldMission mission,Vector3 position)
         {
             if (!CanIntercept || Vector3.Distance(transform.position,position)>interceptRadius) return false;
+            yieldSpot = null;
+            ReleaseBridges();
             interceptMission = mission;
             interceptUntil = Time.time+interceptSeconds;
             if (!Retarget(position)) { interceptMission = null; return false; }
@@ -243,6 +280,11 @@ namespace MR2FLY.NPC
                 if (interceptMission==null) return;
                 if (!agent.pathPending && agent.remainingDistance<=agent.stoppingDistance+2f) agent.isStopped = true;
             }
+            else if (yieldSpot.HasValue)
+            {
+                // 讓道：到了路邊就停著等
+                if (!agent.hasPath || !agent.pathPending && agent.remainingDistance<=agent.stoppingDistance+2f) { agent.isStopped = true; return; }
+            }
             else if (waiting)
             {
                 if (Time.time<waitUntil) return;
@@ -265,7 +307,7 @@ namespace MR2FLY.NPC
                 waiting = false;
             }
             float arrivalDistance = destination!=null && destination.dwellSeconds<=0 ? agent.radius*.7f+1f : agent.stoppingDistance+.3f;
-            if (interceptMission==null && !agent.pathPending && agent.remainingDistance<=arrivalDistance)
+            if (interceptMission==null && !yieldSpot.HasValue && !agent.pathPending && agent.remainingDistance<=arrivalDistance)
             {
                 waiting = true;
                 float dwell = destination!=null ? destination.dwellSeconds : waitSeconds;

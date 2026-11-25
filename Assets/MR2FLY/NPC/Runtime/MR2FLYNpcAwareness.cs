@@ -75,7 +75,7 @@ namespace MR2FLY.NPC
         private float confidence, sightEvidence, nextHelp, callUntil, dodgeUntil, nextDodge, previousAcceleration;
         private float safeSince, engagedSince, nextArmorRequest, lastSeen = -99f;
         private bool coverFailed, informedArmor;
-        private int incidentCalls;
+        private int incidentCalls, incidentShouts;
         private MR2FLYActivitySpot armory;
         private float armUntil, exposedSince;
         public int ArmedUp { get; private set; }
@@ -157,9 +157,33 @@ namespace MR2FLY.NPC
 
         private void FixedUpdate() { TryEmergencyDodge(); }
 
+        private NpcReaction squadFavored = NpcReaction.Duty;
+        private float squadBonus, squadUntil, suppressedUntil;
+
+        /// <summary>小隊決策分派的角色：在這段時間內偏好某種反應（例如斷後的人偏好反擊、其他人偏好掩蔽）。</summary>
+        public void SetSquadBias(NpcReaction favored, float bonus, float seconds)
+        {
+            squadFavored = favored; squadBonus = bonus; squadUntil = Time.time + seconds;
+        }
+
+        /// <summary>小隊下令執行特定行動（上車、護送目標撤往森林）：這段時間個人警覺不接管，照命令移動。</summary>
+        public void Suppress(float seconds)
+        {
+            suppressedUntil = Time.time + seconds;
+            if (Reaction != NpcReaction.Duty || duty.IsThreatened)
+            {
+                Reaction = NpcReaction.Duty;
+                duty.SetThreatened(false);
+                if (agent.isOnNavMesh) agent.ResetPath();
+            }
+        }
+
+        public bool Suppressed => Time.time < suppressedUntil;
+
         private void Update()
         {
             if (mission == null || !mission.IsActive || duty.IsDead || duty.Suspended) return;
+            if (Suppressed) return;
             if (IsDodging) return;
             if (Reaction==NpcReaction.Dodge)
             {
@@ -283,6 +307,7 @@ namespace MR2FLY.NPC
         {
             if (duty==null || duty.IsDead || IsDodging || HasVisualContact || Reaction==NpcReaction.Counterfire) return;
             SupportCallsReceived++;
+            Speak(MR2FLYNpcSpeech.SupportReply);
             Inform(position,.85f,ThreatSource.Radio);
             if (mission != null && mission.IsActive) Decide();
         }
@@ -309,6 +334,7 @@ namespace MR2FLY.NPC
             void Consider(NpcReaction option,float score)
             {
                 if (option==Reaction) score += .12f; // 慣性，避免來回切換
+                if (option==squadFavored && score>0 && Time.time<squadUntil) score += squadBonus;   // 小隊分派的角色
                 if (score>bestScore) { bestScore = score; best = option; }
             }
 
@@ -353,7 +379,12 @@ namespace MR2FLY.NPC
             nextMove = 0;
             animationState = null;
             if (best==NpcReaction.Radio) BeginRadioCall();
+            else if (best==NpcReaction.Flee) Speak(MR2FLYNpcSpeech.Flee);
+            else if (best==NpcReaction.Cover && !duty.IsArmed && Random.value<.5f) Speak(MR2FLYNpcSpeech.Hide);
         }
+
+        /// <summary>說出情境台詞（字幕）：方位、距離以自己與威脅位置計算。</summary>
+        private void Speak(string[] pool) => MR2FLYNpcSpeech.Say(duty,MR2FLYNpcSpeech.Line(pool,transform.position,LastKnownPosition,duty.Camp));
 
         /// <summary>無線電範圍內是否已有士兵正前往支援或交戰中。</summary>
         private bool HelpOnTheWay()
@@ -370,7 +401,7 @@ namespace MR2FLY.NPC
 
         private void ReturnToDuty()
         {
-            incidentCalls = 0;
+            incidentCalls = 0; incidentShouts = 0;
             if (Reaction==NpcReaction.Duty && !duty.IsThreatened) return;
             Reaction = NpcReaction.Duty;
             confidence = 0;
@@ -423,7 +454,7 @@ namespace MR2FLY.NPC
                 if (!duty.TakeRifle(armory))
                 {
                     // 跑到槍架卻已經被拿光：改去躲避
-                    ShowAlert("沒槍了！");
+                    ShowAlert("沒槍了！"); Speak(MR2FLYNpcSpeech.NoRifle);
                     shoutUntil = Time.time+1.2f;
                     armory = null;
                     Reaction = NpcReaction.Cover;
@@ -431,7 +462,7 @@ namespace MR2FLY.NPC
                     return;
                 }
                 ArmedUp++;
-                ShowAlert("拿到槍了！");
+                ShowAlert("拿到槍了！"); Speak(MR2FLYNpcSpeech.GotRifle);
                 shoutUntil = Time.time+1.2f;
                 animationState = null;
                 Reaction = NpcReaction.Respond;
@@ -502,7 +533,7 @@ namespace MR2FLY.NPC
             var pose = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
             string shoot = duty.MapAnimation("Shoot");
             if (!pose.IsName(shoot) || pose.normalizedTime>=1f) Play("Aim");
-            if (engagedSince<=0) engagedSince = Time.time;
+            if (engagedSince<=0) { engagedSince = Time.time; Speak(MR2FLYNpcSpeech.OpenFire); }
             if (HasVisualContact && Time.time>=nextShot)
             {
                 nextShot = Time.time+Random.Range(1.1f,1.6f);
@@ -533,7 +564,7 @@ namespace MR2FLY.NPC
             if (engagedSince>0 && Time.time-engagedSince>armorRequestAfter && Time.time>=nextArmorRequest)
             {
                 nextArmorRequest = Time.time+20f;
-                if (mission.RequestArmor(LastKnownPosition)) { ArmorRequests++; ShowAlert("請求裝甲支援！"); }
+                if (mission.RequestArmor(LastKnownPosition)) { ArmorRequests++; ShowAlert("請求裝甲支援！"); Speak(MR2FLYNpcSpeech.ArmorCall); }
             }
         }
 
@@ -599,6 +630,9 @@ namespace MR2FLY.NPC
             if (!someone) return;
             ShoutsGiven++;
             ShowAlert(duty.IsArmed ? "敵機！" : "快躲起來！");
+            // 第一次發現要大喊；之後同一事件只偶爾補一句「它還在…」，避免一直重複同一句
+            if (incidentShouts++ == 0) Speak(duty.IsArmed ? MR2FLYNpcSpeech.SpotArmed : MR2FLYNpcSpeech.SpotUnarmed);
+            else if (Random.value < .3f) Speak(MR2FLYNpcSpeech.SpotRepeat);
             shoutUntil = Time.time+1.8f;
         }
 
@@ -609,6 +643,7 @@ namespace MR2FLY.NPC
             agent.isStopped = true;
             animationState = null;
             ShowAlert("呼叫支援…");
+            Speak(MR2FLYNpcSpeech.RadioCall);
             shoutUntil = callUntil;
         }
 
@@ -717,6 +752,7 @@ namespace MR2FLY.NPC
             animator.CrossFadeInFixedTime(LastDodgeAnimation,.035f);
             animationState = LastDodgeAnimation;
             EmergencyDodges++;
+            Speak(MR2FLYNpcSpeech.Dodge);
         }
 
         // ───────────────────────── 掩體與移動 ─────────────────────────

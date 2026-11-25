@@ -93,7 +93,7 @@ namespace MR2FLY.NPC
                     modeUntil = Time.time + Random.Range(restSeconds.x, restSeconds.y);
                     restPose = animator.HasState(0, Animator.StringToHash("LeanRail")) && Random.value < .5f ? "LeanRail" : "Idle";
                     break;
-                case Mode.RoutineCall: modeUntil = Time.time + Random.Range(3f, 5f); RoutineCalls++; break;
+                case Mode.RoutineCall: modeUntil = Time.time + Random.Range(3f, 5f); RoutineCalls++; Speak(GroundAlarm() ? MR2FLYNpcSpeech.LookoutSearching : MR2FLYNpcSpeech.LookoutRoutine); break;
                 case Mode.AlertCall: modeUntil = Time.time + 2.6f; break;
                 case Mode.Track: modeUntil = Time.time + 6f; break;
             }
@@ -196,6 +196,7 @@ namespace MR2FLY.NPC
                 if (sense != null && Vector3.Distance(npc.transform.position, body.position) <= shoutDistance) sense.HearShout(threat, null);
             }
             Say("敵機來襲！", 2.5f);
+            Speak(MR2FLYNpcSpeech.LookoutSpot);
         }
 
         /// <summary>無線電通報：範圍內的持槍人員前來支援。</summary>
@@ -209,6 +210,23 @@ namespace MR2FLY.NPC
                 if (sense != null && distance > shoutDistance && distance <= radioDistance) sense.ReceiveSupport(threat);
             }
             Say("已通報支援", 2f);
+            Speak(MR2FLYNpcSpeech.LookoutRadio);
+        }
+
+        /// <summary>喊叫範圍內有地面人員正在警戒（例行回報就不能說「沒有異狀」）。</summary>
+        private bool GroundAlarm()
+        {
+            if (mission == null || body == null) return false;
+            foreach (var npc in mission.Roster)
+                if (npc != null && !npc.IsDead && npc.IsThreatened && Vector3.Distance(npc.transform.position, body.position) <= shoutDistance) return true;
+            return false;
+        }
+
+        /// <summary>說出情境台詞（字幕）；名字固定為「瞭望員＋姓氏」。</summary>
+        private void Speak(string[] pool)
+        {
+            if (IsDead || body == null) return;
+            MR2FLYNpcSpeech.Say(body, "瞭望員 " + MR2FLYNpcSpeech.Surname(name), MR2FLYNpcSpeech.Line(pool, body.position, threat, camp));
         }
 
         private void Say(string text, float seconds)

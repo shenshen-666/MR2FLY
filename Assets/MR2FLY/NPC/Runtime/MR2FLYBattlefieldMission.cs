@@ -16,20 +16,24 @@ namespace MR2FLY.NPC
         [SerializeField] private Terrain terrain;
         [Tooltip("從本場景實際拍攝的俯視地圖，左下角對應地形左下角。")]
         [SerializeField] private Texture2D deploymentMap;
-        [Tooltip("可選目標外貌；新增外貌資料及 Prefab 後加入此清單。")]
+        [Tooltip("任務作戰導演（10 種任務、車輛與人員生成）；留空時自動加在同一物件上。")]
+        [SerializeField] private MR2FLYOperationDirector director;
+        [Tooltip("可選目標外貌；人物目標任務會隨機挑一種，新增外貌資料及 Prefab 後加入此清單。")]
         [SerializeField] private MR2FLYNpcAppearance[] appearances;
         [Tooltip("反擊示意曳光線材質；目前僅表現警戒與反擊，不造成無人機受損。")]
         [SerializeField] private Material warningShotMaterial;
         [Tooltip("玩家點選位置周圍的隨機部署半徑，單位為公尺。")]
         [Min(10f)] [SerializeField] private float deploymentRadius = 85f;
-        [Tooltip("無人機與目標的最短水平出生距離，避免直接看到目標。")]
+        [Tooltip("起飛點與敵方路線任一點的最短距離（公尺）。")]
+        [Min(0f)] [SerializeField] private float launchRouteClearance = 120f;
+        [Tooltip("起飛點附近找可起飛地面的搜尋半徑（公尺）。")]
+        [Min(1f)] [SerializeField] private float launchSearchRadius = 25f;
+        [Tooltip("無人機起飛點與敵方出發點的最短水平距離，避免一起飛就被發現。")]
         [Min(50f)] [SerializeField] private float minimumDroneDistance = 250f;
         [Tooltip("沿用既有任務的爆炸判定半徑；範圍內逐一檢查所有 NPC。")]
         [Min(0.1f)] [SerializeField] private float explosionRadius = 15f;
-        [Tooltip("擊殺指定目標的分數；目標擊殺即成功，誤殺另外扣分。")]
+        [Tooltip("完成主要目標（擊斃指定人物或摧毀指定物件）的分數；其他擊殺另計戰果加分。")]
         [SerializeField] private int targetScore = 100;
-        [Tooltip("每名非指定目標死亡所扣的分數。")]
-        [Min(0)] [SerializeField] private int collateralPenalty = 30;
         [Tooltip("沿用原任務的爆炸特效 Prefab。")]
         [SerializeField] private GameObject explosionPrefab;
         [Tooltip("沿用原任務的爆炸特效尺寸倍率。")]
@@ -52,8 +56,6 @@ namespace MR2FLY.NPC
         [SerializeField] private float strikeAimMouseSensitivity = 0.01f;
         [Tooltip("沿用原任務的俯衝準心回正速度。")]
         [SerializeField] private float strikeAimReturnSpeed = 1.8f;
-        [Tooltip("指定目標的個性；預設膽小：一點動靜就躲、逃得遠、很久才敢出來，不會主動查看。")]
-        [SerializeField] private NpcPersonalityTraits targetPersonality = NpcPersonalityTraits.Timid;
         [Tooltip("爆炸衝擊強度（速度變化 m/s）；炸死範圍內的人依距離被拋飛。")]
         [Min(0f)] [SerializeField] private float blastPower = 8f;
         [Tooltip("震倒範圍：爆炸半徑的幾倍內、但沒被炸死的人會被震倒後自行起身。")]
@@ -123,7 +125,7 @@ namespace MR2FLY.NPC
         private readonly List<MR2FLYNpcDutyAgent> roster = new List<MR2FLYNpcDutyAgent>();
         private MR2FLYBattlefieldUI ui;
         private Vector3 selectedCenter;
-        private int appearanceIndex;
+        private int operationIndex;
         private bool regionSelected;
         private float startedAt;
         private float droneHealth;
@@ -140,35 +142,45 @@ namespace MR2FLY.NPC
         public float DroneHealthFraction => droneHealth/droneHitPoints;
         public int DroneHits { get; private set; }
         public int ArmorRequests { get; private set; }
+        /// <summary>主要目標已完成（人物擊斃、車輛或迫擊砲摧毀）。</summary>
         public bool TargetKilled { get; private set; }
-        public int CollateralKills { get; private set; }
-        public int Score => (TargetKilled ? targetScore : 0) - CollateralKills * collateralPenalty;
+        /// <summary>主要目標以外的敵兵陣亡數（含營區人員與坦克乘員，附帶戰果加分）。</summary>
+        public int EnemyKills { get; private set; }
+        /// <summary>敵方完成任務（任務失敗）。</summary>
+        public bool OperationFailed { get; private set; }
+        public int Score => (TargetKilled ? targetScore : 0) + EnemyKills * (director != null ? director.EscortBonus : 0);
+        public MR2FLYOperationDirector Director => director;
+        public MR2FLYOperation SelectedOperation => director != null && operationIndex >= 0 && operationIndex < director.Offered.Length ? director.Offered[operationIndex] : null;
         public MR2FLYNpcDutyAgent Target { get; private set; }
         public IReadOnlyList<MR2FLYNpcDutyAgent> Roster => roster;
         public MR2FLYDroneController Drone => drone;
         public MR2FLYNpcAppearance[] Appearances => appearances;
         /// <summary>簡報中選定的目標外觀（無人機 AI 以它建立外貌參考圖庫）。</summary>
-        public MR2FLYNpcAppearance SelectedAppearance => appearances != null && appearanceIndex >= 0 && appearanceIndex < appearances.Length ? appearances[appearanceIndex] : null;
+        public MR2FLYNpcAppearance SelectedAppearance => director != null ? director.TargetAppearance : null;
         public float DeploymentRadius => deploymentRadius;
         public Vector2 DeploymentMapSize => new Vector2(terrain.terrainData.size.x,terrain.terrainData.size.z);
         public int TargetScore => targetScore;
-        public int CollateralPenalty => collateralPenalty;
         public Vector3 SelectedCenter => selectedCenter;
         public Material WarningShotMaterial => warningShotMaterial;
 
         private void Start()
         {
+            director.CrewPatrolVehicles();     // 開場就在巡邏的坦克：裡面坐一名駕駛（隱藏）
             roster.AddRange(FindObjectsByType<MR2FLYNpcDutyAgent>(FindObjectsSortMode.None));
             drone.gameObject.SetActive(false);
             briefingCamera.gameObject.SetActive(true);
             drone.StrikeImpact += ResolveImpact;
+            if (director == null) director = GetComponent<MR2FLYOperationDirector>();
+            if (director == null) director = gameObject.AddComponent<MR2FLYOperationDirector>();
+            director.Shuffle(this,appearances);
+            director.OperationCompleted += ResolveOperationComplete;
             ui = gameObject.AddComponent<MR2FLYBattlefieldUI>();
-            ui.Build(this,deploymentMap,appearances);
+            ui.Build(this,deploymentMap,director);
             replay = gameObject.AddComponent<MR2FLYStrikeReplay>();
             replay.Initialize(this,briefingCamera);
             boundary = GetComponent<MR2FLYFlightBoundary>();
             if (boundary != null) boundary.SetArea(terrain);
-            SelectAppearance(0);
+            SelectOperation(0);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -185,64 +197,74 @@ namespace MR2FLY.NPC
                     strikeAimMouseSensitivity,strikeAimReturnSpeed);
             else if (!strike && drone.IsStrikeMode) drone.EndStrike();
             ui.SetFlight(Time.time-startedAt,drone.StrikeAimOffset);
+            ui.SetOperationStatus(director.StatusText,director.Progress);
         }
 
-        public void SelectAppearance(int index)
+        /// <summary>選擇本局提供的第 index 個任務；地圖改顯示該任務的敵方路線。</summary>
+        public void SelectOperation(int index)
         {
-            if (IsActive || HasResult || index < 0 || index >= appearances.Length) return;
-            appearanceIndex = index;
-            ui.ShowAppearance(index,appearances[index]);
+            if (IsActive || HasResult || introRunning || index < 0 || index >= director.Offered.Length) return;
+            operationIndex = index;
+            director.TryPlan(director.Offered[index],out var plan);
+            ui.ShowOperation(index,director.Offered[index],plan);
+            if (regionSelected) SelectRegion(WorldToMapUv(selectedCenter));   // 換任務後重新檢查起飛點距離
         }
 
+        /// <summary>舊驗證工具使用的名稱，現在等同選任務。</summary>
+        public void SelectAppearance(int index) => SelectOperation(index);
+
+        /// <summary>在地圖上點選無人機起飛點：要有可起飛的地面，且離敵方出發點與路線夠遠。</summary>
         public void SelectRegion(Vector2 uv)
         {
             if (IsActive || HasResult) return;
             uv = new Vector2(Mathf.Clamp01(uv.x),Mathf.Clamp01(uv.y));
             selectedCenter = terrain.transform.position + new Vector3(uv.x*terrain.terrainData.size.x,0,uv.y*terrain.terrainData.size.z);
             selectedCenter.y = Height(selectedCenter);
-            regionSelected = TryChooseGround(selectedCenter,deploymentRadius,out _);
-            ui.ShowRegion(uv,regionSelected,regionSelected ? "區域已標定" : "無可部署地面 · 重新標定");
+            string problem = null;
+            var op = SelectedOperation;
+            if (op != null && director.TryPlan(op,out var plan))
+            {
+                float nearest = float.MaxValue;
+                Vector2 launch = new Vector2(selectedCenter.x,selectedCenter.z);
+                foreach (var point in plan.Points) nearest = Mathf.Min(nearest,Vector2.Distance(new Vector2(point.x,point.z),launch));
+                if (Vector2.Distance(new Vector2(plan.StartPoint.x,plan.StartPoint.z),launch)<minimumDroneDistance)
+                    problem = $"離敵方出發點太近（需 {Mathf.RoundToInt(minimumDroneDistance)} m 以上）";
+                else if (nearest<launchRouteClearance) problem = $"離敵方路線太近（需 {Mathf.RoundToInt(launchRouteClearance)} m 以上）";
+            }
+            if (problem == null && boundary != null && boundary.EdgeDistance(selectedCenter)<boundary.SafeMargin+40f) problem = "太靠近作戰區邊界";
+            if (problem == null && !TryLaunchPoint(selectedCenter,out _)) problem = "沒有可起飛的地面";
+            regionSelected = problem == null;
+            ui.ShowRegion(uv,regionSelected,regionSelected ? "起飛點已標定" : problem+" · 重新標定");
+        }
+
+        private bool TryLaunchPoint(Vector3 center,out Vector3 position)
+        {
+            for (int i=0;i<40;i++)
+            {
+                Vector2 offset = i==0 ? Vector2.zero : Random.insideUnitCircle*launchSearchRadius;
+                var p = center+new Vector3(offset.x,0,offset.y);
+                p.y = Height(p)+.2f;
+                if (!NavMesh.SamplePosition(p,out var ground,3f,NavMesh.AllAreas)) continue;
+                p = ground.position+Vector3.up*2f;
+                if (Physics.CheckSphere(p,1.5f,~0,QueryTriggerInteraction.Ignore)) continue;
+                position = p;
+                return true;
+            }
+            position = default;
+            return false;
         }
 
         public bool BeginMission()
         {
-            if (IsActive || HasResult || introRunning || !regionSelected) return false;
-            var points = new List<Transform>();
-            GameObject route = null;
-            Vector3 spawn = default, dronePosition = default;
-            for (int attempt=0;attempt<8;attempt++)
+            if (IsActive || HasResult || introRunning || !regionSelected || SelectedOperation == null) return false;
+            if (!TryLaunchPoint(selectedCenter,out var dronePosition)) { ui.SetMessage("沒有可起飛的地面 · 重新標定",true); return false; }
+            if (!director.Deploy(SelectedOperation,out string error))
             {
-                if (!TryChooseGround(selectedCenter,deploymentRadius,out spawn)) break;
-                // 目標不放在飛行範圍警告帶內：玩家不必越界也能接近目標
-                if (boundary != null && boundary.EdgeDistance(spawn) < boundary.SafeMargin+20f) { if (attempt == 7) break; continue; }
-                route = new GameObject("Target Autonomous Route");
-                route.transform.SetParent(transform);
-                for (int i=0;i<4;i++)
-                {
-                    if (!TryChooseGround(spawn,35f,out var point)) continue;
-                    var path = new NavMeshPath();
-                    if (!NavMesh.CalculatePath(spawn,point,NavMesh.AllAreas,path) || path.status!=NavMeshPathStatus.PathComplete) continue;
-                    var waypoint = new GameObject("Target Duty " + i).transform;
-                    waypoint.SetParent(route.transform);
-                    waypoint.position = point;
-                    points.Add(waypoint);
-                }
-                if (points.Count>=2 && TryDroneSpawn(spawn,out dronePosition)) break;
-                Destroy(route);
-                route = null;
-                points.Clear();
-            }
-            if (route==null)
-            {
-                ui.SetMessage("無法建立路線 · 重新標定",true);
+                ui.SetMessage(error+" · 請選擇其他任務",true);
                 return false;
             }
-            Target = Instantiate(appearances[appearanceIndex].Prefab,spawn,Quaternion.Euler(0,Random.Range(0,360f),0)).GetComponent<MR2FLYNpcDutyAgent>();
-            Target.name = "Designated Target - " + appearances[appearanceIndex].DisplayName;
-            Target.ConfigureDeployment("designated-target",points.ToArray());
-            var personality = Target.GetComponent<MR2FLYNpcPersonality>() ?? Target.gameObject.AddComponent<MR2FLYNpcPersonality>();
-            personality.Configure(targetPersonality,"膽小");
-            roster.Add(Target);
+            Target = director.TargetPerson;
+            roster.AddRange(director.Members);
             if (playIntroCinematic)
             {
                 introRunning = true;
@@ -291,11 +313,12 @@ namespace MR2FLY.NPC
             IsActive = true;
             droneHealth = droneHitPoints;
             droneBody = drone.GetComponent<Rigidbody>();
-            ui.EnterFlight(appearances[appearanceIndex]);
+            ui.EnterFlight(SelectedOperation,director.Thumbnail(SelectedOperation),director.TargetAppearance);
             replay.BeginRecording();
             if (boundary != null) boundary.Begin(this,terrain,ui.FlightRoot,ui.UIFont);
             ui.SetDroneHealth(1,false);
             foreach (var npc in roster) npc.GetComponent<MR2FLYNpcAwareness>()?.Initialize(this);
+            director.Begin();
         }
 
         public bool TryChooseGround(Vector3 center,float radius,out Vector3 result)
@@ -318,26 +341,6 @@ namespace MR2FLY.NPC
             return false;
         }
 
-        private bool TryDroneSpawn(Vector3 target,out Vector3 position)
-        {
-            for (int i=0;i<100;i++)
-            {
-                Vector3 min = terrain.transform.position;
-                // 出生點離地圖邊界要比飛行範圍警告距離更遠，避免一起飛就收到返回警告
-                float margin = boundary != null ? boundary.SafeMargin+40f : 20f;
-                var p = min+new Vector3(Random.Range(margin,terrain.terrainData.size.x-margin),0,Random.Range(margin,terrain.terrainData.size.z-margin));
-                if (Vector2.Distance(new Vector2(p.x,p.z),new Vector2(target.x,target.z))<minimumDroneDistance) continue;
-                p.y = Height(p)+.2f;
-                if (!NavMesh.SamplePosition(p,out var ground,2f,NavMesh.AllAreas)) continue;
-                p = ground.position+Vector3.up*2f;
-                if (Physics.CheckSphere(p,1.5f,~0,QueryTriggerInteraction.Ignore)) continue;
-                position = p;
-                return true;
-            }
-            position = default;
-            return false;
-        }
-
         private float Height(Vector3 p) => terrain.SampleHeight(p)+terrain.transform.position.y;
 
         public void ResolveImpact(Vector3 position)
@@ -347,24 +350,35 @@ namespace MR2FLY.NPC
             // 撞擊瞬間就決定傷亡與分數（回放不會改變結果），物理效果留到回放的撞擊時刻才發生
             var killed = new List<MR2FLYNpcDutyAgent>();
             var knocked = new List<MR2FLYNpcDutyAgent>();
+            var destroyed = director.VehiclesDestroyedBy(position);
             foreach (var npc in roster)
             {
                 if (npc == null || npc.IsDead) continue;
                 float distance = Vector3.Distance(npc.transform.position,position);
-                if (distance<=explosionRadius)
+                bool dies;
+                if (npc.IsRiding) dies = npc.RidingVehicle.OccupantDies(npc,position,explosionRadius,destroyed.Contains(npc.RidingVehicle));
+                else
+                {
+                    dies = distance<=explosionRadius;
+                    // 彈藥車殉爆：殉爆半徑內的人一併陣亡
+                    foreach (var v in destroyed) if (v.SecondaryBlastRadius>0 && Vector3.Distance(npc.transform.position,v.transform.position)<=v.SecondaryBlastRadius) dies = true;
+                }
+                if (dies)
                 {
                     killed.Add(npc);
-                    if (npc==Target) TargetKilled = true;
-                    else CollateralKills++;
+                    if (npc == Target) continue;          // 目標計入主要目標分數
+                    EnemyKills++;          // 場上幾乎都是敵方：一律算戰果，不再扣分
                 }
-                else if (distance<=explosionRadius*knockdownRange) knocked.Add(npc);
+                else if (!npc.IsRiding && distance<=explosionRadius*knockdownRange) knocked.Add(npc);
             }
+            TargetKilled = director.ObjectiveMet(position,killed,destroyed);
+            bool mortarHit = director.MortarDestroyedBy(position,destroyed);
             var lookouts = new List<MR2FLYTowerLookout>();
             foreach (var lookout in FindObjectsByType<MR2FLYTowerLookout>(FindObjectsSortMode.None))
             {
                 if (lookout.IsDead || Vector3.Distance(lookout.transform.position,position)>explosionRadius) continue;
                 lookouts.Add(lookout);
-                CollateralKills++;      // 哨塔瞭望員也算在人員傷亡內
+                EnemyKills++;           // 哨塔瞭望員也算戰果
             }
             IsActive = false;
             HasResult = true;
@@ -373,10 +387,15 @@ namespace MR2FLY.NPC
             briefingCamera.gameObject.SetActive(true);
             ui.HideFlight();
             PlayExplosion2D(explosionVolume);   // 撞擊當下就聽得到爆炸；回放到撞擊時刻會再播一次現場聲
-            replay.Play(position,() => ApplyBlast(position,killed,knocked,lookouts),() =>
+            replay.Play(position,() =>
+            {
+                foreach (var v in destroyed) v.Explode(position,blastPower);
+                if (mortarHit) director.DestroyMortar(position);
+                ApplyBlast(position,killed,knocked,lookouts);
+            },() =>
             {
                 BeginResultBackdrop(position);
-                ui.ShowResult(TargetKilled,CollateralKills,Score,elapsed);
+                ui.ShowResult(TargetKilled,EnemyKills,Score,elapsed,TargetKilled ? null : "目標未清除　敵方任務仍在進行");
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             });
@@ -400,6 +419,32 @@ namespace MR2FLY.NPC
         /// <summary>
         /// 一發射擊是否命中無人機：距離越遠、無人機飛得越快越難命中。命中時扣耐久，歸零即擊落。
         /// </summary>
+        /// <summary>無人機目前速度（主砲預判用）。</summary>
+        public Vector3 DroneVelocity => droneBody != null ? droneBody.linearVelocity : Vector3.zero;
+
+        /// <summary>砲彈近炸：無人機在 radius 內受到傷害，越接近爆心越重（damage.x 邊緣～damage.y 正中）。</summary>
+        public bool BlastDrone(Vector3 at,float radius,Vector2 damage,Vector3 shooter)
+        {
+            if (!IsActive || !drone.IsFlying) return false;
+            float distance = Vector3.Distance(at,drone.transform.position);
+            if (distance>radius) return false;
+            DroneHits++;
+            if (!droneCanBeShotDown) return true;
+            droneHealth -= Mathf.Lerp(damage.y,damage.x,distance/radius);
+            ui.DroneHit(Mathf.Max(0,DroneHealthFraction),shooter);
+            if (droneHealth<=0) ResolveShotDown();
+            return true;
+        }
+
+        /// <summary>小型爆炸特效（砲口火光、砲彈爆炸），沿用任務的爆炸 Prefab 縮小。</summary>
+        public void SpawnBlastEffect(Vector3 position,float scale)
+        {
+            if (explosionPrefab == null) return;
+            var effect = Instantiate(explosionPrefab,position,Quaternion.identity);
+            effect.transform.localScale *= explosionEffectScale*scale;
+            Destroy(effect,explosionEffectLifetime);
+        }
+
         public bool TryHitDrone(Vector3 shooter,float baseChance,float maxRange)
         {
             if (!IsActive || !drone.IsFlying) return false;
@@ -499,7 +544,7 @@ namespace MR2FLY.NPC
             }
             PlayExplosion2D(explosionVolume*.6f);
             BeginResultBackdrop(position);
-            ui.ShowResult(false,CollateralKills,Score,Time.time-startedAt,"DRONE SHOT DOWN");
+            ui.ShowResult(false,EnemyKills,Score,Time.time-startedAt,"DRONE SHOT DOWN");
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -528,10 +573,33 @@ namespace MR2FLY.NPC
                 () =>
                 {
                     BeginResultBackdrop(position);
-                    ui.ShowResult(false,CollateralKills,Score,elapsed,reason);
+                    ui.ShowResult(false,EnemyKills,Score,elapsed,reason);
                     Cursor.lockState = CursorLockMode.None;
                     Cursor.visible = true;
                 });
+        }
+
+        /// <summary>敵方完成任務（抵達、架設完成、觀測回報）：任務失敗，鏡頭帶到現場。</summary>
+        private void ResolveOperationComplete(string reason,Vector3 position)
+        {
+            if (!IsActive) return;
+            float elapsed = Time.time-startedAt;
+            IsActive = false;
+            HasResult = true;
+            OperationFailed = true;
+            drone.StopForRoundEnd();
+            drone.gameObject.SetActive(false);
+            ui.HideFlight();
+            briefingCamera.gameObject.SetActive(true);
+            briefingCamera.enabled = true;
+            var listener = briefingCamera.GetComponent<AudioListener>();
+            if (listener == null) listener = briefingCamera.gameObject.AddComponent<AudioListener>();
+            listener.enabled = true;
+            briefingCamera.transform.position = position+new Vector3(18,12,-18);
+            BeginResultBackdrop(position);
+            ui.ShowResult(false,EnemyKills,Score,elapsed,"任務失敗　"+reason);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
 
         public void Restart()

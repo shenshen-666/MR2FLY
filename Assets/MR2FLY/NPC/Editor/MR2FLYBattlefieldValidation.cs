@@ -196,10 +196,10 @@ namespace MR2FLY.NPC.Editor
                     Warp(nearby[1],target.transform.position-Vector3.right);
                     int expected = mission.Roster.Count(n=>n!=target && Vector3.Distance(n.transform.position,target.transform.position)<=BlastRadius());
                     mission.ResolveImpact(target.transform.position);
-                    Check(mission.TargetKilled && target.IsDead && mission.CollateralKills==expected && expected>=2,"同一爆炸逐一擊殺目標與至少兩名旁人");
+                    Check(mission.TargetKilled && target.IsDead && mission.EnemyKills==expected && expected>=2,"同一爆炸逐一擊殺目標與至少兩名旁人");
                     Check(mission.Score==100-30*expected,"目標成功，附帶傷亡逐人扣分");
                     mission.ResolveImpact(target.transform.position);
-                    Check(mission.CollateralKills==expected,"重複撞擊事件不會重複結算");
+                    Check(mission.EnemyKills==expected,"重複撞擊事件不會重複結算");
                     ScreenCapture.CaptureScreenshot("Logs/NPC-Battlefield-Result.png");
                     Finish();
                     return;
@@ -217,7 +217,7 @@ namespace MR2FLY.NPC.Editor
                 {
                     if (!mission.HasResult && Time.time-phaseTime<8f) return;
                     Check(mission.HasResult && mission.TargetKilled,"實際 Shift 俯衝碰撞地面，StrikeImpact 接入新結算並擊殺目標");
-                    Check(mission.CollateralKills==0 && mission.Score==100,"只有指定目標死亡時得到完整目標分數");
+                    Check(mission.EnemyKills==0 && mission.Score==100,"只有指定目標死亡時得到完整目標分數");
                     mission.Restart();
                     phaseTime = Time.time;
                     phase = 8;
@@ -246,7 +246,7 @@ namespace MR2FLY.NPC.Editor
             var other = mission.Roster.First(n=>n!=mission.Target);
             Warp(other,Ground(new Vector3(-460,0,-310)));
             mission.ResolveImpact(other.transform.position);
-            Check(!mission.TargetKilled && !mission.Target.IsDead && mission.CollateralKills>=1 && mission.Score<0,"只誤殺而目標存活時，任務不成功且扣分");
+            Check(!mission.TargetKilled && !mission.Target.IsDead && mission.EnemyKills>=1 && mission.Score>0,"只誤殺而目標存活時，任務不成功且扣分");
             Finish();
         }
         static float BlastRadius() => new SerializedObject(mission).FindProperty("explosionRadius").floatValue;

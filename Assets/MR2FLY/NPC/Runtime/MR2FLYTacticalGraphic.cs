@@ -7,8 +7,8 @@ namespace MR2FLY.NPC
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class MR2FLYTacticalGraphic : MaskableGraphic
     {
-        public enum GraphicShape { Panel, Area, Reticle, FlightReticle }
-        [Tooltip("圖形種類：切角面板、部署範圍或開放式準星。")]
+        public enum GraphicShape { Panel, Area, Reticle, FlightReticle, Arrow }
+        [Tooltip("圖形種類：切角面板、部署範圍、開放式準星或實心箭頭（小地圖無人機標記）。")]
         [SerializeField] private GraphicShape shape;
         [Tooltip("邊框顏色；部署無效時可由介面切換警示色。")]
         [SerializeField] private Color border = new Color(.36f,.41f,.43f,1);
@@ -62,6 +62,13 @@ namespace MR2FLY.NPC
                 }
                 return;
             }
+            if (shape == GraphicShape.Arrow)
+            {
+                // 實心箭頭三角形（底部內凹），先畫放大的邊框色作描邊，再疊上填色
+                Arrow(vh,r,border,1);
+                Arrow(vh,r,color,1-stroke*2/Mathf.Max(1,r.height));
+                return;
+            }
             if (shape == GraphicShape.Reticle)
             {
                 Quad(vh,new Rect(-1.5f,-1.5f,3,3),color);
@@ -108,6 +115,17 @@ namespace MR2FLY.NPC
                 case 6: return new Vector2(r.xMin,r.yMax-cut);
                 default: return new Vector2(r.xMin,r.yMin+cut);
             }
+        }
+
+        private static void Arrow(VertexHelper vh,Rect r,Color tint,float scale)
+        {
+            Vector2 c = r.center, half = r.size*.5f*scale;
+            Vector2 tip = c+new Vector2(0,half.y), left = c+new Vector2(-half.x,-half.y);
+            Vector2 right = c+new Vector2(half.x,-half.y), notch = c+new Vector2(0,-half.y*.55f);
+            int n = vh.currentVertCount;
+            vh.AddVert(tip,tint,Vector2.zero); vh.AddVert(left,tint,Vector2.zero);
+            vh.AddVert(notch,tint,Vector2.zero); vh.AddVert(right,tint,Vector2.zero);
+            vh.AddTriangle(n,n+1,n+2); vh.AddTriangle(n,n+2,n+3);
         }
 
         private void Segment(VertexHelper vh,Vector2 a,Vector2 b,Color tint)

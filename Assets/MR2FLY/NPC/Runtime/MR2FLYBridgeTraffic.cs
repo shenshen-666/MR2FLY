@@ -9,20 +9,28 @@ namespace MR2FLY.NPC
         [Min(1f)] public float halfLength=18f;
         [Tooltip("橋面整體寬度，單位公尺；只允許單車通行，避免放大車體在橋上交會。")]
         [Min(1f)] public float width=9.5f;
-        private readonly Queue<MR2FLYVehiclePatrol> queue=new Queue<MR2FLYVehiclePatrol>();
-        private MR2FLYVehiclePatrol owner;
+        private readonly Queue<MonoBehaviour> queue=new Queue<MonoBehaviour>();
+        private MonoBehaviour owner;   // 坦克巡邏或任務車輛
         private bool entered;
         private float reservedAt;
-        public MR2FLYVehiclePatrol Occupant => owner;
+        public MonoBehaviour Occupant => owner;
         public int CompletedCrossings { get; private set; }
 
-        public bool RequestPassage(MR2FLYVehiclePatrol vehicle)
+        public bool RequestPassage(MonoBehaviour vehicle)
         {
             if(owner==vehicle)return true;
             if(!queue.Contains(vehicle))queue.Enqueue(vehicle);
             while(queue.Count>0 && queue.Peek()==null)queue.Dequeue();
             if(owner!=null || queue.Peek()!=vehicle)return false;
             owner=queue.Dequeue();entered=false;reservedAt=Time.time;return true;
+        }
+        /// <summary>車輛放棄過橋（路邊讓道、轉去攔截、被炸毀）：還沒上橋就讓出通行權並離開排隊。</summary>
+        public void Release(MonoBehaviour vehicle)
+        {
+            if(owner==vehicle && !entered)owner=null;
+            if(!queue.Contains(vehicle))return;
+            var rest=new List<MonoBehaviour>(queue);rest.Remove(vehicle);
+            queue.Clear();foreach(var v in rest)queue.Enqueue(v);
         }
         private void Update()
         {

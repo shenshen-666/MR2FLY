@@ -112,6 +112,8 @@ namespace MR2FLY.NPC
         public MR2FLYActivitySpot CurrentSpot => spot;
         public int ActivitiesCompleted { get; private set; }
         public bool IsCarrying => carrying;
+        /// <summary>有可搬運的箱子道具（徒步運補任務用）。</summary>
+        public bool HasCarryProp => carriedProp != null;
         public Animator Animator => animator;
 
         /// <summary>給無人機光學標籤顯示的中文狀態。</summary>
@@ -154,6 +156,8 @@ namespace MR2FLY.NPC
                 phase = Phase.Choosing;
                 decideAt = Time.time + Random.Range(.5f, 2f);
                 working = true; workUntil = Time.time; animationState = null;
+                // 任務命令中受驚：警戒解除後繼續走向命令目的地
+                if (ordered && !orderArrived) MoveTo(orderPoint, orderSpeed);
             }
             if (carriedProp != null) carriedProp.SetActive(false);
         }
@@ -249,6 +253,11 @@ namespace MR2FLY.NPC
             movingPriority = Mathf.Clamp(agent.avoidancePriority, 30, 70);
             agent.avoidancePriority = movingPriority;
             if (animator != null && animator.GetComponent<MR2FLYNpcGrounding>() == null) animator.gameObject.AddComponent<MR2FLYNpcGrounding>();
+            if (riding != null && animator != null)   // 生成當下就坐上車：剛加的貼地要立刻關掉，否則會把模型往車底地面拉
+            {
+                var fit = animator.GetComponent<MR2FLYNpcGrounding>();
+                fit.FootIkEnabled = false; fit.enabled = false;
+            }
             // 持槍姿態：瞄準時抬頭仰身、警戒時轉頭盯無人機、走路蹲下時上半身維持持槍
             if (animator != null && animator.isHuman && animator.GetComponent<MR2FLYNpcRifleAim>() == null && animator.GetComponent<MR2FLYTowerLookout>() == null)
                 animator.gameObject.AddComponent<MR2FLYNpcRifleAim>();
@@ -258,7 +267,7 @@ namespace MR2FLY.NPC
             previousPosition = transform.position;
             energy = Random.Range(.55f, 1f);
             social = Random.Range(.3f, 1f);
-            if (!agent.isOnNavMesh)
+            if (riding == null && !agent.isOnNavMesh)   // 直接生成在車上的乘員沒有導航，下車時才恢復
             {
                 Debug.LogError($"[MR2FLY] NPC {npcId} 不在合法導航區。", this);
                 enabled = false;
@@ -289,10 +298,12 @@ namespace MR2FLY.NPC
         private void Update()
         {
             if (Suspended) { previousPosition = transform.position; animationState = null; return; }
+            if (riding != null) { previousPosition = transform.position; Play(ridePose); return; }
             TravelledMeters += Vector3.Distance(previousPosition, transform.position);
             previousPosition = transform.position;
             UpdateAvoidance();
             if (threatened) return;
+            if (ordered) { RunOrder(); return; }
             if (camp >= 0 && RunRoutine()) return;
             RunFallbackRoute();
         }
@@ -353,6 +364,8 @@ namespace MR2FLY.NPC
             // 取貨堆沒箱子、或卸貨堆滿了：現在沒東西可搬。
             if (type == NpcActivity.Haul && ((candidate.SupplyStack != null && !candidate.SupplyStack.HasCrate) ||
                                              (candidate.DeliverTo.SupplyStack != null && !candidate.DeliverTo.SupplyStack.HasRoom))) return 0;
+            // 說了要去做的事就真的去做：能做就直接選它（仍挑最近的點），不受當下體力、社交需求影響
+            if (intendedActivity == type && Time.time < intendUntil) return (3f + affinity) / (1f + Vector3.Distance(transform.position, candidate.transform.position) / 60f);
             float need;
             switch (type)
             {
@@ -386,6 +399,9 @@ namespace MR2FLY.NPC
             if (!MoveTo(position, walkSpeed)) { target.Release(this); return false; }
             spot = target;
             activity = target.Activity;
+            bool promised = activity == intendedActivity && Time.time < intendUntil;
+            if (activity == intendedActivity) intendUntil = 0;   // 已經去做了，意圖完成
+            if (activity != NpcActivity.Chat) Narrate(MR2FLYNpcSpeech.StartLines(activity), promised ? 0f : .3f);   // 剛在聊天裡說過要去做的不再重複交代
             hasActivity = true;
             carrying = delivering = pickingUp = conversing = false;
             legsWalked = 0;
@@ -495,6 +511,7 @@ namespace MR2FLY.NPC
                 }
             }
             else if (activity == NpcActivity.Patrol) workUntil = Time.time + Random.Range(2f, 5f);
+            else if (activity == NpcActivity.Rest) Narrate(MR2FLYNpcSpeech.RestArrive, .4f);
         }
 
         private void Perform()
@@ -591,6 +608,48 @@ namespace MR2FLY.NPC
             if (agent.velocity.sqrMagnitude > .05f) Play("Run"); else Play("Idle");
         }
 
+        private int lastChatTurn = -1;
+        private NpcActivity intendedActivity;
+        private float intendUntil;
+
+        /// <summary>
+        /// 對話中說了「我去做某事」：這句說完就結束聊天，接下來一段時間優先去做這件事（例如說要搬貨就去搬貨）。
+        /// </summary>
+        public void Intend(NpcActivity next, float seconds = 90f)
+        {
+            intendedActivity = next;
+            intendUntil = Time.time + seconds;
+            if (activity == NpcActivity.Chat && hasActivity) workUntil = Mathf.Min(workUntil, Time.time + speakingTurnSeconds);
+        }
+
+        /// <summary>輪到自己說話的那一輪開始時，說出話題的下一句（字幕）。</summary>
+        private void SpeakChatTurn(MR2FLYNpcDutyAgent partner)
+        {
+            int turn = Mathf.FloorToInt(Time.time / speakingTurnSeconds);
+            if (turn == lastChatTurn) return;
+            lastChatTurn = turn;
+            MR2FLYNpcSpeech.Chat(this, partner, spot, turn);
+        }
+
+        /// <summary>現在有多想做某件事（0＝不想或做不到）：取本營地同類活動點的最高效用分數，讓聊天話題跟著真實需求走。</summary>
+        public float Desire(NpcActivity type)
+        {
+            float best = 0;
+            foreach (var candidate in MR2FLYActivitySpot.All)
+                if (candidate.Activity == type && candidate.Camp == camp && candidate.HasRoom) best = Mathf.Max(best, Score(candidate));
+            return best;
+        }
+
+        private float nextNarration;
+
+        /// <summary>邊做邊說：開始或完成一件事時偶爾講一句（同一人至少隔 15 秒）。</summary>
+        private void Narrate(string[] pool, float chance)
+        {
+            if (threatened || Time.time < nextNarration || Random.value > chance) return;
+            nextNarration = Time.time + 15f;
+            MR2FLYNpcSpeech.Say(this, pool[Random.Range(0, pool.Length)]);
+        }
+
         private void PerformChat()
         {
             MR2FLYNpcDutyAgent partner = null;
@@ -619,8 +678,8 @@ namespace MR2FLY.NPC
             Vector3 look = partner.transform.position - transform.position; look.y = 0;
             if (look.sqrMagnitude > .01f) arrivalRotation = Quaternion.LookRotation(look);
             int speaker = Mathf.FloorToInt(Time.time / speakingTurnSeconds) % Mathf.Max(2, count);
-            if (seated) { Play(speaker == order ? "SitTalk" : "Sit"); return; }
-            if (speaker == order) { Play("Talk"); return; }
+            if (seated) { if (speaker == order) SpeakChatTurn(partner); Play(speaker == order ? "SitTalk" : "Sit"); return; }
+            if (speaker == order) { SpeakChatTurn(partner); Play("Talk"); return; }
             // 聽的人偶爾點頭或搖頭回應。
             int beat = (Mathf.FloorToInt(Time.time / speakingTurnSeconds) + order * 7 + npcId.Length) % 5;
             Play(beat == 1 && HasState("Nod") ? "Nod" : beat == 3 && HasState("ShakeHead") ? "ShakeHead" : "Listen");
@@ -636,6 +695,7 @@ namespace MR2FLY.NPC
                 if (source == null || source.Take())
                 {
                     carrying = true;
+                    Narrate(MR2FLYNpcSpeech.PickUp, .5f);
                     if (carriedProp != null) carriedProp.SetActive(true);
                     var drop = spot.DeliverTo.transform.position + new Vector3(Random.Range(-1.2f, 1.2f), 0, Random.Range(-1.2f, 1.2f));
                     if (NavMesh.SamplePosition(drop, out var hit, 2f, NavMesh.AllAreas) && MoveTo(hit.position, walkSpeed * .85f))
@@ -655,6 +715,7 @@ namespace MR2FLY.NPC
             {
                 // 放下：箱子從手上移到卸貨點的木箱堆。
                 spot.DeliverTo?.SupplyStack?.Put();
+                Narrate(MR2FLYNpcSpeech.Deliver, .5f);
                 carrying = false;
                 if (carriedProp != null) carriedProp.SetActive(false);
             }
@@ -794,6 +855,140 @@ namespace MR2FLY.NPC
             animator.CrossFadeInFixedTime(state, 0.22f);
             animator.speed = 1f;
             animationState = state;
+        }
+
+        // ───────────────────────── 任務命令與乘車（由 MR2FLYOperationDirector 下令） ─────────────────────────
+
+        private bool ordered, orderArrived;
+        private Vector3 orderPoint;
+        private float orderSpeed;
+        private string orderPose = "Idle";
+        private MR2FLYMilitaryVehicle riding;
+        private string ridePose = "Sit";
+
+        /// <summary>有任務命令時不跑營地作息，只執行命令（受威脅時仍由 MR2FLYNpcAwareness 接手）。</summary>
+        public bool HasOrder => ordered;
+        public bool OrderArrived => ordered && orderArrived;
+        public bool IsRiding => riding != null;
+        public MR2FLYMilitaryVehicle RidingVehicle => riding;
+
+        /// <summary>命令走到某點，到達後播放指定動作停留；回傳 false 表示走不到。</summary>
+        public bool OrderMoveTo(Vector3 point, float speed, string poseOnArrival = "Idle")
+        {
+            if (IsDead || riding != null) return false;
+            if (agent == null) agent = GetComponent<NavMeshAgent>();
+            ReleaseSpot();
+            hasActivity = false; errandActive = false;
+            ordered = true;
+            orderArrived = false;
+            orderPoint = point;
+            orderSpeed = speed;
+            orderPose = poseOnArrival;
+            if (threatened) return true;   // 警戒解除後再出發
+            if (MoveTo(point, speed)) return true;
+            orderArrived = true;           // 走不到就原地執行
+            return false;
+        }
+
+        /// <summary>原地執行命令動作（例如架設迫擊砲時的 Work）。</summary>
+        public void OrderHold(string pose)
+        {
+            ordered = true; orderArrived = true; orderPose = pose; orderPoint = transform.position;
+            if (agent != null && agent.isOnNavMesh) agent.isStopped = true;
+        }
+
+        /// <summary>解除命令，回到一般行為（沒有營地的人原地待命）。</summary>
+        public void ClearOrder() { ordered = false; }
+
+        /// <summary>命令中拿著補給箱（徒步運補）；受驚時箱子會掉在地上。</summary>
+        public void SetCarrying(bool value)
+        {
+            carrying = value && carriedProp != null;
+            if (carriedProp != null) carriedProp.SetActive(carrying);
+        }
+
+        private void RunOrder()
+        {
+            if (!orderArrived)
+            {
+                if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + .35f)
+                {
+                    orderArrived = true;
+                    agent.isStopped = true;
+                }
+                else { PlayMoving(); return; }
+            }
+            if (carriedProp != null) carriedProp.SetActive(carrying);
+            Play(orderPose);
+        }
+
+        /// <summary>
+        /// 坐上車輛座位：關閉導航、警覺與貼地，掛在座位節點下隨車移動。
+        /// localOffset 是角色根節點相對座面的位移（坐姿動畫的臀部比根節點高）。
+        /// </summary>
+        public void EnterVehicle(MR2FLYMilitaryVehicle vehicle, Transform seat, Quaternion localFacing, Vector3 localOffset, string pose)
+        {
+            if (IsDead) return;
+            if (agent == null) agent = GetComponent<NavMeshAgent>();
+            ReleaseSpot();
+            DropCarriedCrate();
+            SetCarrying(false);
+            ordered = false; hasActivity = false; errandActive = false;
+            if (threatened) threatened = false;
+            riding = vehicle;
+            ridePose = pose;
+            if (agent.isOnNavMesh) agent.ResetPath();
+            agent.enabled = false;
+            var sense = GetComponent<MR2FLYNpcAwareness>();
+            if (sense != null) { sense.HideAlert(); sense.enabled = false; }
+            // 剛生成就上車（例如指定目標）時 Start 還沒跑、animator 尚未指派：直接找模型，否則貼地會一直把模型往地面拉
+            var model = animator != null ? animator : GetComponentInChildren<Animator>();
+            var ground = model != null ? model.GetComponent<MR2FLYNpcGrounding>() : null;
+            if (ground != null) { ground.FootIkEnabled = false; ground.enabled = false; }
+            transform.SetParent(seat, false);
+            transform.localPosition = localOffset;
+            transform.localRotation = localFacing;
+            animationState = null;
+            Play(pose);
+        }
+
+        /// <summary>座位上的動作（例如機槍手由瞄準切換成射擊）。</summary>
+        public void SetRidePose(string pose) { ridePose = pose; }
+
+        /// <summary>下車：放到地面下車點，恢復導航、貼地與警覺。</summary>
+        public void ExitVehicle(Vector3 ground, Quaternion facing)
+        {
+            if (riding == null) return;
+            riding = null;
+            transform.SetParent(null, true);
+            if (NavMesh.SamplePosition(ground, out var hit, 4f, NavMesh.AllAreas)) ground = hit.position;
+            transform.SetPositionAndRotation(ground, facing);
+            agent.enabled = true;
+            agent.Warp(ground);
+            agent.updatePosition = true;
+            agent.isStopped = false;
+            previousPosition = transform.position;
+            var groundFit = animator != null ? animator.GetComponent<MR2FLYNpcGrounding>() : null;
+            if (groundFit != null) { groundFit.enabled = true; groundFit.FootIkEnabled = true; }
+            var sense = GetComponent<MR2FLYNpcAwareness>();
+            if (sense != null) sense.enabled = true;
+            animationState = null;
+            ordered = false;
+            OrderHold("Idle");
+        }
+
+        /// <summary>車輛被摧毀：乘員當場死亡（從座位位置以布偶拋出）。</summary>
+        public void KillInVehicle(Vector3 blast, float power, float radius)
+        {
+            if (IsDead) return;
+            if (riding != null)
+            {
+                riding = null;
+                transform.SetParent(null, true);
+                var groundFit = animator != null ? animator.GetComponent<MR2FLYNpcGrounding>() : null;
+                if (groundFit != null) groundFit.enabled = true;
+            }
+            Kill(blast, power, radius);
         }
 
         // ───────────────────────── 備用路點（沒有營地者，例如任務目標） ─────────────────────────
