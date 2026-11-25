@@ -85,6 +85,7 @@ namespace MR2FLY.NPC
             if (!open) return;
             open = false;
             ClosedFrame = Time.frameCount;
+            MR2FLYUISound.MuteHover(.4f);   // 關閉後游標落在後方按鈕上，不要多響一聲移入音效
             group.interactable = group.blocksRaycasts = false;
             var action = onConfirm; onConfirm = null;
             if (accepted) action?.Invoke();
@@ -96,9 +97,7 @@ namespace MR2FLY.NPC
             group.alpha = fade;
             if (!open) { if (fade <= 0) gameObject.SetActive(false); return; }
             var k = Keyboard.current; var pad = Gamepad.current;
-            bool side = (k != null && (k.leftArrowKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame
-                                       || k.aKey.wasPressedThisFrame || k.dKey.wasPressedThisFrame))
-                        || (pad != null && (pad.dpad.left.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame));
+            bool side = MR2FLYMenuInput.Left || MR2FLYMenuInput.Right || (k != null && k.tabKey.wasPressedThisFrame);
             bool enter = (k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame))
                          || (pad != null && pad.buttonSouth.wasPressedThisFrame);
             bool back = (k != null && k.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);

@@ -14,7 +14,7 @@ namespace MR2FLY.NPC
     {
         [Header("畫質與效能")]
         [Tooltip("每個監看畫面每秒更新幾次；越高越流暢但越耗效能。")]
-        [Range(5,60)] [SerializeField] private float framesPerSecond = 20f;
+        [Range(5,60)] [SerializeField] private float framesPerSecond = 15f;
         [Tooltip("監看畫面貼圖寬度（像素，高度依 16:9）；越大越清楚但越耗效能。")]
         [Range(256,1280)] [SerializeField] private int textureWidth = 640;
         [Tooltip("監看畫面是否渲染陰影；開啟較立體但較耗效能。")]
@@ -39,6 +39,13 @@ namespace MR2FLY.NPC
         [SerializeField] private bool overwatchWithoutFog = true;
         [Tooltip("俯瞰鏡頭視角（度）。")]
         [Range(20,90)] [SerializeField] private float overwatchFov = 42f;
+        [Header("效能")]
+        [Tooltip("追蹤畫面渲染時使用的 LOD 偏移（數值越小越早換成低面數模型）；監看畫面很小，不需要主畫面的細節。")]
+        [Range(.1f,2)] [SerializeField] private float chaseLodBias = .6f;
+        [Tooltip("俯瞰畫面渲染時使用的 LOD 偏移；遠距俯瞰看得到整張地圖，壓低可大幅減少繪製量。")]
+        [Range(.05f,2)] [SerializeField] private float overwatchLodBias = .15f;
+        [Tooltip("追蹤畫面的最遠可視距離（公尺）。")]
+        [Range(100,2500)] [SerializeField] private float chaseFarClip = 450f;
 
         private sealed class Feed
         {
@@ -135,6 +142,7 @@ namespace MR2FLY.NPC
         public void Begin(Camera flightCamera)
         {
             view = flightCamera;
+            chase.camera.farClipPlane = chaseFarClip;
             running = true;
             chase.placed = overwatch.placed = false;
             lastDronePosition = mission.Drone.transform.position;
@@ -192,8 +200,12 @@ namespace MR2FLY.NPC
                 nextRender = Time.unscaledTime+.5f/framesPerSecond;
                 var feed = turn ? overwatch : chase;
                 bool fog = RenderSettings.fog;
+                float lodBias = QualitySettings.lodBias;
                 if (feed == overwatch && overwatchWithoutFog) RenderSettings.fog = false;   // 只在這次渲染關霧，立即還原
+                // 監看畫面只有 430x242：渲染當下改用較低的 LOD 偏移（較早換低面數／剔除小物件），渲染完立即還原
+                QualitySettings.lodBias = feed == overwatch ? overwatchLodBias : chaseLodBias;
                 feed.camera.Render();
+                QualitySettings.lodBias = lodBias;
                 RenderSettings.fog = fog;
                 turn = !turn;
             }
@@ -229,6 +241,7 @@ namespace MR2FLY.NPC
             bool placed = overwatch.placed;
             t.position = placed ? Vector3.SmoothDamp(t.position,desired,ref overwatch.velocity,.6f,Mathf.Infinity,dt) : desired;
             overwatch.placed = true;
+            overwatch.camera.farClipPlane = distance*1.8f+300f;   // 只看到畫面範圍附近，遠方山脈外的物件不用剔除計算
             t.rotation = Quaternion.Slerp(t.rotation,Quaternion.LookRotation(center-t.position,Vector3.up),placed ? 1-Mathf.Exp(-4*dt) : 1);
         }
 

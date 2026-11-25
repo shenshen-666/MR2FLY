@@ -61,7 +61,6 @@ namespace MR2FLY.NPC
         /// <summary>AI 視覺追蹤器。</summary>
         public MR2FLYAiVision Vision => vision;
         private MR2FLYTacticalGraphic scanRing;
-        private UnityEngine.UI.Text aiOffLabel;
         private bool? ringAiState;
         /// <summary>第 i 個顯示中名牌的人形框（畫面中心為原點的 1080p 畫布座標）。</summary>
         public Rect TagFrame(int i) => new Rect(tags[i].frame.anchoredPosition-tags[i].frame.sizeDelta*.5f,tags[i].frame.sizeDelta);
@@ -96,10 +95,7 @@ namespace MR2FLY.NPC
             var ring = Graphic("Lens Center Ring",root,Vector2.zero,Vector2.one*scanCircleRadius*2);
             ring.Configure(MR2FLYTacticalGraphic.GraphicShape.Area,Color.clear,new Color(Cyan.r,Cyan.g,Cyan.b,.35f),1);
             scanRing = ring;
-            // AI 辨識關閉時圓圈仍保留（轉灰），下方標示「AI 辨識關閉」
-            aiOffLabel = Text("AI 辨識關閉",root,new Vector2(0,-scanCircleRadius-18),new Vector2(200,24),16,TextAnchor.MiddleCenter);
-            aiOffLabel.color = new Color(1,1,1,.55f);
-            aiOffLabel.gameObject.SetActive(false);
+            // AI 辨識關閉時圓圈仍保留（轉灰）
             for (int i=0;i<4;i++)
             {
                 float a = (45+i*90)*Mathf.Deg2Rad;
@@ -144,7 +140,7 @@ namespace MR2FLY.NPC
             Vector2 center = view.pixelRect.center;   // 第一人稱畫面只佔左側時，以其中心為準
 
             var drone = mission.Drone.transform;
-            var terrain = Terrain.activeTerrain;
+            var terrain = mission.BattlefieldTerrain;   // 場景有多塊遠景地形，activeTerrain 不一定是戰場
             float agl = terrain != null ? drone.position.y-(terrain.SampleHeight(drone.position)+terrain.transform.position.y) : drone.position.y;
             UpdateLadder(altitude,Mathf.Max(0,agl),Mathf.Max(0,agl).ToString("0")+" m");
             var aimRay = view.ScreenPointToRay(center+reticle*scale);
@@ -157,7 +153,6 @@ namespace MR2FLY.NPC
             {
                 ringAiState = aiOn;
                 scanRing.BorderColor = aiOn ? new Color(Cyan.r,Cyan.g,Cyan.b,.35f) : new Color(1,1,1,.18f);
-                aiOffLabel.gameObject.SetActive(!aiOn);
             }
             if (!aiOn)
             {

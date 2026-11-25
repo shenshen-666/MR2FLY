@@ -96,6 +96,8 @@ namespace MR2FLY
         /// <summary>槳葉 Transform（主選單展示模型依相對路徑找對應槳葉來旋轉）。</summary>
         public Transform[] Rotors => rotors;
         public Vector2 StrikeAimOffset => strikeAimOffset;
+        /// <summary>實際負責出畫面的第一人稱鏡頭（OVR 骨架的 CenterEyeAnchor）；俯衝方向也以它為準，飛行介面縮小畫面時要套在這台。</summary>
+        public Camera ViewCamera { get { if (movementCamera == null) ResolveViewReferences(); return movementCamera; } }
         public event System.Action<Vector3> StrikeImpact;
 
         private void Awake()

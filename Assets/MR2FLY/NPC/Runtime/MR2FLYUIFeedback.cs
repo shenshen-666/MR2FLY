@@ -111,8 +111,14 @@ namespace MR2FLY.NPC
         /// <summary>按鈕按下音效的 Resources 路徑（Freesound #635915 "Button Push" by earth_cord，CC0）。</summary>
         public const string PressClipPath = "MR2FLY/UI/Sounds/ButtonPush";
 
+        private static float hoverMutedUntil;
+
+        /// <summary>接下來 seconds 秒內不播放移入音效（面板關閉時，游標正好落在後方按鈕上會多響一聲）。</summary>
+        public static void MuteHover(float seconds) => hoverMutedUntil = Time.unscaledTime+seconds;
+
         public static void Play(Cue cue)
         {
+            if ((cue == Cue.Hover || cue == Cue.CardHover) && Time.unscaledTime < hoverMutedUntil) return;
             if (source == null || clips == null || Volume*MR2FLYGameSettings.InterfaceVolume <= 0) return;
             source.PlayOneShot(clips[(int)cue],Volume*MR2FLYGameSettings.InterfaceVolume);   // 乘上玩家設定的介面音效音量
         }

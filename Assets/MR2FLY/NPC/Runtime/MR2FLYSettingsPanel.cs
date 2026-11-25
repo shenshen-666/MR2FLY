@@ -13,7 +13,8 @@ namespace MR2FLY.NPC
     ///   一般：遊戲聲音、介面音效、音樂音量、AI 視覺辨識；
     ///   鍵盤滑鼠：滑鼠靈敏度、反轉垂直視角、按鍵綁定；
     ///   手把控制器：視角靈敏度、反轉垂直視角、按鍵綁定（Xbox 按鍵名稱）。
-    /// 數值即時生效並存檔。操作：↑↓ 選擇、←→ 調整、Enter 切換／綁定、Q／E（LB／RB）換分頁、Esc（B）返回。
+    /// 數值即時生效並存檔。操作：↑↓ 選擇、←→ 調整、Enter 切換／綁定、Q／E（LB／RB）換分頁、Esc（B）返回；
+    /// 最上方的分頁列也是一列，選到後按 ←→（十字鍵／左搖桿）切換分頁，手把不必記 LB／RB。
     /// </summary>
     public sealed class MR2FLYSettingsPanel : MonoBehaviour
     {
@@ -42,9 +43,9 @@ namespace MR2FLY.NPC
         private MR2FLYTacticalGraphic[] tabs;
         private Text[] tabTexts;
         private readonly List<Entry>[] entries = { new List<Entry>(), new List<Entry>(), new List<Entry>() };
-        private Entry resetEntry, doneEntry;
+        private Entry resetEntry, doneEntry, tabEntry;
         private Button resetButton, doneButton;
-        private Text padStatus, hint;
+        private Text padStatus, hint, tabKeys;
         private int tab, focus;
         private bool open, syncing;
         private float fade, lastTick;
@@ -97,7 +98,9 @@ namespace MR2FLY.NPC
                 tabTexts[i] = Label(TabNames[i],t.transform,Vector2.zero,new Vector2(220,50),24,heading,TextAnchor.MiddleCenter);
                 tabs[i] = t;
             }
-            Label("Q / E  切換分頁",sheet.transform,new Vector2(Width*.5f-40-110,top-136),new Vector2(220,30),17,body,TextAnchor.MiddleRight).color = Alpha(Muted,.8f);
+            tabKeys = Label("",sheet.transform,new Vector2(Width*.5f-40-110,top-136),new Vector2(220,30),17,body,TextAnchor.MiddleRight);
+            tabKeys.color = Alpha(Muted,.8f);
+            tabEntry = new Entry { adjust = dir => SetTab(tab+dir,true), activate = () => SetTab(tab+1,true) };
 
             pages = new RectTransform[3];
             for (int i=0;i<3;i++) pages[i] = Root("Page "+TabNames[i],sheet.transform,Vector2.zero,new Vector2(Width,Height));
@@ -296,6 +299,7 @@ namespace MR2FLY.NPC
             if (rebinding != null) { rebinding.Cancel(); return; }
             open = false;
             ClosedFrame = Time.frameCount;
+            MR2FLYUISound.MuteHover(.4f);   // 關閉後游標落在後方按鈕上，不要多響一聲移入音效（與「恢復預設」只有一聲按下音一致）
             MR2FLYGameSettings.Save();
             MR2FLYControls.Save();
             group.interactable = group.blocksRaycasts = false;
@@ -311,13 +315,20 @@ namespace MR2FLY.NPC
             tab = index;
             for (int i=0;i<3;i++)
             {
+                tabTexts[i].text = TabNames[i];
                 pages[i].gameObject.SetActive(i == tab);
                 tabs[i].color = i == tab ? Alpha(Yellow,.12f) : Color.clear;
                 tabs[i].BorderColor = i == tab ? Yellow : Line;
                 tabTexts[i].color = i == tab ? White : Muted;
             }
-            hint.text = tab == 0 ? "↑↓ 選擇　←→ 調整　ESC 返回" : "↑↓ 選擇　←→ 調整　ENTER 重新綁定　ESC 返回";
-            navigable = new List<Entry>(entries[tab]) { resetEntry, doneEntry };
+            // 提示依目前裝置顯示：接著手把就顯示 Xbox 按鍵
+            bool pad = MR2FLYControls.GamepadConnected;
+            tabKeys.text = pad ? "LB / RB  切換分頁" : "Q / E  切換分頁";
+            hint.text = pad ? (tab == 0 ? "十字鍵／左搖桿 選擇與調整　A 確認　B 返回" : "十字鍵／左搖桿 選擇　A 重新綁定　B 返回")
+                            : (tab == 0 ? "↑↓ 選擇　←→ 調整　ESC 返回" : "↑↓ 選擇　←→ 調整　ENTER 重新綁定　ESC 返回");
+            navigable = new List<Entry> { tabEntry };
+            navigable.AddRange(entries[tab]);
+            navigable.Add(resetEntry); navigable.Add(doneEntry);
             Refresh();
             focus = 0; Paint();
         }
@@ -372,6 +383,10 @@ namespace MR2FLY.NPC
                 list[i].bar.enabled = i == focus;
             }
             ((MR2FLYTacticalGraphic)resetButton.targetGraphic).BorderColor = list[focus] == resetEntry ? Yellow : Line;
+            // 分頁列被選到：目前分頁底色加亮、左右加上 ‹ › 提示可切換
+            bool onTabs = list[focus] == tabEntry;
+            tabs[tab].color = Alpha(Yellow,onTabs ? .3f : .12f);
+            tabTexts[tab].text = onTabs ? "‹  "+TabNames[tab]+"  ›" : TabNames[tab];
             doneButton.transform.localScale = Vector3.one*(list[focus] == doneEntry ? 1.03f : 1);
         }
 
@@ -414,10 +429,8 @@ namespace MR2FLY.NPC
             if (rebinding != null || Time.frameCount < inputResumeFrame) return;
 
             var k = Keyboard.current; var pad = Gamepad.current;
-            bool up = (k != null && (k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame)) || (pad != null && pad.dpad.up.wasPressedThisFrame);
-            bool down = (k != null && (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame)) || (pad != null && pad.dpad.down.wasPressedThisFrame);
-            bool left = (k != null && (k.leftArrowKey.wasPressedThisFrame || k.aKey.wasPressedThisFrame)) || (pad != null && pad.dpad.left.wasPressedThisFrame);
-            bool right = (k != null && (k.rightArrowKey.wasPressedThisFrame || k.dKey.wasPressedThisFrame)) || (pad != null && pad.dpad.right.wasPressedThisFrame);
+            bool up = MR2FLYMenuInput.Up, left = MR2FLYMenuInput.Left, right = MR2FLYMenuInput.Right;
+            bool down = MR2FLYMenuInput.Down || (k != null && k.tabKey.wasPressedThisFrame);
             bool enter = (k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame)) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
             bool back = (k != null && k.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
             bool prevTab = (k != null && k.qKey.wasPressedThisFrame) || (pad != null && pad.leftShoulder.wasPressedThisFrame);
@@ -428,7 +441,7 @@ namespace MR2FLY.NPC
             if (up) MoveFocus(-1);
             if (down) MoveFocus(1);
             var current = Navigable()[focus];
-            if ((left || right) && current.adjust != null) current.adjust(left ? -1 : 1);
+            if ((left || right) && current.adjust != null) { current.adjust(left ? -1 : 1); current = Navigable()[focus]; }
             else if (left || right) MoveFocus(left ? -1 : 1);
             if (enter && current.activate != null)
             {

@@ -97,6 +97,10 @@ namespace MR2FLY.NPC
         [Header("開場過場")]
         [Tooltip("部署完成後先播放開場過場，再進入飛行。")]
         [SerializeField] private bool playIntroCinematic = true;
+        [Tooltip("過場結束後先帶到本次任務目標，再拉遠飛回無人機、切入第一人稱（附身的感覺）。")]
+        [SerializeField] private bool playFlightHandoff = true;
+        [Tooltip("遊戲世界聲音恢復時（開始操控、離開暫停、回放）由靜音淡入的秒數，避免突然冒出一聲車輛引擎聲。")]
+        [Range(0,3)] [SerializeField] private float worldAudioFadeSeconds = 1f;
         [Tooltip("開場配樂；鏡頭時間依此長度自動縮放。")]
         [SerializeField] private AudioClip introMusic;
         [Tooltip("開場配樂音量；過場播放中調整會立即生效。")]
@@ -238,6 +242,11 @@ namespace MR2FLY.NPC
         }
 
         /// <summary>在地圖上隨機找一個符合所有部署條件的起飛點並標定。</summary>
+        /// <summary>目前選擇的任務索引（部署畫面手把切換任務用）。</summary>
+        public int OperationIndex => operationIndex;
+        /// <summary>部署畫面：自動找一個安全的起飛點並標定（手把 X）。</summary>
+        public bool AutoSelectLaunchPoint() => !IsActive && !HasResult && !introRunning && AutoSelectLaunch();
+
         private bool AutoSelectLaunch()
         {
             for (int i=0;i<160;i++)
@@ -287,8 +296,19 @@ namespace MR2FLY.NPC
         private void LateUpdate()
         {
             bool world = (IsActive && Time.timeScale > 0) || (replay != null && replay.IsPlaying);
-            if (AudioListener.pause == world) AudioListener.pause = !world;
+            if (AudioListener.pause == world)
+            {
+                AudioListener.pause = !world;
+                if (world) worldAudio = 0;   // 恢復時由靜音淡入：聆聽者剛從過場鏡頭換到無人機，第一瞬間的音量與都卜勒會很突兀
+            }
+            if (worldAudio < 1)
+            {
+                worldAudio = worldAudioFadeSeconds <= 0 ? 1 : Mathf.MoveTowards(worldAudio,1,Mathf.Min(Time.unscaledDeltaTime,1/30f)/worldAudioFadeSeconds);
+                AudioListener.volume = MR2FLYGameSettings.MasterVolume*worldAudio*worldAudio;
+            }
         }
+
+        private float worldAudio = 1;
 
         /// <summary>選擇本局提供的第 index 個任務；地圖改顯示該任務的敵方路線。</summary>
         public void SelectOperation(int index)
@@ -365,16 +385,21 @@ namespace MR2FLY.NPC
             if (playIntroCinematic)
             {
                 introRunning = true;
-                ui.HidePlanning();
                 var intro = GetComponent<MR2FLYIntroCinematic>();
                 if (intro == null) intro = gameObject.AddComponent<MR2FLYIntroCinematic>();
                 intro.Initialize(this,briefingCamera,terrain,introMusic,introMusicVolume,
                     new[] { introTitleKicker, introTitleMain, introTitleSecondLine },
                     introDisplayFont != null ? introDisplayFont : MR2FLYFonts.Display,
                     introBodyFont != null ? introBodyFont : MR2FLYMissionHUD.CreateChineseFont(),introTitleAccent);
-                StartCoroutine(intro.Play(() => { introRunning = false; StartFlight(dronePosition); }));
+                // 從部署畫面按「部署」：先把部署畫面淡成黑再收起；從主選單快速出擊時畫面已是黑的
+                bool fromDeployment = ui.PlanningVisible;
+                StartCoroutine(intro.Play(() => StartHandoff(dronePosition),() => ui.HidePlanning(),fromDeployment));
             }
-            else StartFlight(dronePosition);
+            else
+            {
+                ui.HidePlanning();
+                StartHandoff(dronePosition);
+            }
             return true;
         }
 
@@ -400,11 +425,52 @@ namespace MR2FLY.NPC
             drone.ResetForRound(t.position+Vector3.up*(groundY+.02f-bottom),t.rotation);
         }
 
-        private void StartFlight(Vector3 dronePosition)
+        /// <summary>
+        /// 無人機就位後播放銜接鏡頭（目標 → 拉遠飛回無人機），抵達才開始飛行。
+        /// 銜接期間無人機鏡頭、聆聽者與控制都先關閉，飛行介面也不顯示。
+        /// </summary>
+        private void StartHandoff(Vector3 dronePosition)
+        {
+            introRunning = true;
+            drone.gameObject.SetActive(true);
+            // 無人機一開始就面向任務目標：銜接鏡頭由目標往後退回機身時不用轉身，玩家一接手就知道目標在前方
+            Vector3 focus = director.FocusPoint;
+            Vector3 toward = focus-dronePosition; toward.y = 0;
+            float yaw = focus != Vector3.zero && toward.sqrMagnitude > 1 ? Mathf.Atan2(toward.x,toward.z)*Mathf.Rad2Deg : Random.Range(0,360f);
+            drone.ResetForRound(dronePosition,Quaternion.Euler(0,yaw,0));
+            PlaceDroneOnGround();
+            var view = drone.ViewCamera;   // 與飛行介面相同的鏡頭（取它的位置與方向）
+            if (!playFlightHandoff || view == null || focus == Vector3.zero)
+            {
+                introRunning = false;
+                StartFlight();
+                return;
+            }
+            var listeners = drone.GetComponentsInChildren<AudioListener>();   // 只關閉原本啟用的，抵達時再打開
+            // 無人機上可能有多台鏡頭（VR 眼睛錨點），全部先關，否則會蓋掉銜接鏡頭的畫面
+            var eyes = System.Array.FindAll(drone.GetComponentsInChildren<Camera>(),c => c.enabled);
+            foreach (var c in eyes) c.enabled = false;
+            drone.enabled = false;
+            foreach (var l in listeners) l.enabled = false;
+            briefingCamera.gameObject.SetActive(true);
+            var op = SelectedOperation;
+            string label = "任務目標　｜　"+(op != null && !string.IsNullOrEmpty(op.objectiveText) ? op.objectiveText : op != null ? op.title : "目標");
+            var handoff = GetComponent<MR2FLYFlightHandoff>();
+            if (handoff == null) handoff = gameObject.AddComponent<MR2FLYFlightHandoff>();
+            StartCoroutine(handoff.Play(briefingCamera,() => director.FocusPoint,label,view,
+                introBodyFont != null ? introBodyFont : MR2FLYMissionHUD.CreateChineseFont(),terrain,() =>
+            {
+                foreach (var c in eyes) c.enabled = true;
+                drone.enabled = true;
+                foreach (var l in listeners) l.enabled = true;
+                introRunning = false;
+                StartFlight();
+            }));
+        }
+
+        private void StartFlight()
         {
             drone.gameObject.SetActive(true);
-            drone.ResetForRound(dronePosition,Quaternion.Euler(0,Random.Range(0,360f),0));
-            PlaceDroneOnGround();
             briefingCamera.gameObject.SetActive(false);
             startedAt = Time.time;
             IsActive = true;

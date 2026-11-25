@@ -74,6 +74,7 @@ namespace MR2FLY.NPC
         private MR2FLYOperationDirector director;
         private UnityEngine.UI.Text briefing;
         private UnityEngine.UI.Button begin;
+        private UnityEngine.UI.Text deployPadHint;
         private MR2FLYTacticalGraphic[] cards;
         private MR2FLYTacticalGraphic flightReticle;
         private RectTransform[] compassTicks;
@@ -172,6 +173,9 @@ namespace MR2FLY.NPC
             Panel("Line",crossV,Vector2.zero,new Vector2(2,MapSide),new Color(Yellow.r,Yellow.g,Yellow.b,.9f));
             Label("AREA OF OPERATIONS",root,new Vector2(mapCenter.x-MapSide*.5f+170,-470),new Vector2(340,36),24,MR2FLYFonts.Label).color = Muted;
             var coordinate = Label("HOVER MAP FOR GRID",root,new Vector2(mapCenter.x+MapSide*.5f-260,-470),new Vector2(520,36),18,MR2FLYFonts.Numeric);
+            // 接上手把時才顯示的按鍵說明（部署按鈕下方）
+            deployPadHint = Label("左搖桿 移動準星　A 標定起飛點　X 自動選點　十字鍵 換任務　Y 部署　B 主選單",root,new Vector2(470,-500),new Vector2(820,30),18,MR2FLYFonts.Body);
+            deployPadHint.alignment = TextAnchor.MiddleCenter; deployPadHint.color = Muted;
             coordinate.alignment = TextAnchor.MiddleRight; coordinate.color = Muted;
             mapInput.SetHover(crossH,crossV,coordinate);
 
@@ -432,6 +436,7 @@ namespace MR2FLY.NPC
         }
         private void Update()
         {
+            if (deployPadHint != null && planning != null && planning.activeSelf) deployPadHint.enabled = MR2FLYControls.GamepadConnected;
             if (planning == null || !planning.activeSelf || marker == null || !marker.gameObject.activeSelf) return;
             float t = Mathf.Clamp01((Time.unscaledTime-markerAnimAt)/markerAnimSeconds);
             float ease = (1-t)*(1-t);
@@ -454,7 +459,7 @@ namespace MR2FLY.NPC
         public void EnterFlight(MR2FLYOperation op,Texture thumbnail,MR2FLYNpcAppearance target)
         {
             planning.SetActive(false); flight.SetActive(true);
-            flightCamera = mission.Drone.GetComponentInChildren<Camera>();
+            flightCamera = mission.Drone.ViewCamera;   // 不能用 GetComponentInChildren：第一個是被 OVR 停用的左眼鏡頭，畫面縮小會套錯鏡頭（準星偏離畫面中心、俯衝斜走、模糊錯位）
             flightBody = mission.Drone.GetComponent<Rigidbody>();
             flightCameraData = flightCamera.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
             // 飛行畫面不使用後製，HDR 只會白白增加畫面成本；開場過場需要時由過場自行開啟。

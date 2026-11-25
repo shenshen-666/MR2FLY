@@ -101,17 +101,32 @@ namespace MR2FLY.NPC
             titleLines = title; displayFont = display; bodyFont = body; accentIndex = titleAccent;
         }
 
-        public IEnumerator Play(Action finished)
+        /// <summary>
+        /// 播放過場。fadeFromScene = 目前畫面還看得到（部署畫面），先花 0.45 秒淡成黑再開始；
+        /// onBlack 在畫面全黑時呼叫（收起部署介面）。finished 在結尾全黑時呼叫，之後本過場再由黑淡出。
+        /// </summary>
+        public IEnumerator Play(Action finished, Action onBlack = null, bool fadeFromScene = false)
         {
             IsPlaying = true; skip = false;
             float length = music != null ? music.length : DesignLength;
             float k = length / DesignLength;
 
+            // 先蓋上黑幕，再做耗時的場景分析：卡頓發生在全黑期間，看不出來
+            BuildOverlay();
+            if (fadeFromScene)
+            {
+                fade.color = Color.clear;
+                for (float s = 0; s < .45f; s += Step()) { fade.color = new Color(0, 0, 0, Smooth(s / .45f)); yield return null; }
+                fade.color = Color.black;
+            }
+            onBlack?.Invoke();
             CollectCamps();
             CollectBlockers();
             BuildShots(k);
-            BuildOverlay();
             BuildGrade();
+            // 讓分析造成的長幀過去再開始計時與配樂，開頭的淡入才不會一下跳掉一大段
+            yield return null;
+            yield return null;
 
             cam.gameObject.SetActive(true);
             cam.enabled = true;
@@ -138,7 +153,7 @@ namespace MR2FLY.NPC
             while (t < length && !skip)
             {
                 // 用每幀時間平順前進；音訊時鐘是一段一段跳的，只拿來緩慢校正，避免鏡頭一頓一頓
-                t += Time.unscaledDeltaTime;
+                t += Step();
                 // 以配樂本身的播放位置校正（不用 AudioSettings.dspTime：過場期間 AudioListener.pause 會讓 dspTime 停住，
                 // 時間軸會一直被拉回開頭，畫面在黑幕與第一個鏡頭間反覆閃爍）
                 if (music != null && source.isPlaying)
@@ -176,7 +191,7 @@ namespace MR2FLY.NPC
             {
                 // 跳過：0.4 秒淡黑並收音樂；標題在黑幕之上，要跟著一起變暗淡出，不能停在畫面上
                 float from = fade.color.a, v0 = source.volume, title0 = titleGroup.alpha, caption0 = caption.color.a;
-                for (float s = 0; s < .4f; s += Time.unscaledDeltaTime)
+                for (float s = 0; s < .4f; s += Step())
                 {
                     float u = s / .4f;
                     fade.color = new Color(0, 0, 0, Mathf.Lerp(from, 1, u));
@@ -197,11 +212,12 @@ namespace MR2FLY.NPC
             IsPlaying = false;
             finished?.Invoke();
 
-            // 交回任務後由黑畫面淡入飛行視角
+            // 交回任務（銜接鏡頭已在下層就位）後，等一幀讓交接的耗時過去，再由黑畫面淡入
             Destroy(caption.gameObject); Destroy(titleRoot.gameObject); Destroy(topBar.gameObject); Destroy(bottomBar.gameObject);
-            for (float s = 0; s < .8f; s += Time.unscaledDeltaTime)
+            yield return null;
+            for (float s = 0; s < .8f; s += Step())
             {
-                fade.color = new Color(0, 0, 0, 1 - s / .8f);
+                fade.color = new Color(0, 0, 0, 1 - Smooth(s / .8f));
                 yield return null;
             }
             Destroy(overlay);
@@ -595,6 +611,8 @@ namespace MR2FLY.NPC
         }
 
         private static float Smooth(float u) => u * u * (3 - 2 * u);
+        // 單幀最多前進 1/30 秒：卡頓的那一幀不會讓淡入淡出或鏡頭一下跳很多
+        private static float Step() => Mathf.Min(Time.unscaledDeltaTime, 1 / 30f);
 
         // ───────────────────────── 調色 ─────────────────────────
 

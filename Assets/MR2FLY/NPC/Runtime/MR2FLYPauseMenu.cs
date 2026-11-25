@@ -123,8 +123,8 @@ namespace MR2FLY.NPC
             fade = Mathf.MoveTowards(fade,1,Time.unscaledDeltaTime/Mathf.Max(.01f,fadeSeconds));
             group.alpha = fade;
             if (settings.IsOpen || confirm.IsOpen || settings.ClosedFrame == Time.frameCount || confirm.ClosedFrame == Time.frameCount) return;
-            bool up = (k != null && (k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame)) || (pad != null && pad.dpad.up.wasPressedThisFrame);
-            bool down = (k != null && (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame)) || (pad != null && pad.dpad.down.wasPressedThisFrame);
+            bool up = MR2FLYMenuInput.Up;
+            bool down = MR2FLYMenuInput.Down || (k != null && k.tabKey.wasPressedThisFrame);
             bool enter = (k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame)) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
             bool back = esc || (pad != null && pad.buttonEast.wasPressedThisFrame);
             if (back) { MR2FLYUISound.Play(MR2FLYUISound.Cue.Select); Resume(); return; }

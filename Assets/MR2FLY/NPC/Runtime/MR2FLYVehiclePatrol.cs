@@ -110,7 +110,7 @@ namespace MR2FLY.NPC
             Vector3 away = transform.position-threat; away.y = 0;
             away = away.sqrMagnitude>1 ? away.normalized : -transform.forward;
             var filter = new NavMeshQueryFilter{agentTypeID=agent.agentTypeID,areaMask=agent.areaMask};
-            var terrain = Terrain.activeTerrain;
+            var terrain = interceptMission != null && interceptMission.BattlefieldTerrain != null ? interceptMission.BattlefieldTerrain : Terrain.activeTerrain;   // 用戰場地形，activeTerrain 可能是遠景地形
             for (int i=0;i<12;i++)
             {
                 // 無人機在空中：先把候選點投影回地面再找車輛導航區。

@@ -538,8 +538,8 @@ namespace MR2FLY.NPC
         {
             var k = Keyboard.current; var pad = Gamepad.current;
             if (k == null && pad == null) return;
-            bool up = (k != null && (k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame)) || (pad != null && pad.dpad.up.wasPressedThisFrame);
-            bool down = (k != null && (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame)) || (pad != null && pad.dpad.down.wasPressedThisFrame);
+            bool up = MR2FLYMenuInput.Up;   // 方向鍵／WASD／十字鍵／左搖桿，按住會以固定間隔連續移動
+            bool down = MR2FLYMenuInput.Down || (k != null && k.tabKey.wasPressedThisFrame);
             bool enter = (k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame)) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
             bool back = (k != null && k.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
             if (up) Select(selected-1,true);
