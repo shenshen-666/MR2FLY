@@ -10,16 +10,22 @@ namespace MR2FLY
     {
         private const RigidbodyConstraints FlightConstraints = RigidbodyConstraints.FreezeRotation;
         private const RigidbodyConstraints GroundedConstraints = FlightConstraints | RigidbodyConstraints.FreezePositionX | RigidbodyConstraints.FreezePositionZ;
-
         [Header("飛行控制")]
-        [Tooltip("一般飛行的水平最高速度；目前為每小時 80 公里（每秒 22.22 公尺）。WASD、手把左搖桿、Quest 左手拇指搖桿都會使用。")]
-        [SerializeField] private float horizontalSpeed = 22.2222f;
+        [Tooltip("一般飛行的水平最高速度；目前為每小時 100 公里（每秒 27.78 公尺）。WASD、手把左搖桿、Quest 左手拇指搖桿都會使用。")]
+        [SerializeField] private float horizontalSpeed = 27.7778f;
         [Tooltip("一般飛行的上升與下降速度；目前為每秒 10 公尺。降落仍使用獨立的降落速度。")]
         [SerializeField] private float verticalSpeed = 10f;
-        [Tooltip("一般飛行速度每秒最多改變多少公尺；目前 50 m/s² 讓輕型 FPV 能快速加速與轉向，但仍避免單幀瞬間換向。")]
-        [SerializeField] private float acceleration = 50f;
         [Tooltip("降落時的下降速度。")]
         [SerializeField] private float landingSpeed = 1.2f;
+        [Header("飛行物理（慣性）")]
+        [Tooltip("物理上機身可傾斜的最大角度，決定水平推力上限：加速度 = 9.81 × tan(角度)。55 度約 14 m/s²；加速、煞車、轉彎共用這份推力，所以轉彎時前進推力會被分走而自然減速，調頭必須先煞停再反向加速。")]
+        [Range(10f, 70f)] [SerializeField] private float maxBankAngle = 55f;
+        [Tooltip("放開移動搖桿時主動煞車力占推力上限的比例；越低越會靠慣性滑行，1 = 和反向推桿一樣急停。")]
+        [Range(0f, 1f)] [SerializeField] private float releaseBrakeRatio = 0.35f;
+        [Tooltip("空氣阻力係數（與速度平方成正比，單位 1/公尺）。0.008 在時速 100 公里時約產生 6.2 m/s² 減速；越高滑行距離越短。")]
+        [Min(0f)] [SerializeField] private float dragCoefficient = 0.008f;
+        [Tooltip("上升與下降速度每秒最多改變多少公尺，模擬馬達推力增減需要時間。")]
+        [Min(0.1f)] [SerializeField] private float verticalAcceleration = 12f;
         [Header("自動起飛")]
         [Tooltip("按下 T、Quest 左手主要按鍵或一般手把南側按鍵後，無人機相對於停放位置自動升起的高度，單位為公尺。")]
         [Min(0.1f)] [SerializeField] private float takeoffHeight = 1.5f;
@@ -89,6 +95,8 @@ namespace MR2FLY
         private float mouseYaw;
         private float mousePitch;
 
+        private float MaxHorizontalAcceleration => 9.81f * Mathf.Tan(maxBankAngle * Mathf.Deg2Rad);
+
         public bool IsFlying => flying;
         public bool IsStrikeMode => strikeMode;
         /// <summary>機身外觀模型根節點（主選單複製一份展示用）。</summary>
@@ -105,7 +113,8 @@ namespace MR2FLY
             body = GetComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
-            body.linearDamping = 1.5f;
+            // 不用 Rigidbody 阻尼：一般飛行自算空氣阻力，俯衝速度也才能真正達到設定值
+            body.linearDamping = 0f;
             body.angularDamping = 6f;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -190,11 +199,28 @@ namespace MR2FLY
                 flightDirection = Vector3.ProjectOnPlane(flightDirection, Vector3.up) * 0.2f;
             Vector3 targetVelocity = flightDirection * horizontalSpeed
                 + Vector3.up * vertical * (landing ? landingSpeed : verticalSpeed);
-            body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, targetVelocity, acceleration * Time.fixedDeltaTime);
-            body.angularVelocity = Vector3.zero;
-            UpdateBodyVisual(move, viewForward);
 
-            throttle = Mathf.Clamp01(0.35f + Mathf.Max(0f, vertical) * 0.45f + move.magnitude * 0.2f);
+            // 慣性飛行：先扣空氣阻力，再用有限推力把速度推向目標。
+            // 水平推力（傾斜機身產生）是加速、煞車、轉彎共用的同一份上限，
+            // 所以急轉時前進推力被分走會減速，調頭要先煞停再反向加速。
+            float dt = Time.fixedDeltaTime;
+            Vector3 velocity = body.linearVelocity;
+            velocity -= dragCoefficient * velocity.magnitude * dt * velocity;
+            Vector3 delta = targetVelocity - velocity;
+            float maxHorizontal = MaxHorizontalAcceleration;
+            float horizontalBudget = maxHorizontal * (move.sqrMagnitude < 0.01f ? releaseBrakeRatio : 1f);
+            Vector3 horizontalAccel = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(delta, Vector3.up) / dt, horizontalBudget);
+            float verticalAccel = Mathf.Clamp(delta.y / dt, -verticalAcceleration, verticalAcceleration);
+            body.linearVelocity = velocity + (horizontalAccel + Vector3.up * verticalAccel) * dt;
+            body.angularVelocity = Vector3.zero;
+
+            // 機身外觀傾斜依實際水平推力方向：加速低頭、煞車抬頭、轉彎側傾
+            Vector2 tilt = new Vector2(
+                Vector3.Dot(horizontalAccel, viewRight),
+                Vector3.Dot(horizontalAccel, Vector3.Cross(viewRight, Vector3.up))) / maxHorizontal;
+            UpdateBodyVisual(tilt, viewForward);
+
+            throttle = Mathf.Clamp01(0.35f + Mathf.Max(0f, vertical) * 0.45f + tilt.magnitude * 0.2f);
         }
 
         private void OnCollisionEnter(Collision collision)

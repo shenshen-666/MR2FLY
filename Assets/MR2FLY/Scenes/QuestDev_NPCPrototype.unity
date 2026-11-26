@@ -272220,7 +272220,7 @@ MonoBehaviour:
   enemyFleeDistance: 100
   detectionCooldown: 4
   enemyAlertScale: 1.6
-  strikeSpeed: 38.8889
+  strikeSpeed: 33.3333
   strikeAcceleration: 35
   strikeTurnResponsiveness: 2.4
   strikeSteeringLimitDegrees: 45

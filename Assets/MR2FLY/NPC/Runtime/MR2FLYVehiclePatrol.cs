@@ -57,6 +57,9 @@ namespace MR2FLY.NPC
             (destination==null || destination.bridge==null); // 排隊過橋或在橋上的車不抽調，避免卡住橋梁排隊
 
         private Vector3? yieldSpot;
+        private MR2FLYMilitaryVehicle vehicle;
+        private float trafficSince = -1f, trafficResumeAt;
+        private bool trafficYield;   // 目前的讓道是自己為了解開僵持而停（不是任務車隊要求的）
         /// <summary>正在路邊讓道給任務車隊。</summary>
         public bool IsYielding => yieldSpot.HasValue;
 
@@ -90,6 +93,80 @@ namespace MR2FLY.NPC
             waiting = true;
             waitUntil = Time.time+1f;
         }
+
+        /// <summary>
+        /// 載具間防穿模：這一步會撞進其他車就停在原地；僵持超過 1.5 秒且該由自己讓，開到路邊讓道，6 秒後回到巡邏。
+        /// </summary>
+        private void GuardTraffic(ref Vector3 nextPosition)
+        {
+            if (vehicle == null) vehicle = GetComponent<MR2FLYMilitaryVehicle>();
+            if (trafficYield && Time.time >= trafficResumeAt) { trafficYield = false; ResumePatrol(); }
+            if (vehicle == null) return;
+            Vector3 delta = nextPosition-previousPosition; delta.y = 0;
+            Vector3 forward = transform.forward; forward.y = 0;
+            if (delta.sqrMagnitude < 1e-8f || !MR2FLYVehicleTraffic.Blocks(vehicle,nextPosition,forward,out var blocker))
+            {
+                if (delta.sqrMagnitude > 1e-6f) trafficSince = -1f;
+                return;
+            }
+            nextPosition.x = previousPosition.x; nextPosition.z = previousPosition.z;
+            agent.nextPosition = nextPosition; agent.velocity = Vector3.zero;
+            if (trafficSince < 0) trafficSince = Time.time;
+            if (Time.time-trafficSince <= MR2FLYVehicleTraffic.YieldAfter || yieldSpot.HasValue || interceptMission!=null) return;
+            trafficSince = Time.time;
+            if (MR2FLYVehicleTraffic.ShouldYield(vehicle,blocker) && MR2FLYVehicleTraffic.SideSpot(vehicle,agent,forward,out var spot))
+            {
+                PullOver(spot);
+                trafficYield = true;
+                trafficResumeAt = Time.time+6f;
+                TrafficYields++;
+            }
+        }
+
+        private Vector3 stuckFrom;
+        private float stuckSince;
+        private int stuckTries;
+        private bool followingLeader;
+
+        /// <summary>
+        /// 卡住處理：應該在走卻 6 秒幾乎沒動（前方站著不走的人、被車擋住、導航繞不過去），
+        /// 先往側邊讓開重新規劃路線（最多兩次），還是不行就放棄這個路點、改開往下一個巡邏點。
+        /// 原本巡邏坦克沒有這段：前方有人站著架設迫擊砲時會永遠停在原地。
+        /// </summary>
+        private void CheckStuck()
+        {
+            bool shouldMove = !waiting && !yieldSpot.HasValue && interceptMission==null && agent.hasPath && !followingLeader;   // 跟在前車後面排隊不算卡住
+            if (!shouldMove || (transform.position-stuckFrom).sqrMagnitude>1.5f*1.5f)
+            {
+                if (shouldMove) stuckTries = 0;
+                stuckFrom = transform.position; stuckSince = Time.time;
+                return;
+            }
+            if (Time.time-stuckSince<6f) return;
+            stuckFrom = transform.position; stuckSince = Time.time;
+            stuckTries++;
+            Vector3 forward = transform.forward; forward.y = 0;
+            if (stuckTries<=2 && vehicle!=null && MR2FLYVehicleTraffic.SideSpot(vehicle,agent,forward,out var spot))
+            {
+                PullOver(spot);
+                trafficYield = true;
+                trafficResumeAt = Time.time+4f;
+                TrafficYields++;
+            }
+            else
+            {
+                stuckTries = 0;
+                waiting = true;            // 下一次 Update 改開往下一個巡邏點
+                waitUntil = Time.time;
+                Unsticks++;
+            }
+        }
+
+        /// <summary>卡住而放棄路點的次數（驗證用）。</summary>
+        public int Unsticks { get; private set; }
+
+        /// <summary>為了解開載具僵持而讓道的次數（驗證用）。</summary>
+        public int TrafficYields { get; private set; }
 
         public bool BeginIntercept(MR2FLYBattlefieldMission mission,Vector3 position)
         {
@@ -263,6 +340,8 @@ namespace MR2FLY.NPC
                 nextPosition.z = previousPosition.z+horizontal.z;
                 agent.nextPosition = nextPosition;
             }
+            GuardTraffic(ref nextPosition);
+            CheckStuck();
             // 車身前後左右四點量地面：以四點擬合坡面決定俯仰／側傾，並把車身抬到沒有任何一角陷進地面。
             // 原本只量車體中心一點，在凹凸坡面上車頭或車尾會插進土裡。
             bool hasGround = FitGround(nextPosition,out float groundY,out Vector3 groundNormal);
@@ -340,6 +419,7 @@ namespace MR2FLY.NPC
             foreach (var hit in Physics.OverlapSphere(transform.position+transform.forward*(agent.radius+2f)+Vector3.up,agent.radius*.65f,~0,QueryTriggerInteraction.Ignore))
                 if (hit.GetComponentInParent<MR2FLYNpcDutyAgent>()!=null) { personAhead=true; break; }
             bool closeToLeader = interceptMission==null && convoyLeader!=null &&Vector3.Distance(transform.position,convoyLeader.transform.position)<convoySpacing && Vector3.Dot(transform.forward,convoyLeader.transform.forward)>.3f && Vector3.Dot(transform.forward,convoyLeader.transform.position-transform.position)>0;
+            followingLeader = closeToLeader;
             Vector3 direction = agent.steeringTarget-transform.position;
             direction.y = 0;
             if (direction.sqrMagnitude<.02f) return;

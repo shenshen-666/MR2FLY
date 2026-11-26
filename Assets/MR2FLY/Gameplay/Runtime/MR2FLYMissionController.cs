@@ -68,8 +68,8 @@ namespace MR2FLY
         [Min(0.1f)] [SerializeField] private float enemyAlertScale = 1.6f;
 
         [Header("俯衝與爆炸")]
-        [Tooltip("按住 Left Shift 或 Quest 右手食指扳機時的攻擊俯衝速度；目前為每小時 140 公里（每秒 38.89 公尺）。放開按鍵便回到一般飛行模式。")]
-        [SerializeField] private float strikeSpeed = 38.8889f;
+        [Tooltip("按住 Left Shift 或 Quest 右手食指扳機時的攻擊俯衝速度；目前為每小時 120 公里（每秒 33.33 公尺）。放開按鍵便回到一般飛行模式。")]
+        [SerializeField] private float strikeSpeed = 33.3333f;
         [Tooltip("進入攻擊狀態後每秒最多增加多少公尺速度；目前 35 m/s² 可快速進入俯衝，但不會單幀拉到極速。")]
         [SerializeField] private float strikeAcceleration = 35f;
         [Tooltip("攻擊飛行方向追隨準心所指方向的速度；目前 2.4 提供靈活轉向，同時保留高速慣性。")]

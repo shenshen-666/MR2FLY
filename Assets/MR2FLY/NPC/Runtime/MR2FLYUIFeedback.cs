@@ -23,7 +23,7 @@ namespace MR2FLY.NPC
 
         private UnityEngine.UI.Graphic highlight;
         private UnityEngine.UI.Selectable selectable;
-        private bool hovered, pressed;
+        private bool hovered, pressed, pressedInteractable = true;
         private float glow;
 
         public void Initialize(UnityEngine.UI.Graphic highlightLayer,MR2FLYUISound.Cue cue,MR2FLYUISound.Cue hover = MR2FLYUISound.Cue.Hover)
@@ -44,11 +44,13 @@ namespace MR2FLY.NPC
             if (Interactable) MR2FLYUISound.Play(hoverCue);
         }
         public void OnPointerExit(PointerEventData data) { hovered = pressed = false; }
-        public void OnPointerDown(PointerEventData data) { pressed = true; }
+        // 按下當下記錄能否互動：按鈕的 onClick 可能先執行並關閉面板（CanvasGroup 變成不可互動），
+        // 放開時才判斷會誤判成「停用的按鈕」而播放拒絕音（「完成」按鈕的聲音因此和「恢復預設」不同）
+        public void OnPointerDown(PointerEventData data) { pressed = true; pressedInteractable = Interactable; }
         public void OnPointerUp(PointerEventData data) { pressed = false; }
         public void OnPointerClick(PointerEventData data)
         {
-            MR2FLYUISound.Play(Interactable ? clickCue : MR2FLYUISound.Cue.Deny);
+            MR2FLYUISound.Play(pressedInteractable ? clickCue : MR2FLYUISound.Cue.Deny);
         }
 
         private void OnDisable()
@@ -93,7 +95,7 @@ namespace MR2FLY.NPC
                 {
                     Tone("UI Hover",.025f,t=>Mathf.Sin(t*2*Mathf.PI*2400)*Mathf.Exp(-t*160)*.35f),
                     Tone("UI Select",.09f,t=>Mathf.Sin(t*2*Mathf.PI*(t<.04f ? 880 : 1320))*Mathf.Exp(-t*30)*.5f),
-                    Tone("UI Confirm",.22f,t=>Mathf.Sin(t*2*Mathf.PI*(520+t*2600))*Mathf.Clamp01(t*60)*Mathf.Exp(-t*11)*.55f),
+                    Tone("UI Confirm",.09f,t=>Mathf.Sin(t*2*Mathf.PI*(t<.04f ? 880 : 1320))*Mathf.Exp(-t*30)*.5f),   // 與選取音相同：所有按鈕按下都是同一個聲音
                     Tone("UI Deny",.16f,t=>Mathf.Sign(Mathf.Sin(t*2*Mathf.PI*170))*Mathf.Exp(-t*14)*.22f),
                     Tone("UI Card Hover",.025f,t=>Mathf.Sin(t*2*Mathf.PI*2400)*Mathf.Exp(-t*160)*.35f),
                 };

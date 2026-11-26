@@ -540,7 +540,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 02e92bab8510d41429eb579c49d698ac, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  horizontalSpeed: 22.2222
+  horizontalSpeed: 27.7778
   verticalSpeed: 10
   acceleration: 50
   landingSpeed: 5

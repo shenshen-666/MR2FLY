@@ -45,7 +45,7 @@ namespace MR2FLY.NPC
         [Tooltip("沿用原任務的爆炸音量。")]
         [Range(0,1)] [SerializeField] private float explosionVolume = 0.7f;
         [Tooltip("沿用原任務的俯衝速度。")]
-        [SerializeField] private float strikeSpeed = 38.8889f;
+        [SerializeField] private float strikeSpeed = 33.3333f;
         [Tooltip("沿用原任務的俯衝加速度。")]
         [SerializeField] private float strikeAcceleration = 35f;
         [Tooltip("沿用原任務的俯衝轉向反應速度。")]

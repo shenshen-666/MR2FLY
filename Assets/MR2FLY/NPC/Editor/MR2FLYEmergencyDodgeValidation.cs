@@ -90,7 +90,7 @@ namespace MR2FLY.NPC.Editor
                 if (phase==0)
                 {
                     Check(mission.Drone.IsFlying,"使用原有 T 起飛後進行距離測試");
-                    if (!mission.Drone.BeginStrike(38.8889f,35,2.4f,45,.01f,1.8f)) { until=Time.time+.2f; return; }
+                    if (!mission.Drone.BeginStrike(33.3333f,35,2.4f,45,.01f,1.8f)) { until=Time.time+.2f; return; }
                     mission.Drone.EndStrike();
                     // 固定測試平台，只控制距離／俯衝旗標，避免真實碰撞提前結束觀察。
                     mission.enabled = false;
@@ -114,7 +114,7 @@ namespace MR2FLY.NPC.Editor
                 }
                 if (phase==2)
                 {
-                    Check(mission.Drone.BeginStrike(38.8889f,35,2.4f,45,.01f,1.8f),"原控制器已完成起飛並接受俯衝模式");
+                    Check(mission.Drone.BeginStrike(33.3333f,35,2.4f,45,.01f,1.8f),"原控制器已完成起飛並接受俯衝模式");
                     until = Time.time+.2f;
                     phase = 3;
                     return;

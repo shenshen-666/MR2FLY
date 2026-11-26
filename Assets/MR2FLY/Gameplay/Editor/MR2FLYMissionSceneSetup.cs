@@ -55,7 +55,7 @@ namespace MR2FLY.Editor
                 AssetDatabase.LoadAssetAtPath<AudioClip>(ExplosionClipPath);
             serializedMission.FindProperty("checkpointScoreClip").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/MR2FLY/Gameplay/Audio/Checkpoint_Pass.wav");
-            serializedMission.FindProperty("strikeSpeed").floatValue = 38.8889f;
+            serializedMission.FindProperty("strikeSpeed").floatValue = 33.3333f;
             serializedMission.FindProperty("strikeAcceleration").floatValue = 35f;
             serializedMission.FindProperty("strikeTurnResponsiveness").floatValue = 2.4f;
             serializedMission.FindProperty("strikeSteeringLimitDegrees").floatValue = 45f;

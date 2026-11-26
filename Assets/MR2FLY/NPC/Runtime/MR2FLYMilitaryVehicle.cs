@@ -183,6 +183,14 @@ namespace MR2FLY.NPC
         public int Bursts { get; private set; }
         public float TravelledMeters { get; private set; }
         public bool BoardingComplete => boarding.Count == 0;
+        /// <summary>車身水平半長（公尺，車體座標 z；履帶車不含砲管）：載具之間防穿模用。</summary>
+        public float BodyHalfLength { get; private set; } = 2.6f;
+        /// <summary>車身水平半寬（公尺）。</summary>
+        public float BodyHalfWidth { get; private set; } = 1.2f;
+        /// <summary>車身中心相對車體原點的前後偏移（公尺）。</summary>
+        public float BodyCenterZ { get; private set; }
+        /// <summary>僵持時的讓道優先權：加速逃離 3、任務行駛 2、巡邏 1、停放 0（低的讓）。</summary>
+        public int TrafficPriority => IsDestroyed ? -1 : IsSprinting ? 3 : driving && !halted ? 2 : ExternallyDriven ? 1 : 0;
         /// <summary>發現無人機（含無線電通報）。</summary>
         public event Action<MR2FLYMilitaryVehicle> Alerted;
 
@@ -294,6 +302,7 @@ namespace MR2FLY.NPC
             {
                 Vector3 s = Vector3.Scale(box.size, transform.lossyScale);
                 halfLength = s.z * .5f * .85f; halfWidth = s.x * .5f * .85f; footprintCenterZ = box.center.z * transform.lossyScale.z;
+                BodyHalfLength = s.z * .5f; BodyHalfWidth = s.x * .5f; BodyCenterZ = footprintCenterZ;
             }
             // 貼地範圍用履帶／車輪實際著地的範圍（碰撞盒含砲管、保險桿，會量到車外的坡面）
             var contact = new List<Renderer>(tracks);
@@ -302,6 +311,8 @@ namespace MR2FLY.NPC
             {
                 halfLength = feet.extents.z * .85f; halfWidth = feet.extents.x * .85f; footprintCenterZ = feet.center.z;
                 FootprintLocal = feet;
+                // 履帶車的碰撞盒含長砲管（虎式長到 17m），車身改用履帶範圍＋前後擋泥板
+                if (tracked) { BodyHalfLength = feet.extents.z + .5f; BodyHalfWidth = feet.extents.x + .3f; BodyCenterZ = feet.center.z; }
             }
             RecordRestPoses();
             foreach (var point in seats)
@@ -782,6 +793,7 @@ namespace MR2FLY.NPC
                 next.z = previousPosition.z + horizontal.z;
                 agent.nextPosition = next;
             }
+            next = GuardTraffic(previousPosition, next, Flat(transform.forward));
             bool hasGround = FitGround(next, out float groundY, out Vector3 groundNormal);
             if (hasGround) next.y = groundY;
             // 俯仰側傾每幀都貼合坡面（停車時也一樣）；航向在下面依行進方向轉
@@ -853,6 +865,8 @@ namespace MR2FLY.NPC
                 next.x = position.x + step.x; next.z = position.z + step.z;
                 agent.nextPosition = next;
             }
+            next = GuardTraffic(position, next, fwd);
+            step = new Vector3(next.x - position.x, 0, next.z - position.z);
             float distance = step.magnitude;
             bool backwards = distance > 1e-4f && Vector3.Dot(step, fwd) < -.2f * distance;
             reversingFor = backwards ? reversingFor + dt : 0;
@@ -913,8 +927,9 @@ namespace MR2FLY.NPC
                 move = back ? -parkingSpeed : parkingSpeed;
                 newForward = Quaternion.AngleAxis(move / Mathf.Max(.5f, wheelbase) * Mathf.Tan(steer * Mathf.Deg2Rad) * Mathf.Rad2Deg * dt, Vector3.up) * fwd;
             }
-            heading = newForward;
             Vector3 next = transform.position + newForward * move * dt;
+            if (MR2FLYVehicleTraffic.Blocks(this, next, newForward, out _)) { UpdateEngine(0); return; }   // 旁邊停的車還沒讓開：等
+            heading = newForward;
             bool hasGround = FitGround(next, out float groundY, out Vector3 normal);
             if (hasGround) next.y = groundY; else normal = Vector3.up;
             transform.SetPositionAndRotation(next, OnSlope(newForward, normal));
@@ -922,6 +937,44 @@ namespace MR2FLY.NPC
             previousPosition = transform.position;
             AnimateWheels(movement.magnitude * Mathf.Sign(move), steer);
             UpdateEngine(Mathf.Abs(move));
+        }
+
+        private float trafficSince = -1f;
+        /// <summary>被其他載具擋住的次數（驗證用）。</summary>
+        public int TrafficYields { get; private set; }
+
+        /// <summary>
+        /// 載具間防穿模：這一步會撞進其他車就留在原地（導航代理也拉回來）；
+        /// 被擋超過 <see cref="MR2FLYVehicleTraffic.YieldAfter"/> 秒且該由自己讓，就往側邊繞開再接回原路線。
+        /// </summary>
+        private Vector3 GuardTraffic(Vector3 current, Vector3 next, Vector3 forward)
+        {
+            Vector3 delta = next - current; delta.y = 0;
+            if (delta.sqrMagnitude < 1e-8f || !MR2FLYVehicleTraffic.Blocks(this, next, forward, out var blocker))
+            {
+                if (delta.sqrMagnitude > 1e-6f) trafficSince = -1f;
+                return next;
+            }
+            next.x = current.x; next.z = current.z;
+            if (agent.enabled && agent.isOnNavMesh) { agent.nextPosition = next; agent.velocity = Vector3.zero; }
+            if (trafficSince < 0) trafficSince = Time.time;
+            if (Time.time - trafficSince > MR2FLYVehicleTraffic.YieldAfter && driving && !halted && MR2FLYVehicleTraffic.ShouldYield(this, blocker))
+            {
+                trafficSince = Time.time;   // 讓道失敗也等一段時間再試，不要每幀計算路徑
+                if (MR2FLYVehicleTraffic.SideSpot(this, agent, forward, out var spot))
+                {
+                    var path = new NavMeshPath();
+                    if (agent.CalculatePath(spot, path))
+                    {
+                        agent.isStopped = false;
+                        agent.autoBraking = false;
+                        SetPath(path);
+                        detouring = true;   // 到了繞行點會自動 NextLeg 接回原路線
+                        Detours++; TrafficYields++;
+                    }
+                }
+            }
+            return next;
         }
 
         /// <summary>巡邏腳本在開車：只跟著位移更新引擎聲。</summary>

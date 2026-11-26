@@ -159488,35 +159488,35 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2419667560892885385, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_Name
-      value: MR2FLY_CargoTruck
+      value: "Camp 1 Parked 3 - \u8FF7\u5F69\u8CA8\u5361"
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -197.8097
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 15.490296
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: 242.651
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0.35020733
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 0.9366722
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -311254,35 +311254,35 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2419667560892885385, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_Name
-      value: MR2FLY_CargoTruck
+      value: "Camp 3 Parked 3 - \u8FF7\u5F69\u8CA8\u5361"
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -74.89417
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 18.000456
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: -634.4089
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: -0.8141155
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 0.58070296
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -401756,35 +401756,35 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2419667560892885385, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_Name
-      value: MR2FLY_CargoTruck
+      value: "Camp 2 Parked 3 - \u8FF7\u5F69\u8CA8\u5361"
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: 505.66217
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 119.33863
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: 158.76044
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: -0.29237178
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 0.9563048
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -505388,35 +505388,35 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2419667560892885385, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_Name
-      value: MR2FLY_CargoTruck
+      value: "Camp 0 Parked 3 - \u8FF7\u5F69\u8CA8\u5361"
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -172.6077
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 15.551701
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: -523
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0.8480481
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 0.52991927
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 7693095266341791830, guid: 2e8074335dec3c8459152fd8fb920555, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -622493,7 +622493,7 @@ MonoBehaviour:
   explosionEffectLifetime: 4.5
   explosionClip: {fileID: 8300000, guid: d2418298b06c0d24ebfa10a3cda12b01, type: 3}
   explosionVolume: 0.7
-  strikeSpeed: 38.8889
+  strikeSpeed: 33.3333
   strikeAcceleration: 38
   strikeTurnResponsiveness: 2.4
   strikeSteeringLimitDegrees: 45
@@ -622515,10 +622515,13 @@ MonoBehaviour:
   - name: "\u5357\u90E8\u5165\u53E3"
     position: {x: -14, y: 0, z: -620}
   playIntroCinematic: 1
+  playFlightHandoff: 1
+  worldAudioFadeSeconds: 1
   introMusic: {fileID: 8300000, guid: bb405215eceb468dbbdb6cdb98f005f4, type: 3}
   introMusicVolume: 0.25
   introTitleKicker: OPERATION
   introTitleMain: ROTOR
+  introTitleAccent: 2
   introTitleSecondLine: WARFARE
   introDisplayFont: {fileID: 0}
   introBodyFont: {fileID: 0}
@@ -669226,7 +669229,7 @@ MonoBehaviour:
   enemyFleeDistance: 100
   detectionCooldown: 4
   enemyAlertScale: 1.6
-  strikeSpeed: 38.8889
+  strikeSpeed: 33.3333
   strikeAcceleration: 35
   strikeTurnResponsiveness: 2.4
   strikeSteeringLimitDegrees: 45
