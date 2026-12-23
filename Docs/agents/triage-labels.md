@@ -9,3 +9,5 @@
 | `wontfix` | `wontfix` | Will not be actioned |
 
 When a skill mentions a canonical role, use the corresponding local status from this table.
+
+上述五項用於分流。既有工單的 `Status: completed` 記錄結案，不列為第六個分流標籤，也不因整理標籤而重開。

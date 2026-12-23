@@ -5,7 +5,7 @@ This project uses a single-context documentation layout.
 ## Before exploring
 
 - Read `CONTEXT.md` at the project root when it exists.
-- Read relevant decisions under `docs/adr/` when they exist.
+- Read relevant decisions under `Docs/adr/` when they exist.
 - If either location is absent, proceed silently. Domain documentation is created only when real terminology or architectural decisions need to be recorded.
 
 ## Vocabulary
