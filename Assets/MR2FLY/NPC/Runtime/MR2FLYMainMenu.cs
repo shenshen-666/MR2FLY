@@ -58,6 +58,10 @@ namespace MR2FLY.NPC
         [Range(0,1)] [SerializeField] private float musicVolume = .45f;
         [Tooltip("選單展示用的圖層編號（只給選單攝影機與展示模型使用，需為空白圖層）。")]
         [Range(8,31)] [SerializeField] private int menuLayer = 31;
+        [Tooltip("VR 主選單：玩家站在無人機後方幾公尺（水平距離）。")]
+        [Range(1,15)] [SerializeField] private float vrStageBack = 4f;
+        [Tooltip("VR 主選單：玩家的視線比無人機高幾公尺（同時保證不低於地面加這個高度）。")]
+        [Range(.5f,10)] [SerializeField] private float vrStageHeight = 1.7f;
 
         /// <summary>下一次載入場景時略過主選單，直接進入部署畫面（結算「重新部署」用）。</summary>
         public static bool SkipNextMenu;
@@ -315,6 +319,7 @@ namespace MR2FLY.NPC
             settings = MR2FLYSettingsPanel.Create(root);
             confirm = MR2FLYConfirmDialog.Create(root);
             fade = Panel("Fade",root,Vector2.zero,Vector2.zero,Color.black); Stretch(fade.rectTransform);
+            MR2FLYVR.RegisterFade(fade);   // VR：黑幕要遮住整個視野
             fade.raycastTarget = false;
             Select(0,false);
         }
@@ -375,6 +380,7 @@ namespace MR2FLY.NPC
             mission.UI.HidePlanning();
             if (mission.BriefingCamera != null) mission.BriefingCamera.gameObject.SetActive(false);
             SetShown(true);
+            if (MR2FLYVR.Active) PlaceVRStage();
             busy = false; launch = 0;
             streaks.Boost = 1; globe.SpinBoost = 1;
             shownAt = Time.unscaledTime - (first ? 0 : introSeconds);
@@ -390,9 +396,31 @@ namespace MR2FLY.NPC
         {
             shown = value;
             rig.SetActive(value);
-            back.SetActive(value);
+            back.SetActive(value && !MR2FLYVR.Active);   // VR：不要深色背景牆，直接看見當下的戰場
             front.SetActive(value);
             listener.enabled = value;
+        }
+
+        /// <summary>
+        /// VR 主選單：玩家站在實際戰場、無人機後上方，看著停在起飛點的真實無人機；選單選項浮在前方空中。
+        /// 選單鏡頭改拍整個世界（電腦版仍是遠方展示台＋全息地球），複製的展示用無人機不顯示。
+        /// </summary>
+        private void PlaceVRStage()
+        {
+            var source = mission.Drone != null ? mission.Drone.transform : null;
+            if (source == null) return;
+            Vector3 forward = Vector3.ProjectOnPlane(source.forward,Vector3.up);
+            if (forward.sqrMagnitude < 1e-4f) forward = Vector3.forward;
+            forward.Normalize();
+            Vector3 eye = source.position-forward*vrStageBack+Vector3.up*vrStageHeight;
+            var ground = mission.BattlefieldTerrain;
+            if (ground != null) eye.y = Mathf.Max(eye.y,ground.SampleHeight(eye)+ground.transform.position.y+vrStageHeight);
+            rig.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(forward,Vector3.up));
+            menuCam.transform.localPosition = Vector3.zero; menuCam.transform.localRotation = Quaternion.identity;
+            menuCam.cullingMask = ~(1<<menuLayer);
+            menuCam.clearFlags = CameraClearFlags.Skybox;
+            menuCam.farClipPlane = 900;
+            if (drone != null) drone.gameObject.SetActive(false);
         }
 
         private IEnumerator FadeFrom(Color from,float seconds)
@@ -591,6 +619,7 @@ namespace MR2FLY.NPC
             // 滑鼠視差
             Vector2 mouse = Mouse.current != null ? Mouse.current.position.ReadValue() : new Vector2(Screen.width,Screen.height)*.5f;
             Vector2 target = new Vector2(mouse.x/Mathf.Max(1,Screen.width)-.5f,mouse.y/Mathf.Max(1,Screen.height)-.5f)*2*parallax;
+            if (MR2FLYVR.Active) target = Vector2.zero;   // VR 沒有滑鼠，視差由玩家實際轉頭產生
             mouseOffset = Vector2.Lerp(mouseOffset,target,1-Mathf.Exp(-3*dt));
             globeRect.anchoredPosition = globeCenter-mouseOffset*.6f;
             droneAnchor.anchoredPosition = droneScreenPosition+mouseOffset;
@@ -622,14 +651,25 @@ namespace MR2FLY.NPC
 
         private void AnimateDrone(float now,float dt)
         {
-            if (drone == null || menuCam == null) return;
+            if (drone == null || menuCam == null || !drone.gameObject.activeSelf) return;
             const float Distance = 6f;
             var cam = menuCam.transform;
             float scale = front.GetComponent<Canvas>().scaleFactor;
-            Vector2 droneScreen = RectTransformUtility.WorldToScreenPoint(null,droneAnchor.position);
-            Vector2 globeScreen = RectTransformUtility.WorldToScreenPoint(menuCam,globeRect.position);
-            Vector3 home = menuCam.ScreenToWorldPoint(new Vector3(droneScreen.x,droneScreen.y,Distance));
-            Vector3 earth = menuCam.ScreenToWorldPoint(new Vector3(globeScreen.x,globeScreen.y,60));
+            Vector3 home, earth;
+            if (MR2FLYVR.Active)
+            {
+                // VR：介面已是 3D 空間面板（MR2FLYVRPresenter），玩家站在選單鏡頭的位置；
+                // 沿「眼睛→面板上的無人機錨點／背景牆上的地球」方向，把真實 3D 無人機放在 6 公尺處，雙眼看得出立體深度
+                home = cam.position+(droneAnchor.position-cam.position).normalized*Distance;
+                earth = cam.position+(globeRect.position-cam.position).normalized*60;
+            }
+            else
+            {
+                Vector2 droneScreen = RectTransformUtility.WorldToScreenPoint(null,droneAnchor.position);
+                Vector2 globeScreen = RectTransformUtility.WorldToScreenPoint(menuCam,globeRect.position);
+                home = menuCam.ScreenToWorldPoint(new Vector3(droneScreen.x,droneScreen.y,Distance));
+                earth = menuCam.ScreenToWorldPoint(new Vector3(globeScreen.x,globeScreen.y,60));
+            }
 
             // 漂浮：上下慢波＋輕微左右
             Vector3 bob = cam.up*Mathf.Sin(now*1.3f)*bobAmount+cam.right*Mathf.Sin(now*.7f)*bobAmount*.5f;
@@ -643,7 +683,8 @@ namespace MR2FLY.NPC
             drone.rotation = Quaternion.Slerp(cruise,dive,Mathf.SmoothStep(0,1,Mathf.Clamp01(launch*2.5f)))*Quaternion.Euler(0,modelYawOffset,0);
 
             // 大小：讓模型最長邊在畫面上約為 droneScreenSize 參考像素
-            float worldPerPixel = 2*Distance*Mathf.Tan(menuCam.fieldOfView*.5f*Mathf.Deg2Rad)/Mathf.Max(1,Screen.height);
+            float worldPerPixel = MR2FLYVR.Active ? MR2FLYVR.PanelWorldPerUnit(Distance)/Mathf.Max(.01f,scale)
+                : 2*Distance*Mathf.Tan(menuCam.fieldOfView*.5f*Mathf.Deg2Rad)/Mathf.Max(1,Screen.height);
             drone.localScale = Vector3.one*(droneScreenSize*scale*worldPerPixel/droneExtent);
 
             rotorAngle += rotorSpeed*(1+launch*.8f)*dt;

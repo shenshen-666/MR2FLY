@@ -647,6 +647,8 @@ namespace MR2FLY.NPC
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             topBar = Bar(true); bottomBar = Bar(false);
+            // VR：電影黑邊在空間面板上只會變成兩條擋住視野的黑塊，不顯示（子物件「跳過提示」照常顯示）
+            topBar.enabled = bottomBar.enabled = !MR2FLYVR.Active;
 
             caption = MakeText("Caption", overlay.transform, bodyFont, 26, TextAnchor.MiddleLeft, new Color(.88f, .87f, .82f, 0));
             var cr = caption.rectTransform; cr.anchorMin = cr.anchorMax = cr.pivot = new Vector2(0, 0);
@@ -663,6 +665,7 @@ namespace MR2FLY.NPC
             fade = new GameObject("Fade", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             fade.transform.SetParent(overlay.transform, false);
             Stretch(fade.rectTransform); fade.color = Color.black; fade.raycastTarget = false;
+            MR2FLYVR.RegisterFade(fade);   // VR：黑幕要遮住整個視野，不是只蓋住面板
             titleRoot.SetAsLastSibling();   // 標題蓋在黑畫面之上：開頭在黑底浮現、結尾在黑底停留後淡出
 
             Image Bar(bool top)

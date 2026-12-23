@@ -253,6 +253,7 @@ namespace MR2FLY.NPC
 
             // 延續開場的電影黑邊，飛回無人機途中收起
             topBar = Bar(go.transform,true); bottomBar = Bar(go.transform,false); SetBars(128);
+            topBar.enabled = bottomBar.enabled = !MR2FLYVR.Active;   // VR：黑邊在空間面板上只會擋住視野
 
             // 目標框：四角括號，跟著目標在畫面上的位置
             marker = new GameObject("Target Marker",typeof(RectTransform),typeof(CanvasGroup)).GetComponent<RectTransform>();
@@ -278,10 +279,19 @@ namespace MR2FLY.NPC
             fade.rectTransform.anchorMin = Vector2.zero; fade.rectTransform.anchorMax = Vector2.one;
             fade.rectTransform.offsetMin = fade.rectTransform.offsetMax = Vector2.zero;
             fade.color = Color.clear;
+            MR2FLYVR.RegisterFade(fade);   // VR：黑幕要遮住整個視野，不是只蓋住面板
         }
 
         private void Mark(Camera cam,Vector3 world,float alpha)
         {
+            if (MR2FLYVR.Active)
+            {
+                // VR：玩家自由轉頭，目標框改以「眼睛→目標」與面板的交點定位，才會疊在玩家實際看到的目標上
+                bool seen = MR2FLYVR.TryProjectToCanvas(marker.GetComponentInParent<Canvas>(),world,out Vector2 onPanel);
+                markerGroup.alpha = seen ? alpha : 0;
+                marker.anchoredPosition = onPanel;
+                return;
+            }
             Vector3 v = cam.WorldToViewportPoint(world);
             markerGroup.alpha = v.z > 0 ? alpha : 0;
             var scaler = marker.parent as RectTransform;

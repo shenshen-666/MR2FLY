@@ -88,6 +88,8 @@ namespace MR2FLY.NPC
             overlay.raycastTarget = false;
             lens = new Material(Resources.Load<Shader>("MR2FLY/UI/DroneLens"));
             overlay.material = lens;
+            // 鏡頭暗角與掃描線是以螢幕像素計算的效果，VR 雙眼下會閃爍並在視野中留下方框，只在電腦版顯示
+            overlay.enabled = !MR2FLYVR.Active;
 
             // 中央固定圓環代表 AI 感測鏡頭的拍攝範圍，與會移動的俯衝準星分開。
             vision = gameObject.AddComponent<MR2FLYAiVision>();

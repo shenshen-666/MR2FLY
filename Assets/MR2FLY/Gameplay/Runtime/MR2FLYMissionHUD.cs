@@ -49,6 +49,7 @@ namespace MR2FLY
             fadeImage.rectTransform.offsetMax = Vector2.zero;
             fadeImage.color = Color.clear;
             fadeImage.raycastTarget = false;
+            MR2FLYVR.RegisterFade(fadeImage);   // VR：黑幕要遮住整個視野
         }
 
         public void SetLive(float elapsedSeconds, int completed, int total, int score)

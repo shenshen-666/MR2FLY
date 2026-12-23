@@ -16,7 +16,7 @@
 
 ## 已建立的開發場景
 
-主要整合與遊玩場景：`Assets/MR2FLY/Scenes/CesiumPreview.unity`。`QuestDev.unity` 保留為舊版固定場景開發基線，不再視為目前整合場景。
+主要遊玩場景（電腦版與 Quest 版相同）：`Assets/MR2FLY/Scenes/BattlefieldMission.unity`，`MR2FLY > Meta Quest 3 > Build Development APK` 會建置它與 `MR2FLY_Result.unity`。`CesiumPreview.unity`、`QuestDev.unity` 為舊版開發場景。
 
 場景包含：
 
@@ -82,12 +82,51 @@
 
 參考基準：[Unity VR 開發舒適性](https://docs.unity3d.com/Manual/VROverview.html)、[Meta Quest 效能與幀時間](https://developers.meta.com/horizon/documentation/unreal/po-perf-opt-mobile/)。
 
+## Quest 3 VR 遊玩適配（2026-11-29）
+
+同一份遊戲在電腦與 Quest 3 上執行；偵測到頭戴裝置（`XRSettings.isDeviceActive`）時自動切換，電腦版行為不變。
+
+### 畫面呈現（`MR2FLYVRPresenter`，自動建立）
+
+- **非飛行階段**（開場過場、主選單、部署、銜接鏡頭、回放、結算）：遊戲的運鏡攝影機不再直接出畫面（改成 URP Overlay 類型，不動 `enabled`），由 VR 呈現鏡頭（Input System `TrackedPoseDriver`）站到它的位置，玩家可自由轉頭觀看 3D 場景。朝向只在切鏡頭（單幀移動 > 4 m 或轉 > 25°）或鏡頭累積偏離 > 70° 時瞬間對準，不做連續旋轉。
+- **介面**：所有 Screen Space 畫布自動轉成 World Space，版面仍為 1920x1080 參考像素。
+  - 選單類：固定在空間中、玩家正前方略低 6°、距離 2.5 m、1080 高 = 42°。
+  - 遠方背景（原 Screen Space Camera 且平面距離 ≥ 10 m，例如主選單背景與全息地球）：背景牆，3D 物件可在其前方。
+  - 飛行 HUD：FPV 眼鏡 OSD 式，掛在 `CenterEyeAnchor` 下、距離 2 m、1080 高 = 36°；第一人稱區域中心（準星）對準視野中央，右側監看欄內折 30°。暫停時 HUD 與選單改為固定在空間中。
+  - 介面改用 `MR2FLY/VR/UI On Top` 材質（ZTest Always、Overlay 佇列），不會被地面或建築擋住。
+- **黑幕**：以 `MR2FLYVR.RegisterFade` 登記的全畫面黑幕，VR 中改為貼在眼前 15 cm 的黑幕，遮住整個視野。
+- **VR 中關閉**：鏡頭暗角／掃描線（螢幕像素效果會閃爍）、電影黑邊、俯衝周邊模糊、飛行畫面右側裁切。
+- 人形框以與 HUD 對齊的投影鏡頭換算（`MR2FLYVR.HudCamera`）；銜接鏡頭目標框以「眼睛→目標」與面板的交點定位（`MR2FLYVR.TryProjectToCanvas`）。
+
+### 操作（`MR2FLYQuestGamepad`）
+
+Touch 控制器轉成一支虛擬 Xbox 手把，所有選單、部署地圖、暫停、設定與飛行沿用既有手把邏輯，設定中的手把重新綁定同樣適用：
+
+| Touch | 手把 | 飛行中 | 選單中 |
+| --- | --- | --- | --- |
+| 左搖桿 | 左搖桿 | 移動（沿頭部方向） | 移動選項／準星 |
+| 右搖桿左右 | 右搖桿 | 快速轉向 30° | — |
+| A / B | A / B | 起飛 / 降落 | 確認 / 返回 |
+| X / Y | X / Y | — | 部署地圖：自動選點 / 部署 |
+| 右扳機 | RT | 按住俯衝攻擊 | — |
+| 右握把 / 左握把 | RB / LB | 上升 / 下降 | — |
+| 左手選單鍵 | Menu | 暫停 | — |
+
+- 原本無人機直接讀取 XR 按鍵（右 A/B 升降、左 X/Y 起降）已移除，避免與虛擬手把重複觸發。
+- **頭部轉向**：一般飛行沿 `CenterEyeAnchor` 完整方向前進（低頭即下降）；俯衝時無人機持續追向頭部視野中央。VR 中不使用滑鼠／右搖桿平滑轉視角。
+
+### 尚待實機確認
+
+- HUD／面板距離與角度、背景牆大小、過場切鏡頭判定、右側監看欄可讀性。
+- 介面材質（預乘透明度、RectMask2D 裁切、Mask）在 Quest Vulkan 多視圖下的正確性。
+- 運鏡畫面在 Quest 上預設關閉後製；右側監看兩台鏡頭的 GPU 成本。
+
 ## 第一次在 Quest 3 上執行
 
 1. 在 Meta Horizon 手機應用程式中啟用 Quest 的「開發者模式」。
 2. 使用 USB 將 Quest 3 連接至電腦，並在頭戴裝置內允許 USB 偵錯。
 3. 由 **Unity Hub** 開啟 `D:\UNITY\MR2FLY`，不要直接執行 `Unity.exe` 開啟專案。
-4. 開啟 `Assets/MR2FLY/Scenes/CesiumPreview.unity`。
+4. 開啟 `Assets/MR2FLY/Scenes/BattlefieldMission.unity`。
 5. 等待右下角的匯入與程式編譯完成。
 6. 選擇 `MR2FLY > Meta Quest 3 > Build Development APK`。
 7. APK 會輸出到 `Builds/Android/MR2FLY-Development.apk`。

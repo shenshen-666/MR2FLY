@@ -26,9 +26,11 @@ namespace MR2FLY.Editor
     {
         private const string MarkerPath = "ProjectSettings/MR2FLYMetaXRSetup.json";
         private const string ScenePath = "Assets/MR2FLY/Scenes/QuestDev.unity";
-        private const string QuestBuildScenePath = "Assets/MR2FLY/Scenes/CesiumPreview.unity";
+        private const string QuestBuildScenePath = "Assets/MR2FLY/Scenes/BattlefieldMission.unity";   // 與電腦版相同的正式遊戲場景
         private const string ResultScenePath = "Assets/MR2FLY/Scenes/MR2FLY_Result.unity";
-        private const string BuildPath = "Builds/Android/MR2FLY-Development.apk";
+        // APK 直接輸出到桌面的 MR2FLY-APK 資料夾（使用者要求，方便拷貝與安裝到 Quest）
+        private static readonly string BuildPath = Path.Combine(
+            System.Environment.GetFolderPath(System.Environment.SpecialFolder.DesktopDirectory), "MR2FLY-APK", "MR2FLY-Development.apk");
         private static bool s_Queued;
 
         [MenuItem("MR2FLY/Meta Quest 3/Apply Project Setup")]
@@ -54,14 +56,22 @@ namespace MR2FLY.Editor
             EnsureDevelopmentSceneExists();
             ConfigureQuestBuildSceneIfAvailable();
 
-            File.WriteAllText(
-                MarkerPath,
-                JsonUtility.ToJson(new SetupMarker
-                {
-                    unityVersion = Application.unityVersion,
-                    metaXrSdkVersion = "83.0.1",
-                    configuredAtUtc = DateTime.UtcNow.ToString("O")
-                }, true));
+            try
+            {
+                File.WriteAllText(
+                    MarkerPath,
+                    JsonUtility.ToJson(new SetupMarker
+                    {
+                        unityVersion = Application.unityVersion,
+                        metaXrSdkVersion = "83.0.1",
+                        configuredAtUtc = DateTime.UtcNow.ToString("O")
+                    }, true));
+            }
+            catch (IOException e) when (File.Exists(MarkerPath))
+            {
+                // 標記檔只記錄設定時間；被其他程式鎖住（Win32 1224）時沿用舊檔，不中斷建置
+                Debug.LogWarning("[MR2FLY] Setup marker is locked, keeping the existing one: " + e.Message);
+            }
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -101,7 +111,7 @@ namespace MR2FLY.Editor
         public static void ValidateQuestBuildConfiguration()
         {
             if (!File.Exists(QuestBuildScenePath))
-                throw new FileNotFoundException("Create the Cesium preview scene before building for Quest 3.", QuestBuildScenePath);
+                throw new FileNotFoundException("Create the battlefield mission scene before building for Quest 3.", QuestBuildScenePath);
             if (!File.Exists(ResultScenePath))
                 throw new FileNotFoundException("Rebuild the result scene before building for Quest 3.", ResultScenePath);
 
@@ -112,7 +122,7 @@ namespace MR2FLY.Editor
             if (enabledScenes.Length != 2 ||
                 enabledScenes[0] != QuestBuildScenePath ||
                 enabledScenes[1] != ResultScenePath)
-                throw new InvalidOperationException("Quest builds must contain CesiumPreview followed by MR2FLY_Result.");
+                throw new InvalidOperationException("Quest builds must contain BattlefieldMission followed by MR2FLY_Result.");
 
             Debug.Log("[MR2FLY] QUEST BUILD CONFIGURATION VALIDATION PASSED");
         }

@@ -20,6 +20,8 @@ namespace MR2FLY.NPC
         [Min(.5f)] [SerializeField] private float reticleScale = 1.4f;
         [Tooltip("俯衝加速時畫面邊緣的放射模糊強度；0為關閉，只影響電腦畫面。")]
         [Range(0,.08f)] [SerializeField] private float peripheralBlurStrength = .035f;
+        [Tooltip("VR（Quest 3）飛行時，右側監看欄朝玩家內折的角度（度）。監看欄位在視野右側邊緣，內折後畫面正對眼睛、比較好讀；0 = 與 HUD 同一平面。")]
+        [Range(0,60)] [SerializeField] private float vrSidebarFoldDegrees = 30f;
         [Header("小地圖")]
         [Tooltip("左上角圓盤小地圖從中心到邊緣涵蓋的實際距離（公尺）；數值越大看得越廣、細節越小。")]
         [Range(50,1000)] [SerializeField] private float minimapRadius = 400f;
@@ -468,7 +470,13 @@ namespace MR2FLY.NPC
             reticleFocus = reticleMotion = 0;
             sidebar.SetActive(true);
             ApplyFlightViewport();
-            optics.Begin(flightCamera);
+            // VR：HUD 由 MR2FLYVRPresenter 固定在視野中，第一人稱區域中心（準星）要對準視野正中央；
+            // 人形框等投影改用與 HUD 對齊的投影鏡頭換算，電腦版維持原本的飛行鏡頭。
+            var hudCanvas = flight.GetComponentInParent<Canvas>();
+            MR2FLYVR.SetHudCenter(hudCanvas,new Vector2(-SidebarWidth*.5f,0));
+            MR2FLYVR.FlightHudVisible = true;
+            sidebar.transform.localRotation = MR2FLYVR.Active ? Quaternion.Euler(0,vrSidebarFoldDegrees,0) : Quaternion.identity;
+            optics.Begin(MR2FLYVR.HudCamera(flightCamera,1920-SidebarWidth));
             feeds.Begin(flightCamera);
             if (damageFeedback != null) damageFeedback.Begin(flightCamera);
             flightPhoto.texture = thumbnail;
@@ -563,6 +571,12 @@ namespace MR2FLY.NPC
         /// <summary>飛行鏡頭只畫在右側欄以外；回傳第一人稱畫面占螢幕寬度的比例。</summary>
         private float ApplyFlightViewport()
         {
+            if (MR2FLYVR.Active)
+            {
+                // VR 雙眼畫面不能裁切；右側欄改為 HUD 上的內折面板
+                Shader.SetGlobalVector("_RotorViewRect",new Vector4(0,0,1,1));
+                return 1;
+            }
             float scale = flight.GetComponentInParent<Canvas>().scaleFactor;
             float width = Mathf.Clamp01(1-SidebarWidth*scale/Mathf.Max(1,Screen.width));
             if (flightCamera != null) flightCamera.rect = new Rect(0,0,width,1);
@@ -572,6 +586,7 @@ namespace MR2FLY.NPC
 
         private void RestoreFullViewport()
         {
+            MR2FLYVR.FlightHudVisible = false;
             if (flightCamera != null) flightCamera.rect = new Rect(0,0,1,1);
             Shader.SetGlobalVector("_RotorViewRect",new Vector4(0,0,1,1));
             if (feeds != null) feeds.End();

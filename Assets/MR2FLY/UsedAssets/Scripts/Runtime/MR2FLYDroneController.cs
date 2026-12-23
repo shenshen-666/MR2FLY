@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR;
-using XRCommonUsages = UnityEngine.XR.CommonUsages;
 
 namespace MR2FLY
 {
@@ -36,6 +35,8 @@ namespace MR2FLY
         [SerializeField] private float mouseSensitivity = 0.08f;
         [Tooltip("電腦版滑鼠可抬頭或低頭的最大角度。")]
         [Range(30f, 85f)] [SerializeField] private float maximumLookPitch = 75f;
+        [Tooltip("VR（Quest 3）右搖桿左右撥一下時，視角與航向瞬間轉動的角度；0 = 關閉快速轉向。頭部轉向仍是主要的轉向方式，這個只用來在坐著玩時大幅調頭。")]
+        [Range(0f, 90f)] [SerializeField] private float snapTurnDegrees = 30f;
         [Header("穩定與外觀")]
         [Tooltip("只用於視覺傾斜的模型根節點，不要指定真正的 Rigidbody 根物件。")]
         [SerializeField] private Transform bodyVisual;
@@ -94,6 +95,7 @@ namespace MR2FLY
         private Quaternion viewPivotStartRotation;
         private float mouseYaw;
         private float mousePitch;
+        private bool snapTurnArmed = true;
 
         private float MaxHorizontalAcceleration => 9.81f * Mathf.Tan(maxBankAngle * Mathf.Deg2Rad);
 
@@ -145,6 +147,7 @@ namespace MR2FLY
 
         private void Update()
         {
+            UpdateSnapTurn();
             UpdateMouseLook();
             ReadButtons(out bool takeoff, out bool land);
             if (takeoff && !lastTakeoff)
@@ -420,7 +423,8 @@ namespace MR2FLY
 
         private void UpdateMouseLook()
         {
-            if (Application.platform == RuntimePlatform.Android || viewPivot == null || Mouse.current == null)
+            // VR 由頭部直接控制視角與航向（俯衝時也一樣），不使用滑鼠／右搖桿平滑轉動視角，以免加重暈眩
+            if (Application.platform == RuntimePlatform.Android || XRSettings.isDeviceActive || viewPivot == null || Mouse.current == null)
                 return;
             // 暫停選單開啟中（時間停止）：不轉視角、點選單按鈕也不會重新鎖定游標
             if (Time.timeScale <= 0f)
@@ -477,6 +481,28 @@ namespace MR2FLY
             mouseYaw += mouseDelta.x;
             mousePitch = Mathf.Clamp(mousePitch - mouseDelta.y, -maximumLookPitch, maximumLookPitch);
             viewPivot.localRotation = viewPivotStartRotation * Quaternion.Euler(mousePitch, mouseYaw, 0f);
+        }
+
+        /// <summary>
+        /// VR 快速轉向：右搖桿（Quest 由虛擬手把橋接）左右撥過 0.75 時，整個追蹤空間瞬間轉 snapTurnDegrees，
+        /// 回到 0.35 以下才能再轉。瞬間轉向不產生連續旋轉的視覺流動，是 VR 標準的舒適做法。
+        /// 航向一律沿頭部（CenterEyeAnchor）方向，所以轉向後飛行與俯衝方向自然跟著改變。
+        /// </summary>
+        private void UpdateSnapTurn()
+        {
+            if (!XRSettings.isDeviceActive || viewPivot == null || snapTurnDegrees <= 0f || !flying || Time.timeScale <= 0f)
+                return;
+            float x = MR2FLYControls.Look.ReadValue<Vector2>().x;
+            if (snapTurnArmed && Mathf.Abs(x) > 0.75f)
+            {
+                snapTurnArmed = false;
+                mouseYaw += Mathf.Sign(x) * snapTurnDegrees;
+                viewPivot.localRotation = viewPivotStartRotation * Quaternion.Euler(0f, mouseYaw, 0f);
+            }
+            else if (Mathf.Abs(x) < 0.35f)
+            {
+                snapTurnArmed = true;
+            }
         }
 
         private void UpdateStrikeAim(Vector2 mouseDelta)
@@ -558,38 +584,21 @@ namespace MR2FLY
 
         private Vector2 ReadMove()
         {
-            // 鍵盤 WASD 與手把左搖桿（可在設定中重新綁定）
-            Vector2 value = MR2FLYControls.Move.ReadValue<Vector2>();
-            if (TryAxis(XRNode.LeftHand, out Vector2 xrMove) && xrMove.magnitude > value.magnitude)
-                value = xrMove;
-            return Vector2.ClampMagnitude(value, 1f);
+            // 鍵盤 WASD 與手把左搖桿（可在設定中重新綁定）；Quest Touch 由 MR2FLYQuestGamepad 轉成手把輸入
+            return Vector2.ClampMagnitude(MR2FLYControls.Move.ReadValue<Vector2>(), 1f);
         }
 
         private float ReadVertical()
         {
             float up = MR2FLYControls.Ascend.IsPressed() ? 1f : 0f;
             float down = MR2FLYControls.Descend.IsPressed() ? 1f : 0f;
-            TryButton(XRNode.RightHand, XRCommonUsages.primaryButton, out bool xrUp);
-            TryButton(XRNode.RightHand, XRCommonUsages.secondaryButton, out bool xrDown);
-            return Mathf.Clamp((up + (xrUp ? 1f : 0f)) - (down + (xrDown ? 1f : 0f)), -1f, 1f);
+            return up - down;
         }
 
         private void ReadButtons(out bool takeoff, out bool land)
         {
-            TryButton(XRNode.LeftHand, XRCommonUsages.primaryButton, out bool xrTakeoff);
-            TryButton(XRNode.LeftHand, XRCommonUsages.secondaryButton, out bool xrLand);
-            takeoff = MR2FLYControls.Takeoff.IsPressed() || xrTakeoff;
-            land = MR2FLYControls.Land.IsPressed() || xrLand;
-        }
-
-        private static bool TryAxis(XRNode node, out Vector2 value)
-        {
-            return InputDevices.GetDeviceAtXRNode(node).TryGetFeatureValue(XRCommonUsages.primary2DAxis, out value);
-        }
-
-        private static bool TryButton(XRNode node, InputFeatureUsage<bool> usage, out bool value)
-        {
-            return InputDevices.GetDeviceAtXRNode(node).TryGetFeatureValue(usage, out value);
+            takeoff = MR2FLYControls.Takeoff.IsPressed();
+            land = MR2FLYControls.Land.IsPressed();
         }
 
         private void CacheRotorStartRotations()
